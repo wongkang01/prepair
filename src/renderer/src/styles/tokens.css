@@ -41,7 +41,7 @@
   --sans: "Host Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
   --mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  --sidebar: 232px;
+  /* The left sidebar folded. Its open width is the player's, kept by sidebar.ts. */
   --rail: 64px;
   /* The right sidebar when closed. Its open width is the player's, kept by sidebar.ts. */
   --side-strip: 48px;
@@ -51,18 +51,16 @@
 }
 
 :root {
-  /* Spacing, in px. */
+  /* Spacing, in px. From 12 up every step is a multiple of 4; the 2px steps below it are for
+     gaps inside a control or a row. */
   --s2: 2px;
   --s4: 4px;
   --s6: 6px;
   --s8: 8px;
   --s10: 10px;
   --s12: 12px;
-  --s14: 14px;
   --s16: 16px;
-  --s18: 18px;
   --s20: 20px;
-  --s22: 22px;
   --s24: 24px;
   --s28: 28px;
   --s40: 40px;
@@ -84,8 +82,7 @@
 
   /* Control heights. */
   --h-btn: 38px;
-  --h-btn-sm: 34px;
-  --h-btn-xs: 32px;
+  --h-btn-sm: 32px;
   --h-btn-big: 46px;
   --h-input: 40px;
 }

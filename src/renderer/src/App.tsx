@@ -31,7 +31,7 @@ import type { MatchResultView } from "./screens/Match";
 import { Setup } from "./screens/Setup";
 import { Today } from "./screens/Today";
 import { type AppShell, AppShellContext } from "./shell";
-import { setOpen, useSidebarLayout } from "./sidebar";
+import { setOpen, useNavWidth, useSidebarLayout } from "./sidebar";
 import { loadWhatsNew, useWhatsNew } from "./whats-new";
 
 // Keep the two initial screens (Setup and Today) eager; load secondary screens on navigation.
@@ -78,6 +78,7 @@ export function App() {
   });
   const [railed, setRailed] = useState(false);
   const sidePanel = useSidebarLayout();
+  const navWidth = useNavWidth();
   const [running, setRunning] = useState<RunningMatch | null>(null);
   const [result, setResult] = useState<MatchResultView | null>(null);
   const matches = useRef(0);
@@ -233,7 +234,11 @@ export function App() {
 
   return (
     <AppShellContext.Provider value={shell}>
-      <div className={layout} style={{ "--right": right }} inert={covered}>
+      <div
+        className={layout}
+        style={{ "--sidebar": `${navWidth}px`, "--right": right }}
+        inert={covered}
+      >
         {entry && (
           <Sidebar
             route={shown}

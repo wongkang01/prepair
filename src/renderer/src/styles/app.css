@@ -90,10 +90,13 @@ p {
 
 /* Sidebar */
 nav.side {
+  position: relative;
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  padding: var(--s18) var(--s14);
+  /* The brand row, the page header and the right strip's button share one centre line, 40px
+     down; the logo, nav icons and standings share one left edge, in line with the page's. */
+  padding: var(--s24) var(--s16) var(--s20);
   gap: var(--s4);
   min-height: 0;
 }
@@ -101,7 +104,7 @@ nav.side {
   display: flex;
   align-items: center;
   gap: var(--s10);
-  padding: 0 var(--s8) var(--s20);
+  padding: 0 var(--s12) var(--s20);
   font-weight: 600;
   font-size: var(--t17);
   letter-spacing: -0.015em;
@@ -112,14 +115,15 @@ nav.side {
 }
 .brand .toggle {
   margin-left: auto;
+  flex: none;
 }
 .side.rail {
-  padding: var(--s18) var(--s10);
+  padding: var(--s24) var(--s10) var(--s20);
   align-items: center;
 }
 .side.rail .brand {
   flex-direction: column;
-  padding: 0 0 var(--s14);
+  padding: 0 0 var(--s16);
 }
 .side.rail .brand .toggle {
   margin: 0;
@@ -199,10 +203,11 @@ nav.side {
 }
 .pr {
   display: grid;
-  grid-template-columns: 36px 1fr auto;
+  /* The name column gives way in a narrow sidebar: a long name ends in an ellipsis. */
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   gap: var(--s10);
   align-items: center;
-  padding: var(--s6) var(--s8);
+  padding: var(--s6) var(--s12);
 }
 .pr .av {
   width: 36px;
@@ -212,6 +217,9 @@ nav.side {
   font-weight: 500;
   display: block;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pr small {
   font-size: var(--t12);
@@ -238,11 +246,19 @@ nav.side {
 main {
   min-width: 0;
   overflow: auto;
+  /* Room for the scrollbar on every page, so the content's right edge does not move between a
+     page that scrolls and one that does not. */
+  scrollbar-gutter: stable;
+}
+/* A screen that fills the pane (setup, a match, a game) scrolls inside itself. A drill that
+   fits the window keeps the room, so the page header stays put between it and a lesson. */
+main:has(> .screen.full, > .gb) {
+  scrollbar-gutter: auto;
 }
 .screen {
-  padding: var(--s24) var(--s28) var(--s40);
+  padding: var(--s20) var(--s28) var(--s40);
   display: grid;
-  gap: var(--s22);
+  gap: var(--s24);
   align-content: start;
   max-width: var(--content-max);
 }
@@ -288,7 +304,7 @@ h2 {
 }
 .btn {
   height: var(--h-btn);
-  padding: 0 var(--s18);
+  padding: 0 var(--s16);
   border-radius: var(--pill);
   border: 1px solid var(--line-2);
   background: transparent;
@@ -319,11 +335,9 @@ h2 {
   padding: 0 var(--s24);
   font-size: var(--t15);
 }
-.btn.sm {
-  height: var(--h-btn-sm);
-}
+.btn.sm,
 .btn.xs {
-  height: var(--h-btn-xs);
+  height: var(--h-btn-sm);
 }
 .btn:disabled {
   opacity: 0.45;
@@ -359,7 +373,7 @@ h2 {
 .list li {
   display: grid;
   grid-template-columns: 1fr auto auto;
-  gap: var(--s14);
+  gap: var(--s16);
   align-items: center;
   padding: var(--s12) 0;
   border-top: 1px solid var(--line);
@@ -371,7 +385,7 @@ h2 {
 .rowlink {
   display: grid;
   grid-template-columns: 1fr auto auto;
-  gap: var(--s14);
+  gap: var(--s16);
   align-items: center;
   width: 100%;
   padding: var(--s12) 0;
@@ -479,7 +493,13 @@ h2 {
 .up {
   padding: var(--s20);
   display: grid;
-  gap: var(--s14);
+  gap: var(--s4);
+}
+/* The label, title and detail read as one group; the action and the list of what else is due
+   sit apart from them. */
+.up > .row,
+.up > .list {
+  margin-top: var(--s16);
 }
 .up .t {
   font-size: var(--t20);
@@ -489,12 +509,12 @@ h2 {
 .partner-card {
   padding: var(--s20);
   display: grid;
-  gap: var(--s14);
+  gap: var(--s16);
 }
 .partner-card .head {
   display: grid;
   grid-template-columns: 88px 1fr auto;
-  gap: var(--s14);
+  gap: var(--s16);
   align-items: center;
 }
 .partner-card .head .av {
@@ -521,7 +541,7 @@ h2 {
   grid-template-columns: 64px 150px 1fr auto;
   gap: var(--s16);
   align-items: center;
-  padding: var(--s12) var(--s18);
+  padding: var(--s12) var(--s20);
   border-radius: var(--r12);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -536,7 +556,7 @@ h2 {
 }
 .tier.lock {
   opacity: 0.6;
-  padding: var(--s6) var(--s18);
+  padding: var(--s8) var(--s20);
 }
 .tier.lock .rk {
   width: 40px;
@@ -557,13 +577,15 @@ h2 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--s8);
-  padding: var(--s4) 0 var(--s4) 80px;
+  /* A pattern's name starts where the tier's name does: the tier's border, padding, mark and
+     gap, less the card's own border and padding. */
+  padding: var(--s4) 0 var(--s4) calc(var(--s20) + 64px);
 }
 .pat {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r12);
-  padding: var(--s12) var(--s14);
+  padding: var(--s12) var(--s16);
   display: grid;
   gap: var(--s8);
   align-content: start;
@@ -631,7 +653,7 @@ button.cl {
 }
 .subc header.page .end {
   flex: none;
-  gap: var(--s14);
+  gap: var(--s16);
 }
 .subc header.page .end b {
   font-weight: 600;
@@ -978,7 +1000,7 @@ button.cl {
 }
 .subc pre.block {
   margin: 0;
-  padding: var(--s14) var(--s16);
+  padding: var(--s12) var(--s16);
   border-radius: var(--r8);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1000,7 +1022,7 @@ button.cl {
   flex: none;
   display: grid;
   gap: var(--s8);
-  padding: var(--s8) var(--s14);
+  padding: var(--s8) var(--s12);
   border-radius: var(--r8);
   background: var(--panel-2);
 }
@@ -1023,7 +1045,7 @@ button.cl {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s10) var(--s18);
+  gap: var(--s8) var(--s16);
   padding: 0 0 var(--s6) var(--s20);
 }
 .subc .readfirst .ln {
@@ -1170,8 +1192,8 @@ button.cl {
 }
 .drill .qn {
   position: relative;
-  min-width: 28px;
-  height: 28px;
+  min-width: var(--h-btn-sm);
+  height: var(--h-btn-sm);
   padding: 0 var(--s6);
   border: 0;
   border-radius: var(--r8);
@@ -1219,10 +1241,15 @@ button.cl {
   padding: 0;
   border: 0;
 }
+/* Everything on the question row is one height: the numbers, the arrows, Submit and Lock in. */
+.drill .qnav .btn,
+.gb-split .row .btn {
+  height: var(--h-btn-sm);
+}
 /* Where a staged item shows, its pane stops growing with it and fits the window. */
 .subc:has(.drill.staged) {
   height: 100%;
-  padding-bottom: var(--s20);
+  padding-bottom: var(--s24);
   grid-template-rows: auto minmax(0, 1fr);
 }
 .subc:has(.drill.staged) .split {
@@ -1314,12 +1341,14 @@ button.cl {
   resize: vertical;
 }
 .drill input.tin {
-  height: var(--h-btn-xs);
+  height: var(--h-btn-sm);
 }
-/* A box that starts one row high and grows with its text, wrapped lines included. */
-.drill textarea.tin.grow {
+/* A box that starts one row high and grows with its text, wrapped lines included. A marked
+   answer is sized the same way, so a one-line answer is not left with empty rows under it. */
+.drill textarea.tin.grow,
+.drill textarea.tin:disabled {
   field-sizing: content;
-  min-height: var(--h-btn-xs);
+  min-height: var(--h-btn-sm);
   max-height: 14lh;
   resize: none;
 }
@@ -1342,7 +1371,7 @@ button.cl {
    strokes side by side. Gradients, because the page's policy allows no data: image. */
 .drill select {
   appearance: none;
-  height: var(--h-btn-xs);
+  height: var(--h-btn-sm);
   max-width: 100%;
   border: 1px solid var(--line-2);
   border-radius: var(--r8);
@@ -1385,7 +1414,7 @@ button.cl {
 .drill .rec {
   flex-basis: 100%;
   display: grid;
-  gap: var(--s2);
+  gap: var(--s4);
 }
 .drill pre.out {
   margin: 0;
@@ -1412,7 +1441,7 @@ button.cl {
 .drill ul.why,
 .drill .why ul {
   margin: 0;
-  padding-left: var(--s18);
+  padding-left: var(--s20);
 }
 .drill .outcome {
   display: grid;
@@ -1421,7 +1450,7 @@ button.cl {
 .drill .choose {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s4) var(--s18);
+  gap: var(--s8) var(--s16);
 }
 .drill .choose label,
 .drill .options label {
@@ -1469,13 +1498,17 @@ button.cl {
 .drill .options {
   display: grid;
 }
+/* An option keeps its inset whether or not it is marked, so marking moves no text; the mark is
+   a bar in that inset. */
 .drill .options label {
   align-items: flex-start;
-  padding: var(--s8) 0;
+  gap: var(--s8);
+  padding: var(--s8) var(--s12);
   border-top: 1px solid var(--line);
 }
+/* Centred on the first line of the option's text. */
 .drill .options label input {
-  margin-top: 5px;
+  margin: var(--s4) 0 0;
 }
 .drill .options .letter {
   width: 14px;
@@ -1486,11 +1519,9 @@ button.cl {
 }
 .drill .options [data-correct] {
   box-shadow: inset 3px 0 0 var(--good);
-  padding-left: var(--s8);
 }
 .drill .options [data-chosen]:not([data-correct]):has(input:disabled) {
   box-shadow: inset 3px 0 0 var(--bad);
-  padding-left: var(--s8);
 }
 .drill .formfields {
   display: grid;
@@ -1498,8 +1529,12 @@ button.cl {
 .drill .field-in {
   display: grid;
   gap: var(--s4);
-  padding: var(--s10) 0;
+  padding: var(--s12) 0;
   border-top: 1px solid var(--line);
+}
+/* A field's name and what it asks sit together; its box sits a step below them. */
+.drill .field-in > .tin {
+  margin-top: var(--s4);
 }
 /* Answer tables fit the pane: fixed columns that wrap their text, and when the pane is too
    narrow to give each answer column room (160 + 150 * columns), CSS container rules stack each
@@ -1567,7 +1602,7 @@ button.cl {
   .drill .atable tr {
     display: grid;
     gap: var(--s8);
-    padding: var(--s10) 0;
+    padding: var(--s12) 0;
     border-top: 1px solid var(--line);
   }
   .drill .atable td {
@@ -1597,23 +1632,23 @@ button.cl {
 .drill .atable td[data-mark="wrong"] {
   box-shadow: inset 3px 0 0 var(--bad);
 }
+/* File tabs sit a short step above the editor they switch, closer than the pane's own gap. */
 .drill .ftabs {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s4);
-  margin-bottom: calc(-1 * var(--s10));
+  margin-bottom: calc(-1 * var(--s8));
 }
 .drill .ftabs button {
   padding: var(--s4) var(--s10);
   border: 1px solid transparent;
-  border-radius: var(--r8) var(--r8) 0 0;
+  border-radius: var(--r8);
   background: none;
   font-size: var(--t13);
   cursor: pointer;
 }
 .drill .ftabs button[aria-selected="true"] {
-  border-color: var(--line);
-  border-bottom-color: var(--panel);
+  border-color: var(--line-2);
   background: var(--panel);
   font-weight: 600;
 }
@@ -1697,7 +1732,7 @@ button.cl {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s8) var(--s14);
+  gap: var(--s8) var(--s16);
   padding-top: var(--s12);
   border-top: 1px solid var(--line-2);
 }
@@ -1771,7 +1806,7 @@ button.cl {
   margin: 0;
 }
 .code div {
-  padding: 0 var(--s18);
+  padding: 0 var(--s20);
 }
 .code .hl {
   background: var(--primary-tint);
@@ -1784,14 +1819,14 @@ button.cl {
   width: 22px;
 }
 .state {
-  padding: var(--s18);
+  padding: var(--s20);
   display: grid;
   gap: var(--s12);
   align-content: start;
 }
 .cells {
   display: flex;
-  gap: 5px;
+  gap: var(--s4);
   padding-top: var(--s16);
 }
 .cells span {
@@ -1834,7 +1869,7 @@ button.cl {
   display: flex;
   align-items: center;
   gap: var(--s8);
-  padding: var(--s12) var(--s18);
+  padding: var(--s12) var(--s20);
   border-top: 1px solid var(--line);
 }
 .stepbar .cap {
@@ -1913,7 +1948,7 @@ pre.cmd {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r8);
-  padding: var(--s12) var(--s14);
+  padding: var(--s12) var(--s16);
   font: var(--t13) / 1.6 var(--mono);
   width: 100%;
   text-align: left;
@@ -1940,21 +1975,30 @@ pre.cmd {
   flex-direction: column;
   align-items: center;
   gap: var(--s10);
-  padding: var(--s14) 0;
+  padding: var(--s24) 0;
+}
+.mstrip .ibtn {
+  width: 32px;
+  height: 32px;
 }
 .spanel {
   display: flex;
   flex-direction: column;
 }
-.spanel .resize {
+/* A sidebar's inner edge, dragged to resize it: the right sidebar's left edge and the left
+   sidebar's right edge. */
+.resize {
   position: absolute;
   inset: 0 auto 0 0;
   width: 6px;
   cursor: col-resize;
   z-index: 2;
 }
-.spanel .resize:hover,
-.spanel .resize:focus-visible {
+nav.side > .resize {
+  inset: 0 0 0 auto;
+}
+.resize:hover,
+.resize:focus-visible {
   background: var(--primary-tint);
   outline: none;
 }
@@ -1978,7 +2022,7 @@ pre.cmd {
   align-items: center;
   gap: var(--s4);
   min-height: 48px;
-  padding: 0 var(--s8) 0 var(--s10);
+  padding: 0 var(--s8);
   border-bottom: 1px solid var(--line);
 }
 .spanel [role="tablist"] {
@@ -2125,6 +2169,8 @@ pre.cmd {
   gap: var(--s10);
   min-height: 44px;
   padding: var(--s4) var(--s12) var(--s4) var(--s16);
+  /* The settings row of the same name draws a line above; here the tabs already have one. */
+  border-top: 0;
   border-bottom: 1px solid var(--line);
 }
 .spanel .srow .title {
@@ -2206,7 +2252,7 @@ pre.cmd {
   display: flex;
   flex-direction: column;
   gap: var(--s12);
-  padding: var(--s14) var(--s16) var(--s16);
+  padding: var(--s16);
 }
 .spanel .props > button {
   display: flex;
@@ -2441,7 +2487,7 @@ pre.cmd {
 }
 .spanel .composer {
   flex: none;
-  margin: 0 var(--s14) var(--s14);
+  margin: 0 var(--s16) var(--s16);
 }
 .spanel .search {
   display: flex;
@@ -2581,7 +2627,7 @@ pre.cmd {
   margin: 0 auto;
   padding: var(--s24);
   display: grid;
-  gap: var(--s14);
+  gap: var(--s16);
 }
 .chat .note {
   color: var(--muted);
@@ -2620,7 +2666,7 @@ pre.cmd {
   justify-self: end;
   background: var(--panel-2);
   border-radius: var(--r12);
-  padding: var(--s10) var(--s14);
+  padding: var(--s8) var(--s12);
 }
 .msg .body code {
   font-family: var(--mono);
@@ -2694,7 +2740,7 @@ pre.cmd {
 .gr {
   display: grid;
   grid-template-columns: 150px 1fr 40px;
-  gap: var(--s14);
+  gap: var(--s16);
   align-items: center;
   padding: var(--s10) var(--s20);
   border-top: 1px solid var(--line);
@@ -2724,7 +2770,7 @@ pre.cmd {
   background: var(--primary-hi);
 }
 .flags {
-  padding: var(--s14) var(--s20);
+  padding: var(--s12) var(--s20);
   display: grid;
   gap: var(--s6);
   color: var(--warn);
@@ -2759,7 +2805,7 @@ header.page > .end {
   display: grid;
   justify-items: center;
   gap: var(--s4);
-  padding: var(--s18) var(--s20) var(--s14);
+  padding: var(--s20) var(--s20) var(--s16);
 }
 .vh.slot {
   align-content: center;
@@ -2818,7 +2864,7 @@ header.page > .end {
   font-weight: 500;
 }
 .feed {
-  padding: var(--s18) var(--s20);
+  padding: var(--s20);
 }
 .feed > p {
   margin: var(--s10) 0 0;
@@ -2916,7 +2962,7 @@ header.page > .end {
   grid-template-columns: 28px 140px 1fr auto;
   gap: var(--s12);
   align-items: center;
-  padding: var(--s12) var(--s18);
+  padding: var(--s12) var(--s20);
   border-top: 1px solid var(--line);
 }
 .kv:first-child {
@@ -2959,7 +3005,7 @@ header.page > .end {
   margin: 0 auto;
   padding: var(--s40) var(--s24);
   display: grid;
-  gap: var(--s22);
+  gap: var(--s24);
   justify-items: center;
   text-align: center;
 }
@@ -2979,9 +3025,13 @@ header.page > .end {
 }
 .wiz .step {
   display: grid;
-  gap: var(--s18);
+  gap: var(--s24);
   justify-items: center;
   width: 100%;
+}
+/* A step's title and its one line of explanation read as a pair. */
+.wiz .step > h1 + p {
+  margin-top: calc(-1 * var(--s16));
 }
 .wiz .panel {
   width: 100%;
@@ -3017,7 +3067,7 @@ header.page > .end {
 .code-in {
   font: 500 var(--t28) / 1 var(--mono);
   letter-spacing: 0.14em;
-  padding: var(--s18) var(--s24);
+  padding: var(--s20) var(--s24);
   background: var(--panel);
   border: 1px dashed var(--line-2);
   border-radius: var(--r12);
@@ -3073,7 +3123,7 @@ button.pr:disabled {
   align-items: center;
   gap: var(--s10);
   width: 100%;
-  padding: var(--s6) var(--s8);
+  padding: var(--s6) var(--s12);
   border: 0;
   border-radius: var(--r8);
   background: none;
@@ -3118,20 +3168,22 @@ button.pr:disabled {
   width: 560px;
   max-height: calc(100vh - 80px);
   overflow: auto;
+  overscroll-behavior: contain;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r12);
   box-shadow: 0 16px 40px rgba(10, 37, 64, 0.18);
 }
+/* A tab's label starts on the edge the rows under it start on. */
 .sheet .tabsrow {
   display: flex;
-  padding: 0 var(--s18);
+  padding: 0 var(--s8);
   border-bottom: 1px solid var(--line);
 }
 .sheet .tabsrow button {
   border: 0;
   background: none;
-  padding: var(--s14) var(--s12);
+  padding: var(--s12);
   font-weight: 500;
   color: var(--muted);
   border-bottom: 2px solid transparent;
@@ -3144,15 +3196,15 @@ button.pr:disabled {
 .sheet .body {
   display: grid;
   gap: var(--s12);
-  padding: var(--s20) var(--s18);
+  padding: var(--s20);
 }
 .sheet .body.rows {
   gap: 0;
-  padding: var(--s6) 0;
+  padding: var(--s4) 0;
 }
 .sheet .kv {
   grid-template-columns: 0 110px minmax(0, 1fr) auto;
-  padding: var(--s10) var(--s18);
+  padding: var(--s12) var(--s20);
 }
 .sheet .kv:first-child {
   border-top: 0;
@@ -3167,12 +3219,12 @@ button.pr:disabled {
   display: flex;
   justify-content: flex-end;
   gap: var(--s8);
-  padding: var(--s12) var(--s18);
+  padding: var(--s12) var(--s20);
   border-top: 1px solid var(--line);
 }
 .sheet .confirm-line {
   margin: 0;
-  padding: var(--s10) var(--s18) 0;
+  padding: var(--s12) var(--s20) 0;
   font-size: var(--t13);
 }
 p.err,
@@ -3201,7 +3253,7 @@ p.err {
   align-items: center;
   gap: var(--s10);
   height: var(--h-btn-big);
-  padding: 0 var(--s22);
+  padding: 0 var(--s24);
   border: 1px solid var(--line-2);
   border-radius: var(--pill);
   background: var(--panel);
@@ -3266,7 +3318,7 @@ p.err {
   width: min(520px, calc(100vw - 80px));
   display: grid;
   gap: var(--s12);
-  padding: var(--s16) var(--s24) var(--s20);
+  padding: var(--s20) var(--s24) var(--s24);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r12);
@@ -3333,7 +3385,7 @@ p.err {
   display: grid;
   align-content: start;
   gap: var(--s2);
-  padding: var(--s14) var(--s10);
+  padding: var(--s16) var(--s8);
   background: var(--ground);
   border-right: 1px solid var(--line);
 }
@@ -3343,7 +3395,10 @@ p.err {
 }
 .settings .pane {
   overflow: auto;
-  padding: 0 var(--s24) var(--s20);
+  overscroll-behavior: contain;
+  /* A row scrolled to by the keyboard stops below the pinned heading, not under it. */
+  scroll-padding-top: 56px;
+  padding: 0 var(--s24) var(--s24);
 }
 .settings .pane > header {
   position: sticky;
@@ -3352,7 +3407,7 @@ p.err {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--s14) 0 var(--s10);
+  padding: var(--s16) 0 var(--s8);
   background: var(--panel);
 }
 .settings .pane > header h2 {
@@ -3482,15 +3537,15 @@ p.err {
   overflow: auto;
 }
 .gb-head {
-  padding: var(--s18) var(--s18) 0;
+  padding: var(--s20) var(--s20) 0;
   display: grid;
-  gap: 2px;
+  gap: var(--s2);
 }
 .gb-head b {
   font-size: var(--t16);
 }
 .gb-clock {
-  padding: var(--s12) var(--s18) var(--s6);
+  padding: var(--s12) var(--s20) var(--s8);
   display: flex;
   align-items: baseline;
   gap: var(--s10);
@@ -3503,7 +3558,7 @@ p.err {
   font-size: 34px;
 }
 .gb-bar {
-  margin: 0 var(--s18) var(--s14);
+  margin: 0 var(--s20) var(--s16);
   height: 6px;
   border-radius: var(--pill);
   background: var(--raise);
@@ -3518,7 +3573,7 @@ p.err {
 .gb-items {
   list-style: none;
   margin: 0;
-  padding: 0 var(--s10);
+  padding: 0 var(--s12);
   display: grid;
 }
 .gb-items .gi {
@@ -3584,7 +3639,7 @@ p.err {
 }
 .gb-stakes {
   margin-top: auto;
-  padding: var(--s14) var(--s18);
+  padding: var(--s16) var(--s20);
   border-top: 1px solid var(--line);
   display: grid;
   gap: var(--s4);
@@ -3681,6 +3736,10 @@ p.err {
   padding-top: var(--s12);
   border-top: 1px solid var(--line-2);
 }
+/* A field scrolled to by the keyboard stops above the pinned Run row, not behind it. */
+.gb-wb:has(.gb-split) {
+  scroll-padding-bottom: 56px;
+}
 /* A coding part's Run and Lock in stay in view under a long editor: the pane scrolls behind them. */
 .gb-split .row {
   flex-wrap: wrap;
@@ -3713,8 +3772,8 @@ p.err {
 .gb-band {
   display: flex;
   align-items: center;
-  gap: var(--s14);
-  padding: var(--s14) var(--s18);
+  gap: var(--s16);
+  padding: var(--s16) var(--s20);
   border-radius: var(--r12);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -3734,7 +3793,7 @@ p.err {
   margin: 0 auto;
   padding: var(--s28) var(--s24);
   display: grid;
-  gap: var(--s14);
+  gap: var(--s16);
   justify-items: center;
   text-align: center;
 }
@@ -3787,7 +3846,7 @@ p.err {
   display: grid;
   grid-template-columns: 28px 140px 1fr 96px;
   gap: var(--s4) var(--s12);
-  padding: var(--s6) var(--s18);
+  padding: var(--s8) var(--s20);
   border-top: 1px solid var(--line);
   align-items: center;
 }
@@ -3834,9 +3893,9 @@ p.err {
 .probes .r {
   display: grid;
   grid-template-columns: 56px 1fr auto;
-  gap: var(--s14);
+  gap: var(--s16);
   align-items: center;
-  padding: var(--s10) var(--s18);
+  padding: var(--s12) var(--s20);
   border-top: 1px solid var(--line);
 }
 .probes .r:first-child {
