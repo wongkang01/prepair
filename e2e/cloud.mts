@@ -381,7 +381,9 @@ export async function launch(
       ...baseEnv(),
       PREPAIR_NOTES_DIR: join(notesDir, player.notesName ?? player.name),
       PREPAIR_NOTES_DEBOUNCE_MS: "250",
-      PREPAIR_SESSION_PROBE_MS: "600",
+      // Near the app's own 2.5 s: a live computer on a loaded machine can take over half a second
+      // to answer, and one that misses the probe loses its session.
+      PREPAIR_SESSION_PROBE_MS: "2000",
       PREPAIR_SESSION_HANDOFF_MS: "1800",
       ...(player.deviceName ? { PREPAIR_DEVICE_NAME: player.deviceName } : {}),
       PREPAIR_CONVEX_URL: player.url(),
