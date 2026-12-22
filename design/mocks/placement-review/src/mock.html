@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Placement review mocks</title>
+<meta name="claude:search" content="Static design mocks for reviewing answers after a placement game in a desktop interview practice app. A toolbar switches between three layouts, A, B and C, that show each question with the player's answer, whether it was right, and the correct answer, for a code trace, a set of pattern questions and a coding problem. Light theme, dense app layout.">
+<style>
+/*FONTS*/
+</style>
+<style>
+/*APP_CSS*/
+</style>
+<style>
+/* ---------------------------------------------------------------------------------------------
+   Mock page. Everything above is the app's own tokens.css and app.css, unchanged. */
+#bar{position:fixed;inset:0 0 auto 0;height:44px;display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--ink);color:#fff;font-size:13px;z-index:10;white-space:nowrap}
+#bar button{height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;padding:0 10px;font:inherit;cursor:pointer}
+#bar button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
+#bar .sep{width:1px;height:20px;background:rgba(255,255,255,.25);margin:0 6px}
+#bar .note{opacity:.75;overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:6px}
+#stage{position:fixed;inset:44px 0 0 0;background:var(--ground);overflow:auto}
+body.bare #bar{display:none}
+body.bare #stage{inset:0}
+#stage button{font:inherit;cursor:pointer}
+.chev{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Shared by the three directions: inline code, the link to the subconcept, a part's line of facts. */
+.rv code{font-family:var(--mono);font-size:var(--t13);background:var(--panel-2);padding:1px 5px;border-radius:4px}
+.rv a{color:var(--primary);text-decoration:none;font-weight:500;cursor:pointer}
+.rv .facts{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s14);align-items:baseline;font-size:var(--t13)}
+.rv .facts .end{margin-left:auto}
+.rv .drill{gap:var(--s12);text-align:left}
+.rv .file{margin:0}
+
+/* The answers of a part as rows: what was asked, what the player gave, what the content records.
+   A right answer's last cell says so; a wrong one gives the answer. */
+.rvq{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.4fr);font-size:var(--t13);line-height:1.5;align-content:start}
+.rvq>div{display:contents}
+.rvq>div>*{padding:var(--s6) var(--s12) var(--s6) 0;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.rvq>.hd>*{border-top:0;padding-top:0;color:var(--muted);font-size:var(--t12);font-weight:500}
+.rvq b.n{font-weight:600}
+.rvq .you{font-family:var(--mono)}
+.rvq [data-mark=wrong]>.you,.rvq .you [data-mark=wrong]{color:var(--bad)}
+.rvq .you>span{display:block}
+.rvq .you.words{font-family:var(--sans)}
+.rvq .ans{display:grid;gap:var(--s2)}
+.rv-two{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:var(--s18);align-items:start}
+.rv-code{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s18);align-items:start}
+.rv-code h4{margin:0 0 var(--s6);font-size:var(--t12);font-weight:500;color:var(--muted)}
+.rv-test{display:flex;flex-wrap:wrap;gap:var(--s4) var(--s10);align-items:baseline;font-size:var(--t13);padding:var(--s6) 0;border-top:1px solid var(--line)}
+.rv-test .v{font-weight:600;color:var(--bad)}
+
+/* A: the result's part rows open in place. */
+.rvA.gb-cer{max-width:980px}
+.rvA .gb-table .r{grid-template-columns:28px 140px 1fr 96px 16px}
+.rvA details>summary{list-style:none;cursor:pointer}
+.rvA details>summary::-webkit-details-marker{display:none}
+.rvA details{border-top:1px solid var(--line)}
+.rvA details>summary.r{border-top:0}
+.rvA details[open] .chev{transform:rotate(90deg)}
+.rvA .body{padding:var(--s4) var(--s18) var(--s18);display:grid;gap:var(--s12)}
+
+/* B: the review as a screen of its own, in the game's layout. */
+.rvB .gb{height:100%}
+.rvB .gb-items .i{cursor:pointer;width:100%;border:0;background:none;text-align:left;color:inherit}
+.rvB .gb-items .i.now{background:var(--primary-tint)}
+.rvB .gb-items .i:not(.now){color:var(--ink)}
+.rvB .qnav .gb-act{font-size:var(--t13)}
+.rvB .tot{font:500 var(--t16)/1 var(--mono)}
+
+/* C: the score on the left, what was wrong on the right. */
+.rvC{height:100%;display:grid;grid-template-columns:340px minmax(0,1fr)}
+.rvC .sum{border-right:1px solid var(--line);background:var(--panel);padding:var(--s24) var(--s20);display:flex;flex-direction:column;gap:var(--s14);overflow:auto}
+.rvC .sum .top{display:flex;gap:var(--s14);align-items:center}
+.rvC .sum .rk{width:72px;height:72px}
+.rvC .sum h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em}
+.rvC .sum .big{font:500 40px/1 var(--mono);letter-spacing:-.03em}
+.rvC .sum .sc{display:flex;gap:var(--s12);align-items:baseline}
+.rvC .plist{display:grid;font-size:var(--t13)}
+.rvC .plist>a{display:grid;grid-template-columns:20px 1fr 64px 40px;gap:var(--s8);align-items:center;padding:var(--s6) 0;border-top:1px solid var(--line);color:var(--ink);font-weight:400}
+.rvC .plist .score{text-align:right}
+.rvC .sum .row{margin-top:auto}
+.rvC .feed{overflow:auto;padding:var(--s20) var(--s24) var(--s40);display:grid;gap:var(--s28);align-content:start}
+.rvC .feed>section{display:grid;gap:var(--s10);max-width:940px}
+.rvC .feed h2{margin:0;font-size:var(--t16);font-weight:600}
+.rvC .okline{font-size:var(--t13);color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage" class="rv"></div>
+<script>
+const EMBLEM = "/*EMBLEM*/";
+const SUB = "Values, Operators and Conditionals";
+
+// A Bronze probe as played: real items from src/content, with made-up answers.
+const PROGRAM = `a = 7
+b = a // 2
+a = a + b
+b, a = a, b % 2
+c = a * 2.5
+if c > 5:
+    label = "first"
+elif b > 9:
+    label = "second"
+else:
+    label = "third"
+print(a, b, c, label)`;
+const TRACE = [
+  { q: "What is `b` after line 2?", you: "3", mark: "right" },
+  { q: "What is `a` after line 3?", you: "10", mark: "right" },
+  { q: "What are `a` and `b` after line 4?", you: "10, 1", mark: "wrong",
+    answer: "`a` is 1 and `b` is 10. Both values on the right, `10` and `3 % 2`, are worked out before either name is rebound.", value: "(1, 10)" },
+  { q: "What is the type of `c`?", you: "float", mark: "right" },
+  { q: "Which branch sets `label`?", you: "the first", mark: "wrong",
+    answer: "The `elif`. `c > 5` is False and `b > 9` is True, so the `else` is skipped.", value: "(False, True, 'second')" },
+  { q: "What is printed?", you: "10 1 25.0 first", mark: "wrong", answer: "`1 10 2.5 second`" },
+];
+const TRIG_PROMPT = [
+  "Each statement is shown without a label.",
+  "Name the operator it needs, or what it needs instead when no single operator does the job, and the words that decided it.",
+];
+const TRIG = [
+  { text: "A recipe uses 250 g of flour for 4 people. How much flour is that per person?",
+    choice: "/", words: "how much per person", cm: "right", wm: "right", answer: "`/`",
+    why: '"How much per person" wants an exact share that may have a fractional part, so true division.' },
+  { text: "29 sweets are shared equally between 6 children, and no sweet is cut up. How many whole sweets does each child get?",
+    choice: "//", words: "whole sweets", cm: "right", wm: "right", answer: "`//`",
+    why: '"How many whole" ones each, with nothing cut up, asks for integer division: the quotient with the fraction dropped, `29 // 6`, which is 4.' },
+  { text: "A 24-hour clock shows the hour 22. What hour does it show 5 hours later?",
+    choice: "//", words: "5 hours later", cm: "wrong", wm: "wrong", answer: "`%`",
+    why: "The hour wraps round after 23, so it is the remainder `(22 + 5) % 24`, which is 3." },
+  { text: "A video lasts 4,000 seconds. The player should show its length as a whole number of minutes, with no decimal point.",
+    choice: "// for an int", words: "no decimal point", cm: "right", wm: "right", answer: "`//` for an int",
+    why: '"No decimal point" is about what type the result is: `4000 / 60` gives the float 66.66..., and `4000 // 60` gives the int 66.' },
+];
+const CODE_PROMPT = [
+  "A small cinema prices tickets with the rules below, read from the top. The first rule that fits decides the price.",
+  "Under 5: 0. From 5 to 15: 6. 65 or over: 7. A student of any other age: 8. Everyone else: 12.",
+  "Write the body of `ticket_price(age, is_student)`, where `age` is a whole number and `is_student` is True or False.",
+];
+const YOURS = `def ticket_price(age, is_student):
+    if age < 5:
+        return 0
+    elif age < 15:
+        return 6
+    elif age >= 65:
+        return 7
+    elif is_student:
+        return 8
+    else:
+        return 12`;
+const REFERENCE = YOURS.replace("age < 15", "age <= 15");
+const TESTS = [
+  ["ticket_price(3, False)", "0"], ["ticket_price(4, True)", "0"], ["ticket_price(5, False)", "6"],
+  ["ticket_price(15, True)", "6", "8"], ["ticket_price(16, True)", "8"], ["ticket_price(16, False)", "12"],
+  ["ticket_price(64, False)", "12"], ["ticket_price(65, True)", "7"],
+];
+const PARTS = [
+  { key: "trace", title: "Trace 1", pct: 50, got: "3 of 6 right" },
+  { key: "trigger", title: "Triggers", pct: 75, got: "6 of 8 right" },
+  { key: "code", title: "Problem", pct: 88, got: "7 of 8 hidden tests passed" },
+];
+const TOTAL = 72;
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const prose = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+const tone = (pct) => (pct > 80 ? "plus" : pct >= 40 ? "warn" : "minus");
+const chev = '<svg class="chev" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+const listing = (code, hl) =>
+  `<figure class="file"><pre class="listing num">${code.split("\n").map((line, i) =>
+    `<div${hl === i + 1 ? ' class="hl"' : ""}><span class="ln">${i + 1}</span>${esc(line)}</div>`).join("")}</pre></figure>`;
+const subLink = `<a>${SUB}</a>`;
+
+// ---- the row form, used by A (every answer) and C (wrong answers only)
+function traceRows(onlyWrong) {
+  const rows = TRACE.map((t, i) => ({ ...t, n: i + 1 })).filter((t) => !onlyWrong || t.mark === "wrong");
+  return `<div class="rvq"><div class="hd"><span>Question</span><span>You answered</span><span>Answer</span></div>${rows.map((t) =>
+    `<div data-mark="${t.mark}"><span><b class="n">${t.n}.</b> ${prose(t.q)}</span><span class="you">${esc(t.you)}</span>${
+      t.mark === "right" ? '<span class="plus">Right</span>'
+        : `<span class="ans"><span>${prose(t.answer)}</span>${t.value ? `<span><span class="muted">As Python prints it </span><code>${esc(t.value)}</code></span>` : ""}</span>`}</div>`).join("")}</div>`;
+}
+function triggerRows(onlyWrong) {
+  const rows = TRIG.map((t, i) => ({ ...t, n: i + 1 })).filter((t) => !onlyWrong || t.cm === "wrong" || t.wm === "wrong");
+  return `<div class="rvq"><div class="hd"><span>Statement</span><span>You answered</span><span>Answer</span></div>${rows.map((t) =>
+    `<div><span><b class="n">${t.n}.</b> ${prose(t.text)}</span><span class="you words"><span data-mark="${t.cm}"><code>${esc(t.choice)}</code></span><span data-mark="${t.wm}">${esc(t.words)}</span></span>${
+      t.cm === "right" && t.wm === "right" ? '<span class="plus">Right</span>'
+        : `<span class="ans"><span>${prose(t.answer)}</span><span>${prose(t.why)}</span></span>`}</div>`).join("")}</div>`;
+}
+function failedTests() {
+  return TESTS.map(([call, expected, got], i) => got === undefined ? "" :
+    `<div class="rv-test"><b>Test ${i + 1}</b><span class="v">Wrong</span><span><code>${esc(call)}</code> returned <code>${got}</code>, expected <code>${expected}</code>.</span></div>`).join("");
+}
+const codeSideBySide = () =>
+  `<div class="rv-code"><div><h4>Your code</h4>${listing(YOURS)}</div><div><h4>Reference solution</h4>${listing(REFERENCE)}</div></div>`;
+
+// ---- the result screen's head, as the app draws it today
+const resultHead = () => `
+  <div class="gb-pl">
+    <figure><img class="rk" src="${EMBLEM}" alt=""><span>Bronze probe</span><span class="num">${TOTAL}%</span></figure>
+    <figure class="placed"><img class="rk" src="${EMBLEM}" alt=""><b>Bronze 1</b><span class="sub">placed</span></figure>
+  </div>
+  <h1>Placed at Bronze 1</h1>
+  <p class="lede">DSA. Bronze is where you start.</p>
+  <div class="gb-score"><span class="big num">${TOTAL}%</span><span class="sub">pass above 80</span></div>`;
+
+function viewA() {
+  const body = { trace: () => `<div class="rv-two">${listing(PROGRAM)}${traceRows(false)}</div>`,
+    trigger: () => triggerRows(false),
+    code: () => `${CODE_PROMPT.map((p) => `<p class="prose" style="margin:0">${prose(p)}</p>`).join("")}${codeSideBySide()}<div>${failedTests()}</div>` };
+  return `<section class="gb-cer rvA">${resultHead()}
+    <div class="panel gb-table">
+      <div class="r hd"><span></span><span>Part</span><span></span><span class="num score">Score</span><span></span></div>
+      ${PARTS.map((p, i) => `<details${i === 0 ? " open" : ""}>
+        <summary class="r"><span class="num muted">${i + 1}</span><span>${p.title}</span><div class="gbar"><i style="width:${p.pct}%"></i></div><span class="num score ${tone(p.pct)}">${p.pct}%</span>${chev}</summary>
+        <div class="body drill"><div class="facts"><span>${p.got}</span><span class="end">Practise ${subLink}</span></div>${body[p.key]()}</div>
+      </details>`).join("")}
+    </div>
+    <div class="row"><button class="btn primary big">Continue</button></div>
+  </section>`;
+}
+
+// ---- B
+let bScreen = "result";
+let bQuestion = 2;
+function viewB() {
+  if (bScreen === "result") {
+    return `<section class="gb-cer">${resultHead()}
+      <div class="panel gb-table">
+        <div class="r hd"><span></span><span>Part</span><span></span><span class="num score">Score</span></div>
+        ${PARTS.map((p, i) => `<div class="r"><span class="num muted">${i + 1}</span><span>${p.title}</span><div class="gbar"><i style="width:${p.pct}%"></i></div><span class="num score ${tone(p.pct)}">${p.pct}%</span></div>`).join("")}
+      </div>
+      <div class="row"><button class="btn big" data-b="trace">Review answers</button><button class="btn primary big">Continue</button></div>
+    </section>`;
+  }
+  const rail = `<aside class="gb-rail">
+    <div class="gb-head"><b>Placement review</b><span class="sub">DSA, Bronze probe</span></div>
+    <div class="gb-clock"><span class="num">${TOTAL}%</span><span class="sub">pass above 80</span></div>
+    <ol class="gb-items">${PARTS.map((p, i) => `<li class="gi">${i === 0 ? '<span class="h">Bronze probe</span>' : ""}
+      <button class="i ${p.key === bScreen ? "now" : ""}" data-b="${p.key}"><span class="n num">${i + 1}</span><span>${p.title}</span><span class="s num ${tone(p.pct)}">${p.pct}%</span></button></li>`).join("")}</ol>
+    <div class="gb-stakes"><div><span>Placed at</span><span>Bronze 1</span></div><button class="btn sm" data-b="result">Back to result</button></div>
+  </aside>`;
+  const foot = (p) => `<div class="gb-act"><span>Practise ${subLink}</span><b class="tot">${p}</b></div>`;
+  let work;
+  if (bScreen === "trace") {
+    const t = TRACE[bQuestion];
+    work = `<div class="drill ws staged" data-kind="trace">
+      <div class="stem"><p class="prose">Trace the program by hand and answer each question.</p>${listing(PROGRAM)}</div>
+      <div class="qs stepped"><div class="qnav"><span class="sub">Question</span>
+        ${TRACE.map((x, i) => `<button class="qn num" data-q="${i}" data-mark="${x.mark}"${i === bQuestion ? ' aria-current="step"' : ""}>${i + 1}</button>`).join("")}
+        <button class="ibtn sm" data-q="${Math.min(bQuestion + 1, TRACE.length - 1)}" aria-label="Next question">${chev}</button>
+        ${foot("3 / 6")}</div>
+        <ol class="parts" style="counter-reset:part ${bQuestion}"><li class="part short">
+          <p>${prose(t.q)}</p><input class="tin num" disabled value="${esc(t.you)}">
+          <div class="pmark" data-mark="${t.mark}"><b>${t.mark === "right" ? "Right" : "Wrong"}</b>${t.mark === "right" ? "" :
+            `<div class="rec"><span class="muted">Answer</span><span>${prose(t.answer)}</span>${t.value ? `<span><span class="muted">As Python prints it </span><code>${esc(t.value)}</code></span>` : ""}</div>`}</div>
+        </li></ol></div></div>`;
+  } else if (bScreen === "trigger") {
+    work = `<div class="drill ws staged" data-kind="trigger">
+      <div class="stem">${TRIG_PROMPT.map((p) => `<p class="prose">${prose(p)}</p>`).join("")}</div>
+      <div class="qs"><ol class="parts">${TRIG.map((t) => `<li class="part"><p>${prose(t.text)}</p>
+        <div class="pickrow"><select disabled><option>${esc(t.choice)}</option></select><input class="tin" disabled value="${esc(t.words)}"></div>
+        <div class="pmark" data-mark="${t.cm}"><b>Pattern: ${t.cm === "right" ? "Right" : "Wrong"}</b>${t.cm === "right" ? "" : `<div class="rec"><span class="muted">Answer</span><span>${prose(t.answer)}</span></div>`}</div>
+        <div class="pmark" data-mark="${t.wm}"><b>Words: ${t.wm === "right" ? "Right" : "Wrong"}</b></div>
+        <p class="why"><span>${prose(t.why)}</span></p></li>`).join("")}</ol></div>
+      ${foot("6 / 8")}</div>`;
+  } else {
+    work = `<div class="gb-split" data-kind="code">
+      <div class="drill ws">${CODE_PROMPT.map((p) => `<p class="prose">${prose(p)}</p>`).join("")}${foot("7 / 8")}</div>
+      <div class="drill ws">
+        <div class="editor num"><pre class="gutter">${YOURS.split("\n").map((_, i) => i + 1).join("\n")}</pre><textarea disabled rows="12" wrap="off">${esc(YOURS)}</textarea></div>
+        <div class="tests"><ol>${TESTS.map(([call, expected, got], i) => `<li data-mark="${got === undefined ? "right" : "wrong"}"><div class="thead"><b>Test ${i + 1}</b><span class="verdict">${got === undefined ? "Passed" : "Wrong"}</span>${
+          got === undefined ? "" : `<span class="sub"><code>${esc(call)}</code> returned <code>${got}</code>, expected <code>${expected}</code>.</span>`}<span class="sub num end">1 ms</span></div></li>`).join("")}</ol></div>
+        <details class="changed" open><summary>Reference solution</summary>${listing(REFERENCE)}</details>
+      </div></div>`;
+  }
+  return `<div class="rvB" style="height:100%"><div class="gb">${rail}<div class="gb-work"><div class="gb-wb">${work}</div></div></div></div>`;
+}
+
+function viewC() {
+  const right = (rows, ok) => rows.map((r, i) => (ok(r) ? i + 1 : 0)).filter(Boolean).join(", ");
+  return `<div class="rvC">
+    <div class="sum">
+      <div class="top"><img class="rk" src="${EMBLEM}" alt=""><div><h1>Placed at Bronze 1</h1><span class="sub">DSA. Bronze is where you start.</span></div></div>
+      <div class="sc"><span class="big num">${TOTAL}%</span><span class="sub">pass above 80</span></div>
+      <div class="plist">${PARTS.map((p, i) => `<a data-jump="c-${p.key}"><span class="num muted">${i + 1}</span><span>${p.title}</span><div class="gbar"><i style="width:${p.pct}%"></i></div><span class="num score ${tone(p.pct)}">${p.pct}%</span></a>`).join("")}</div>
+      <div class="row"><button class="btn primary big">Continue</button></div>
+    </div>
+    <div class="feed">
+      <section id="c-trace" class="drill"><div class="facts"><h2>Trace 1</h2><span>3 wrong of 6</span><span class="end">Practise ${subLink}</span></div>
+        <div class="rv-two">${listing(PROGRAM)}${traceRows(true)}</div>
+        <span class="okline">Right: questions ${right(TRACE, (t) => t.mark === "right")}.</span></section>
+      <section id="c-trigger" class="drill"><div class="facts"><h2>Triggers</h2><span>1 wrong of 4</span><span class="end">Practise ${subLink}</span></div>
+        ${triggerRows(true)}
+        <span class="okline">Right: statements ${right(TRIG, (t) => t.cm === "right" && t.wm === "right")}.</span></section>
+      <section id="c-code" class="drill"><div class="facts"><h2>Problem</h2><span>1 hidden test failed of 8</span><span class="end">Practise ${subLink}</span></div>
+        <div>${failedTests()}</div>${codeSideBySide()}</section>
+    </div>
+  </div>`;
+}
+
+const NOTES = {
+  A: "A. Rows open in place: each part of the result opens to every question, your answer and the answer.",
+  B: "B. A review screen: the game's own layout, each part marked as a drill is, one question at a time.",
+  C: "C. Mistakes beside the score: only what was wrong, all on one page.",
+};
+let dir = "A";
+function render() {
+  const bar = document.getElementById("bar");
+  bar.innerHTML = Object.keys(NOTES).map((d) => `<button data-dir="${d}" aria-pressed="${d === dir}">${d}</button>`).join("") +
+    (dir === "B" ? `<span class="sep"></span>${[["result", "Result"], ["trace", "Trace"], ["trigger", "Triggers"], ["code", "Problem"]]
+      .map(([k, l]) => `<button data-b="${k}" aria-pressed="${k === bScreen}">${l}</button>`).join("")}` : "") +
+    `<span class="note">${NOTES[dir]}</span>`;
+  document.getElementById("stage").innerHTML = dir === "A" ? viewA() : dir === "B" ? viewB() : viewC();
+}
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-dir],[data-b],[data-q],[data-jump]");
+  if (!el) return;
+  if (el.dataset.jump) return void document.getElementById(el.dataset.jump)?.scrollIntoView({ block: "start" });
+  if (el.dataset.dir) dir = el.dataset.dir;
+  if (el.dataset.b) bScreen = el.dataset.b;
+  if (el.dataset.q) bQuestion = Number(el.dataset.q);
+  location.hash = dir === "B" ? `B-${bScreen}` : dir;
+  render();
+});
+function fromHash() {
+  const [d, s] = location.hash.slice(1).split("-");
+  if (NOTES[d]) dir = d;
+  if (s) bScreen = s;
+  render();
+}
+addEventListener("hashchange", fromHash);
+if (new URLSearchParams(location.search).has("bare")) document.body.classList.add("bare");
+fromHash();
+</script>
+</body>
+</html>
