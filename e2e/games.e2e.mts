@@ -39,6 +39,13 @@
 //   probe holds no more work than a lower tier's; the same seed draws different items twice; the
 //   offer or Setup names a time the game does not run for: "placement", and failure mode 30 of
 //   drills.test.ts, which draws every tier's probe for many seeds.
+// - The answer review of a probe (0.2.5): it is served while the probe runs, or for a promotion or
+//   defence game; its marks or answers belong to another part, or its credits differ from the
+//   result's; a part never reached is missing, shows no correct answers, or changes the score; a
+//   failed hidden test does not name its call and expected value; an unmarked answer is shown as
+//   wrong or gives its answer away; the review is lost by a restart, or shown for another game;
+//   Review answers does not open, or its way back or its Practise link does not lead out:
+//   "placement" and "promotion pass".
 // - A game view names its subconcept, pattern or item, or carries a ref, hidden test or answer:
 //   "placement" and "promotion pass".
 // - The promotion game opens below 100 RR in subtier 3, a pass does not promote, exactly 80 percent
@@ -113,7 +120,14 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import type { Answer, GameKind, GameView, LadderSnapshot } from "../src/shared/ipc";
+import type {
+  Answer,
+  GameKind,
+  GameResult,
+  GameReview,
+  GameView,
+  LadderSnapshot,
+} from "../src/shared/ipc";
 import type { Attempt, GamePart } from "../src/shared/ladder";
 import type { PlayedAnswers } from "./answers";
 import {
@@ -463,6 +477,103 @@ function assertUnlabelled(view: GameView, parts: GamePart[]): void {
   }
 }
 
+const reviewOf = (p: Player, gameId: string) =>
+  pageOf(p).evaluate((id) => window.prepair.getGameReview(id), gameId);
+
+/** The review has the result's parts, in order, with their items' subconcepts and credits. */
+function assertReviewMatches(review: GameReview, result: GameResult, parts: GamePart[]): void {
+  assert.equal(review.gameId, result.gameId);
+  assert.deepEqual(
+    review.parts.map((x) => x.subconcept?.id),
+    parts.map((x) => (x.category === "defence" ? undefined : x.subconceptId)),
+  );
+  for (const [i, part] of review.parts.entries()) {
+    const shown = result.parts[i];
+    assert.equal(part.item.title, shown?.title);
+    assert.ok(part.marks);
+    assert.equal(shown?.credit, part.marks.score.got / part.marks.score.of);
+    if (part.item.kind === "code") assert.equal(part.marks.cases?.length, part.item.tests);
+  }
+}
+
+/**
+ * The review of the result on screen, a probe answered with `given` (the first part right, the
+ * rest wrong), by clicking: each part's marks, a restart, the way back, and the Practise link,
+ * which leaves the result for Today to be opened next.
+ */
+async function reviewOnScreen(
+  p: Player,
+  gameId: string,
+  parts: GamePart[],
+  given: (Answer | null)[],
+): Promise<void> {
+  const result = (await ranked(p)).lastResult;
+  const review = await reviewOf(p, gameId);
+  assert.ok(review && result);
+  assertReviewMatches(review, result, parts);
+  assert.deepEqual(
+    review.parts.map((x) => x.answer),
+    given,
+  );
+  assert.equal(review.parts[0]?.marks?.correct, true);
+  assert.ok(review.parts.slice(1).every((x) => x.marks?.correct === false));
+
+  const open = async () => {
+    await pageOf(p).getByRole("button", { name: "Review answers" }).click();
+    await pageOf(p).getByTestId("game-review").waitFor();
+  };
+  await open();
+  let page = pageOf(p);
+  const row = (n: number) => page.getByTestId("rail-item").nth(n);
+  assert.equal(await row(1).getAttribute("aria-current"), "step", "it opens on the first mistake");
+  await shot(p, "place-review-mistake");
+  await row(0).click();
+  assert.equal(await page.locator('.qnav [data-mark="wrong"]').count(), 0, "the trace is right");
+  await shot(p, "place-review-trace");
+  const trigger = parts.findIndex((x) => x.category === "trigger");
+  await row(trigger).click();
+  await page.locator('[data-testid="review-part"] [data-mark="wrong"]').first().waitFor();
+  await page.locator('[data-testid="review-part"] .rec').first().waitFor();
+  await stemComesFirst(p);
+  await shot(p, "place-review-triggers");
+
+  const coding = parts.length - 1;
+  await row(coding).click();
+  await page.locator('.gb-split[data-testid="review-part"]').waitFor();
+  const marks = review.parts[coding]?.marks;
+  const failing = marks?.code?.tests.find((t) => t.outcome !== "passed");
+  assert.ok(marks?.cases && failing);
+  const hidden = marks.cases[failing.index];
+  assert.ok(hidden);
+  const shown = (await page.locator(`[data-part="test-${failing.index + 1}"]`).textContent()) ?? "";
+  assert.ok(shown.includes(hidden.call), `the failed test names its call: ${shown}`);
+  assert.ok(shown.includes("expected" in hidden ? hidden.expected : hidden.raises), shown);
+  assert.ok(await page.locator("details.changed .listing").isVisible(), "the reference is open");
+  await shot(p, "place-review-problem");
+  await page.getByRole("button", { name: "Back to result" }).click();
+  await page.getByTestId("game-result").waitFor();
+
+  // The review is kept with the result across a restart.
+  await quit(p);
+  p.firstRun = false;
+  await start(p, T + HOUR, "window");
+  page = pageOf(p);
+  await page.getByTestId("game-result").waitFor();
+  assert.deepEqual(await reviewOf(p, gameId), review);
+  await open();
+
+  // Practise leaves for good, so it asks first.
+  const name = review.parts[1]?.subconcept?.name ?? "";
+  await page.getByRole("button", { name, exact: true }).click();
+  await shot(p, "place-review-leave");
+  await page.getByRole("button", { name: "Stay" }).click();
+  await page.getByTestId("game-review").waitFor();
+  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Leave review" }).click();
+  await page.getByRole("heading", { level: 1, name }).waitFor();
+  await shot(p, "place-review-practise");
+}
+
 // ---------------------------------------------------------------------------------------------
 
 before(async () => {
@@ -547,6 +658,7 @@ test("placement", async () => {
   assert.match(parts.map((x) => x.category).join(","), /^(trace,)+(trigger,)+coding$/);
   assert.equal(view.endsAt - view.startedAt, 10 * MINUTE);
   assertUnlabelled(view, parts);
+  assert.equal(await reviewOf(p, view.id), null, "no review while the probe runs");
   await assert.rejects(startGame(p, "system-design", "placement"), /in progress/);
   await answerAll(p, view, rightAnswers(view, parts));
   // Reopened, the screen shows the saved answers; a double click on lock-in moves one part.
@@ -567,6 +679,9 @@ test("placement", async () => {
   assert.deepEqual(await finishGame(p, view.id), result);
   await page.getByText("Next: the Silver probe, 15 min.").waitFor();
   await shot(p, "place-probe-passed");
+  const passedReview = await reviewOf(p, view.id);
+  assert.ok(passedReview);
+  assertReviewMatches(passedReview, result, parts);
 
   // The next probe from the result, ended at once: placement ends at Silver 1.
   await page.getByRole("button", { name: "Start Silver probe" }).click();
@@ -583,6 +698,17 @@ test("placement", async () => {
   assert.equal(failed.percent, 0);
   assert.deepEqual(failed.after, { tier: "silver", subtier: 1, rr: 0 });
   await shot(p, "place-result");
+  // Ended blank, no part was reached: each still shows its correct answers, and none scores.
+  assert.equal(await reviewOf(p, view.id), null, "the Bronze probe's review went with its result");
+  const blankReview = await reviewOf(p, second.id);
+  assert.ok(blankReview);
+  assertReviewMatches(blankReview, failed, partsOf(p, second.id));
+  for (const part of blankReview.parts) {
+    assert.equal(part.answer, null);
+    assert.equal(part.marks?.score.got, 0);
+    if (part.marks?.reveal.kind === "code") assert.ok(part.marks.reveal.reference);
+    else assert.ok(part.marks?.parts.every((x) => x.mark === "wrong" && x.recorded));
+  }
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
   status = await ranked(p);
@@ -621,7 +747,8 @@ test("placement", async () => {
   const retakes = () =>
     logOf(p).filter((a) => a.kind === "placement-choice" && a.choice === "retake").length;
   assert.equal(retakes(), 1);
-  // The retaken probe, ended blank, replaces Silver 1 with Bronze 1, and ends placement again.
+  // The retaken probe, played with a right first trace and the rest wrong, replaces Silver 1 with
+  // Bronze 1, and ends placement again.
   await page.getByRole("button", { name: "Start DSA placement" }).click();
   await page.getByTestId("game").waitFor();
   assert.equal((await ranked(p)).tracks.dsa.placementRetake, false, "no retake during a game");
@@ -629,19 +756,36 @@ test("placement", async () => {
     page.evaluate(() => window.prepair.retakePlacement("dsa")),
     /in progress/,
   );
-  await endGameNow(p);
+  const third = await page.evaluate(() => window.prepair.getGame());
+  assert.ok(third);
+  const thirdParts = partsOf(p, third.id);
+  const given = rightAnswers(third, thirdParts).map((right, i) => {
+    const part = thirdParts[i];
+    if (i === 0 || !part || part.category === "defence") return right;
+    // The starter fails tests in every item; a recorded wrong solution may only use a word it must not.
+    const item = third.parts[i]?.item;
+    if (item?.kind === "code") return { kind: "code" as const, program: item.starter };
+    return played[part.subconceptId]?.[`${part.section}/${part.itemId}`]?.wrong ?? null;
+  });
+  await answerAll(p, third, given);
+  await reload(p);
+  await lockInAll(p, thirdParts.length);
   assert.equal(await outcome(p), "placed");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  await reviewOnScreen(p, third.id, thirdParts, given);
   status = await ranked(p);
   assert.equal(status.tracks.dsa.placement, null);
   assert.equal(status.tracks.dsa.placementRetake, true);
   assert.equal(rankText(await ladderOf(p)), "bronze 1 0");
   assert.equal(retakes(), 1);
+  assert.equal(await reviewOf(p, third.id), null, "the review went with its result");
   await quit(p);
   passed(
+    "placement review",
+    "no review was served while a probe ran; after it, the review gave each part's answer, marks and subconcept with the result's credits; parts never reached showed their answers and scored 0; on screen a right trace, wrong triggers and a failing solution showed their marks, the failed test's call and expected value and the reference solution; it survived a restart, and Practise led to the subconcept after a confirmation",
+  );
+  passed(
     "retake placement",
-    "after placement ended at Silver 1, Setup offered a retake of DSA only; it put the Bronze probe back and kept Silver 1; a second retake and one during the game recorded nothing; the probe ended blank placed at Bronze 1",
+    "after placement ended at Silver 1, Setup offered a retake of DSA only; it put the Bronze probe back and kept Silver 1; a second retake and one during the game recorded nothing; the probe, mostly wrong, placed at Bronze 1",
   );
   passed(
     "placement",
@@ -906,6 +1050,8 @@ test("promotion pass", async () => {
     }),
     /ended/,
   );
+  assert.equal(await reviewOf(p, view.id), null, "a promotion game has no review");
+  assert.equal(await page.getByRole("button", { name: "Review answers" }).count(), 0);
   status = await ranked(p);
   assert.equal(status.game, null);
   assert.equal(status.lastResult?.gameId, view.id);

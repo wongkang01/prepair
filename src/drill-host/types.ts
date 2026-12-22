@@ -260,6 +260,8 @@ export interface TestResult {
     | "skipped";
   /** One sentence for the player. */
   detail: string;
+  /** What the call returned, as Python prints it, when that is not the expected value. */
+  returned?: string;
   error: PlayerError | null;
   /** What the solution printed during the test. */
   stdout: string;

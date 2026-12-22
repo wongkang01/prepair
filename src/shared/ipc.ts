@@ -11,6 +11,7 @@ import type {
   ClaudeStatus,
   MatchEvent,
 } from "../ai-host/types";
+import type { HiddenTest } from "../drill-host/protocol";
 import type {
   Answer,
   AttemptRequest,
@@ -45,6 +46,7 @@ export type {
   ClaudeStatus,
   MatchEvent,
 } from "../ai-host/types";
+export type { HiddenTest } from "../drill-host/protocol";
 export type * from "../drill-host/types";
 export type { GameKind, GamePartCategory } from "./ladder";
 
@@ -208,7 +210,8 @@ export type RecallResult = Omit<RecallOutcome, "easyUnlocked">;
 
 // Ranked play (src/main/games.ts): placement probes, promotion games, rank defences, next-day
 // reimplementations and spaced reviews. Nothing here names an item's subconcept or pattern, and
-// no answer key, hidden test or rubric crosses this boundary.
+// no answer key, hidden test or rubric crosses this boundary, until a placement probe is over:
+// its review (GameReview) has all of them.
 
 /** An item as a game or due work shows it: the drill engine's view without its `ref`. */
 export type RankedItemView = ItemView extends infer V
@@ -312,13 +315,34 @@ export interface GameResult {
   /**
    * Per part, in order: credit 0 to 1 (0 when unanswered), or null when unmarked (the judge was
    * unavailable). The oral defence also gets the judge's feedback; other parts get none, so
-   * their answers stay unrevealed.
+   * their answers stay unrevealed. A placement probe's are in its review (getGameReview).
    */
   parts: {
     category: GamePartCategory;
     title: string;
     credit: number | null;
     feedback: string | null;
+  }[];
+}
+
+/** An item's marks, as a drill shows them, without its ref or subconcept. */
+export type ItemMarks = Pick<
+  AttemptResult,
+  "score" | "correct" | "complete" | "parts" | "code" | "followUpRuns" | "reveal"
+>;
+
+/** A finished placement probe's answers, marked, with the correct ones. */
+export interface GameReview {
+  gameId: string;
+  /** In the result's order. */
+  parts: {
+    item: RankedItemView;
+    /** What the player had saved, or null for a part never reached, which scored 0. */
+    answer: Answer | null;
+    /** Where to practise it. Null, like `marks`, when a content update removed the item. */
+    subconcept: { id: string; name: string } | null;
+    /** `cases`: a coding part's hidden tests, in the order of its results. */
+    marks: (ItemMarks & { cases?: HiddenTest[] }) | null;
   }[];
 }
 
@@ -359,11 +383,7 @@ export interface DueResult {
   rrChange: number;
   before: TrackRank;
   after: TrackRank;
-  /** The marks, as a drill shows them, without the item's ref or subconcept. */
-  marks: Pick<
-    AttemptResult,
-    "score" | "correct" | "complete" | "parts" | "code" | "followUpRuns" | "reveal"
-  >;
+  marks: ItemMarks;
 }
 
 /**
@@ -505,7 +525,12 @@ export interface PrepairInvoke {
    * by the timer or the player.
    */
   getGameResult(gameId: string): Promise<GameResult>;
-  /** The player has seen the game's result: it leaves RankedStatus.lastResult. */
+  /**
+   * The review of the placement probe whose result is still unseen (RankedStatus.lastResult), or
+   * null: other games have none, and an app update since the probe drops it.
+   */
+  getGameReview(gameId: string): Promise<GameReview | null>;
+  /** The player has seen the game's result: it leaves RankedStatus.lastResult, with its review. */
   markResultSeen(gameId: string): Promise<void>;
   /** Opens a due item from RankedStatus.due. Fails when it is no longer due. */
   startDue(dueId: string): Promise<DueView>;

@@ -8,7 +8,7 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { BrowserWindow } from "electron";
+import { app, BrowserWindow } from "electron";
 import { z } from "zod";
 import { CURRICULUM_MAP } from "../content/map";
 import { type Subconcept, TierSchema, TrackSchema } from "../content/schema";
@@ -24,10 +24,11 @@ import {
 import { type Answer, AnswerSchema, ProgramAnswerSchema } from "../drill-host/types";
 import { hasContent, subconceptContent } from "../shared/content";
 import type {
-  DueResult,
   GameResult,
+  GameReview,
   GameView,
   IpcHandlers,
+  ItemMarks,
   RankedItemView,
   RankedStatus,
   TrackRanked,
@@ -71,6 +72,7 @@ type GameHandlers = Pick<
   | "runGameCode"
   | "finishGame"
   | "getGameResult"
+  | "getGameReview"
   | "startDue"
   | "runDueCode"
   | "submitDue"
@@ -136,6 +138,15 @@ const ResultSchema = z.object({
   ),
 }) satisfies z.ZodType<GameResult>;
 
+/**
+ * game-review.json beside it: that game's review, when it is a placement probe. It holds item views
+ * and marks as this version of the app shapes them, so another version does not read it.
+ */
+const SavedReviewSchema = z.object({
+  version: z.string(),
+  review: z.custom<GameReview>((v) => typeof v === "object" && v !== null && "gameId" in v),
+});
+
 type FoldState = Omit<LadderState, "solved">;
 
 /** The state as it stands now: weekly drops since the last attempt applied. */
@@ -177,6 +188,37 @@ function rankedView(
 ): RankedItemView {
   const { ref: _ref, ...view } = publicView(item, nextInt);
   return { ...view, title };
+}
+
+/** A mark without what names the item. */
+const itemMarks = (mark: ItemMarks): ItemMarks => ({
+  score: mark.score,
+  correct: mark.correct,
+  complete: mark.complete,
+  parts: mark.parts,
+  reveal: mark.reveal,
+  ...(mark.code ? { code: mark.code } : {}),
+  ...(mark.followUpRuns ? { followUpRuns: mark.followUpRuns } : {}),
+});
+
+/** An answer with nothing in it: every part of it is marked as unanswered. */
+function blankAnswer(kind: Exclude<ContentItem["kind"], "code">): Answer {
+  switch (kind) {
+    case "trace":
+      return { kind, checkpoints: [] };
+    case "predict":
+      return { kind, outcome: null, followUps: [] };
+    case "trigger":
+      return { kind, statements: [] };
+    case "table":
+      return { kind, rows: [] };
+    case "multipleChoice":
+      return { kind, option: "" };
+    case "form":
+      return { kind, fields: {} };
+    case "written":
+      return { kind, text: "" };
+  }
 }
 
 /** Shown for a part whose item a content update removed; it scores nothing either way. */
@@ -302,6 +344,7 @@ export function openGames(deps: GamesDeps): Games {
 
   const savedPath = (folder = syncFolder()) => join(folder, "game.json");
   const resultPath = (folder = syncFolder()) => join(folder, "game-result.json");
+  const reviewPath = (folder = syncFolder()) => join(folder, "game-review.json");
 
   /**
    * The last result not yet seen (markResultSeen), kept across restarts in the account's folder;
@@ -316,6 +359,74 @@ export function openGames(deps: GamesDeps): Games {
     } catch {
       return null;
     }
+  }
+
+  /** The review kept with that result, or null when none, or when another app version wrote it. */
+  async function savedReview(gameId: string, folder = syncFolder()): Promise<GameReview | null> {
+    const saved = await readFile(reviewPath(folder), "utf8")
+      .then((text) => SavedReviewSchema.safeParse(JSON.parse(text)))
+      .catch(() => null);
+    if (!saved?.success || saved.data.version !== app.getVersion()) return null;
+    return saved.data.review.gameId === gameId ? saved.data.review : null;
+  }
+
+  /**
+   * A finished probe's review, from its marks by part. A part never reached was not marked with
+   * the rest: it is marked here as left blank, which needs neither the judge nor Python, so it
+   * shows its correct answers.
+   */
+  async function reviewOf(
+    open: OpenGame,
+    { items, parts }: CachedGameParts,
+    answers: readonly (Answer | null)[],
+    marks: readonly (ItemMarks | null)[],
+  ): Promise<GameReview> {
+    const unreached = async ({ subconcept, item }: Candidate): Promise<ItemMarks | null> => {
+      if (item.kind === "code") {
+        return {
+          score: { got: 0, of: item.tests.length },
+          correct: false,
+          complete: true,
+          parts: [],
+          reveal: { kind: "code", reference: item.reference },
+        };
+      }
+      const [mark] = await engine().markBatch([
+        { subconcept, item, answer: blankAnswer(item.kind) },
+      ]);
+      if (!mark) return null;
+      return {
+        ...itemMarks(mark),
+        // Blank can be a right prediction ("prints nothing"), but nobody made it.
+        score: { got: 0, of: mark.score.of },
+        correct: false,
+        parts: mark.parts.map((p) => ({
+          ...p,
+          mark: "wrong",
+          credit: 0,
+          feedback: p.feedback ?? "No answer.",
+        })),
+      };
+    };
+    return {
+      gameId: open.id,
+      parts: await Promise.all(
+        parts.map(async ({ item: view }, i) => {
+          const found = items[i] ?? null;
+          const answer = answers[i] ?? null;
+          const marked = found && (answer ? (marks[i] ?? null) : await unreached(found));
+          return {
+            item: view,
+            answer,
+            subconcept: found && { id: found.subconcept.id, name: found.subconcept.name },
+            marks:
+              marked && found?.item.kind === "code"
+                ? { ...marked, cases: found.item.tests }
+                : marked,
+          };
+        }),
+      ),
+    };
   }
 
   /** The saved answers of the open game, one per part; none for a game started elsewhere. */
@@ -426,10 +537,11 @@ export function openGames(deps: GamesDeps): Games {
     if (running) return running;
     const folder = syncFolder();
     const run = (async (): Promise<GameResult> => {
-      const [{ items }, answers] = await Promise.all([
+      const [built, answers] = await Promise.all([
         gameParts(open),
         serializeGameFile(() => loadAnswers(open, folder).then((a) => [...a])),
       ]);
+      const { items } = built;
       const scores: PartScore[] = open.parts.map((part, i) =>
         (part.category === "defence" ? items[part.of] : items[i])
           ? { got: 0, of: 1 }
@@ -448,14 +560,18 @@ export function openGames(deps: GamesDeps): Games {
       }
       const marks = await engine().markBatch(entries.map((e) => e.entry));
       const feedback: (string | null)[] = open.parts.map(() => null);
+      const marked: (ItemMarks | null)[] = open.parts.map(() => null);
       for (const [k, e] of entries.entries()) {
         const mark = marks[k];
         if (!mark) continue;
         scores[e.index] = mark.score;
+        marked[e.index] = itemMarks(mark);
         if (open.parts[e.index]?.category === "defence") {
           feedback[e.index] = mark.parts[0]?.feedback ?? null;
         }
       }
+      const review =
+        open.kind === "placement" ? await reviewOf(open, built, answers, marked) : null;
       const end: Attempt = {
         id: `${open.id}:end`,
         at: now(),
@@ -510,6 +626,10 @@ export function openGames(deps: GamesDeps): Games {
           }),
         };
         // Kept in the game's account folder until seen, even if the account changed meanwhile.
+        if (review) {
+          const saved: z.input<typeof SavedReviewSchema> = { version: app.getVersion(), review };
+          await writeAtomic(reviewPath(folder), JSON.stringify(saved));
+        }
         await writeAtomic(resultPath(folder), JSON.stringify(result));
         if (ladder.folder() === folder) {
           if (cachedGame?.gameId === open.id) cachedGame = null;
@@ -944,6 +1064,8 @@ export function openGames(deps: GamesDeps): Games {
         return found;
       },
 
+      getGameReview: (gameId) => savedReview(gameId),
+
       async startDue(id) {
         if (await openGame()) throw new Error("A ranked game is in progress");
         const work = await findDue(id);
@@ -960,6 +1082,7 @@ export function openGames(deps: GamesDeps): Games {
         const folder = syncFolder();
         if ((await lastResult(folder))?.gameId === gameId) {
           await rm(resultPath(folder), { force: true });
+          await rm(reviewPath(folder), { force: true });
         }
         changed();
       },
@@ -1008,16 +1131,8 @@ export function openGames(deps: GamesDeps): Games {
           { subconcept: work.subconcept, item: work.item, answer },
         ]);
         if (!mark) throw new Error("The answer could not be marked");
-        const { score, correct, complete, parts, code, followUpRuns, reveal } = mark;
-        const marks: DueResult["marks"] = {
-          score,
-          correct,
-          complete,
-          parts,
-          reveal,
-          ...(code ? { code } : {}),
-          ...(followUpRuns ? { followUpRuns } : {}),
-        };
+        const marks = itemMarks(mark);
+        const { score, correct, complete } = marks;
         const track = work.subconcept.track;
         if (!complete) {
           const rank = (await ladder.current()).state.ranks[track];

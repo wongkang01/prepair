@@ -60,6 +60,7 @@ const api = {
     invoke("runGameCode", gameId, part, program, entry),
   finishGame: (gameId) => invoke("finishGame", gameId),
   getGameResult: (gameId) => invoke("getGameResult", gameId),
+  getGameReview: (gameId) => invoke("getGameReview", gameId),
   markResultSeen: (gameId) => invoke("markResultSeen", gameId),
   startDue: (dueId) => invoke("startDue", dueId),
   runDueCode: (dueId, program, entry) => invoke("runDueCode", dueId, program, entry),

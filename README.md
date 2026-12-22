@@ -200,6 +200,10 @@ The rules are in `src/shared/ladder.ts`, with every number a named constant at t
   A retake is not on offer while placement is, in system design before it opens, or during a game; an app older than 0.2.3 skips the choice in a synced log, so it shows the rank from before the retake until it updates.
   A probe the old rule would refuse (any other attempt in the track cleared `placementNext`, which logs from before 0.2.1 still fold by) is preceded by a "play" choice, so those logs fold to exactly the ranks they did.
   While placement is on offer in a track, its promotion game and rank defence wait; the weekly drop does not.
+- A finished placement probe can be reviewed from its result (`getGameReview`): each part's answer, marks and correct answers, a failed hidden test's call and expected value, and the subconcept to practise.
+  Parts never reached show their correct answers too, and score 0.
+  The review is kept with the result in `game-review.json` until the player continues, and an app update drops it.
+  Promotion and defence games have no review, so their answers stay unrevealed.
 - Each track has a weekly clock from its last ranked work (RR earned, or a ranked game ended).
   A week without ranked work drops one subtier, worked out from timestamps when the state is read and recorded by the fold with the next attempt, so nothing is written at the moment of the drop.
   The rank defence opens two days before a drop: a pass restarts the week, a fail drops a subtier at once.

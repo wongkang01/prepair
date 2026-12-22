@@ -21,3 +21,9 @@ export function nextGoal(rank: TrackRank): string {
     ? "the promotion game"
     : rankLabel({ tier: rank.tier, subtier: rank.subtier === 1 ? 2 : 3 });
 }
+
+/** The color class of a game part's score, 0 to 100, or null when it was not marked. */
+export function creditTone(percent: number | null): "muted" | "plus" | "warn" | "minus" {
+  if (percent === null) return "muted";
+  return percent > 80 ? "plus" : percent >= 40 ? "warn" : "minus";
+}

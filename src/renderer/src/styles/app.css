@@ -1673,6 +1673,14 @@ button.cl {
   align-items: baseline;
   gap: var(--s4) var(--s10);
 }
+.drill .tests li > p {
+  margin: 0;
+  font-size: var(--t13);
+}
+.drill .tests code.case {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .drill .tests .verdict {
   font-weight: 600;
   font-size: var(--t13);
@@ -3554,6 +3562,22 @@ p.err {
   color: var(--muted);
   opacity: 0.7;
 }
+.gb-items button.i,
+.gb-items button.i.done {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.gb-items button.i:hover {
+  background: var(--panel-2);
+}
+.gb-items button.i.now {
+  background: var(--primary-tint);
+  font-weight: 600;
+}
 .ic.sm {
   width: 16px;
   height: 16px;
@@ -3666,6 +3690,18 @@ p.err {
   background: var(--ground);
   /* Covers the pane's padding under the row, where the editor would show through. */
   box-shadow: 0 var(--s16) 0 var(--ground);
+}
+.gb-act .textlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--primary-hover);
+  cursor: pointer;
+}
+.gb-act .textlink:hover {
+  text-decoration: underline;
 }
 .hidden-tests {
   display: flex;

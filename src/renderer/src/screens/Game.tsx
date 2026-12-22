@@ -5,7 +5,7 @@
 // result takes the whole window until the player has seen it (src/main/games.ts keeps it until
 // then, across restarts).
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { GamePartCategory, GameResult, GameView } from "../../../shared/ipc";
+import type { GamePartCategory, GameResult, GameReview, GameView } from "../../../shared/ipc";
 import {
   DEMOTE_BELOW_PERCENT,
   demoteCrossing,
@@ -36,8 +36,10 @@ import {
   setFile,
   useGameSession,
 } from "../game";
-import { rankLabel, tierLabel, trackLabel } from "../rank";
+import { creditTone, rankLabel, tierLabel, trackLabel } from "../rank";
+import type { Route } from "../routes";
 import { useAppShell } from "../shell";
+import { GameReviewScreen } from "./GameReview";
 
 const GAME_TITLE = {
   placement: "Placement",
@@ -359,13 +361,30 @@ function usePlacementProbes(track: Track) {
     .reverse();
 }
 
-/** What a finished game did, full window, until the player continues. */
+/** A placement probe's review, once main has read it; null for other games. */
+function useReview(result: GameResult): GameReview | null {
+  const [review, setReview] = useState<GameReview | null>(null);
+  useEffect(() => {
+    if (result.kind !== "placement") return;
+    window.prepair
+      .getGameReview(result.gameId)
+      .then(setReview, (e: unknown) => console.error("The review did not load:", errorMessage(e)));
+  }, [result.gameId, result.kind]);
+  return review;
+}
+
+/**
+ * What a finished game did, full window, until the player continues. A placement probe's answers
+ * can be reviewed from it (GameReview.tsx) until then.
+ */
 export function GameResultScreen({ result }: { result: GameResult }) {
   const { go } = useAppShell();
   const ranked = useRanked();
   const probes = usePlacementProbes(result.track);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const review = useReview(result);
+  const [reviewing, setReviewing] = useState(false);
   const outcome = outcomeOf(result);
   const track = trackLabel(result.track);
   const after = rankLabel(result.after);
@@ -404,20 +423,33 @@ export function GameResultScreen({ result }: { result: GameResult }) {
   };
   const shownDelta = delta[outcome];
 
-  /** Runs `next` (such as starting the next probe), then puts the result away. */
-  async function act(next?: () => Promise<void>) {
+  /** Runs `next` (such as starting the next probe), then puts the result away and opens `to`. */
+  async function act(next?: () => Promise<void>, to: Route = { screen: "today" }) {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       await next?.();
       forgetGame(result.gameId);
-      go({ screen: "today" });
+      go(to);
       await dismissResult(result.gameId);
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
     }
+  }
+
+  if (reviewing && review) {
+    return (
+      <GameReviewScreen
+        result={result}
+        review={review}
+        busy={busy}
+        error={error}
+        onBack={() => setReviewing(false)}
+        onPractise={(id) => void act(undefined, { screen: "subconcept", id })}
+      />
+    );
   }
 
   const moved = rankLabel(result.before) !== after;
@@ -477,14 +509,15 @@ export function GameResultScreen({ result }: { result: GameResult }) {
         </div>
         {result.parts.map((p, i) => {
           const pct = p.credit === null ? null : Math.round(p.credit * 100);
-          const tone = pct === null ? "muted" : pct > 80 ? "plus" : pct >= 40 ? "warn" : "minus";
           return (
             // Parts are fixed and titled uniquely ("Trace 1", "Problem").
             <div key={p.title} className="r" data-testid="game-result-part">
               <span className="num muted">{i + 1}</span>
               <span>{p.title}</span>
               <div className="gbar">{pct !== null && <i style={{ width: `${pct}%` }} />}</div>
-              <span className={`num score ${tone}`}>{pct === null ? "not marked" : `${pct}%`}</span>
+              <span className={`num score ${creditTone(pct)}`}>
+                {pct === null ? "not marked" : `${pct}%`}
+              </span>
               {p.feedback && <span className="fb sub">{p.feedback}</span>}
             </div>
           );
@@ -496,6 +529,16 @@ export function GameResultScreen({ result }: { result: GameResult }) {
         </p>
       )}
       <div className="row">
+        {review && (
+          <button
+            type="button"
+            className="btn big"
+            disabled={busy}
+            onClick={() => setReviewing(true)}
+          >
+            Review answers
+          </button>
+        )}
         {outcome === "probe-passed" && result.nextProbe ? (
           <>
             <button type="button" className="btn big" disabled={busy} onClick={() => void act()}>

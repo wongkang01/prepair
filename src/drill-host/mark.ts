@@ -833,7 +833,11 @@ async function runTests(
       else {
         const shown = reply?.shown[k];
         if (shown)
-          ran.tests[r.index] = { ...t, detail: `Returned ${shown}, not the expected value.` };
+          ran.tests[r.index] = {
+            ...t,
+            detail: `Returned ${shown}, not the expected value.`,
+            returned: shown,
+          };
       }
     });
   }
@@ -1171,7 +1175,11 @@ function markMultipleChoice(
   return {
     parts: [
       part("choice", chosen?.correct ? "right" : "wrong", {
-        feedback: chosen ? undefined : "Not one of the options.",
+        feedback: chosen
+          ? undefined
+          : answer.option === ""
+            ? "No answer."
+            : "Not one of the options.",
         recorded: correct,
       }),
     ],

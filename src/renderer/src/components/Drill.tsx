@@ -10,6 +10,7 @@ import type {
   Answer,
   AttemptResult,
   FollowUpView,
+  HiddenTest,
   ItemView,
   Mark,
   OutcomeAnswer,
@@ -44,8 +45,13 @@ import { Prose } from "./Prose";
 
 type View<K extends ItemView["kind"]> = Extract<RankedItemView, { kind: K }>;
 type Draft<K extends Answer["kind"]> = Extract<Answer, { kind: K }>;
-/** What an item shows once marked: a drill's AttemptResult, or due work's marks. */
-export type Marks = Pick<AttemptResult, "parts" | "code" | "followUpRuns" | "reveal">;
+/**
+ * What an item shows once marked: a drill's AttemptResult, due work's marks, or a game review's,
+ * whose `cases` show a code item's hidden tests.
+ */
+export type Marks = Pick<AttemptResult, "parts" | "code" | "followUpRuns" | "reveal"> & {
+  cases?: HiddenTest[];
+};
 
 /** What each kind of item shows and takes, with the result once there is one. */
 interface KindProps<K extends ItemView["kind"] & Answer["kind"]> {
@@ -704,6 +710,30 @@ const TEST_LABEL: Record<TestResult["outcome"], string> = {
   skipped: "Not run",
 };
 
+/** A failed test with what it called: what came back, and what was expected. */
+function TestCase({ test, hidden }: { test: TestResult; hidden: HiddenTest }) {
+  const expected = (
+    <code className="case">{"expected" in hidden ? hidden.expected : hidden.raises}</code>
+  );
+  return (
+    <>
+      {hidden.setup && <pre className="out num">{hidden.setup}</pre>}
+      <p>
+        <code className="case">{hidden.call}</code>{" "}
+        {test.returned === undefined ? (
+          <>
+            {"expected" in hidden ? "should return" : "should raise"} {expected}. {test.detail}
+          </>
+        ) : (
+          <>
+            returned <code className="case">{test.returned}</code>, expected {expected}.
+          </>
+        )}
+      </p>
+    </>
+  );
+}
+
 /** Each hidden test's outcome; code that does not compile shows its error once instead. */
 function Tests({ result }: { result: Marks }) {
   const code = result.code;
@@ -729,22 +759,29 @@ function Tests({ result }: { result: Marks }) {
         <p className="minus">Uses {code.forbidden.join(", ")}, which the task forbids.</p>
       )}
       <ol>
-        {code.tests.map((test) => (
-          <li
-            key={test.index}
-            data-part={`test-${test.index + 1}`}
-            data-mark={partOf(result, `test-${test.index + 1}`)?.mark}
-          >
-            <div className="thead">
-              <b>Test {test.index + 1}</b>
-              <span className="verdict">{TEST_LABEL[test.outcome]}</span>
-              {test.outcome !== "passed" && <span className="sub">{test.detail}</span>}
-              <span className="sub num end">{Math.round(test.durationMs)} ms</span>
-            </div>
-            {test.stdout !== "" && <pre className="out num">{test.stdout.replace(/\n$/, "")}</pre>}
-            {test.error && <pre className="out err num">{errorText(test.error)}</pre>}
-          </li>
-        ))}
+        {code.tests.map((test) => {
+          const failed = test.outcome !== "passed";
+          const hidden = result.cases?.[test.index];
+          return (
+            <li
+              key={test.index}
+              data-part={`test-${test.index + 1}`}
+              data-mark={partOf(result, `test-${test.index + 1}`)?.mark}
+            >
+              <div className="thead">
+                <b>Test {test.index + 1}</b>
+                <span className="verdict">{TEST_LABEL[test.outcome]}</span>
+                {failed && !hidden && <span className="sub">{test.detail}</span>}
+                <span className="sub num end">{Math.round(test.durationMs)} ms</span>
+              </div>
+              {failed && hidden && <TestCase test={test} hidden={hidden} />}
+              {test.stdout !== "" && (
+                <pre className="out num">{test.stdout.replace(/\n$/, "")}</pre>
+              )}
+              {test.error && <pre className="out err num">{errorText(test.error)}</pre>}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -817,7 +854,7 @@ function Code({
       )}
       {result && <Tests result={result} />}
       {reveal && (
-        <details className="changed">
+        <details className="changed" open={result?.cases !== undefined}>
           <summary>Reference solution</summary>
           <Listing program={reveal.reference} />
         </details>
@@ -1388,7 +1425,8 @@ function KindBody(props: ItemBodyProps): ReactNode {
   return null;
 }
 
-function score(n: number): string {
+/** Credit as the player reads it: whole, or to one decimal. */
+export function score(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
