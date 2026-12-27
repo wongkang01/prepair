@@ -359,7 +359,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change one line so that both calls return a departure time.",
+          question: "Change one line so that both calls return the right departure time.",
           line: 10,
           replacement: "lo = mid + 1",
           expected: { kind: "prints", stdout: "610\n805\n" },
@@ -826,7 +826,7 @@ export default {
           text: "A child picks a whole number from 1 to 1,000 and answers each guess with higher or lower. Find the number in at most ten guesses.",
           answer: "Binary search",
           subconcept: "dsa.searching-and-sorting.binary-search-basics",
-          why: '"Guess higher or lower" halves the range each time, and ten guesses is the hint: 2 to the power 10 is 1,024.',
+          why: '"Higher or lower" halves the range each time, and "at most ten guesses" is the hint: 2 to the power 10 is 1,024.',
         },
         {
           text: "A postcode service keeps 2 million postcodes in a sorted file, and each lookup must run in O(log n).",
@@ -837,14 +837,15 @@ export default {
         {
           text: "A firmware history has 5,000 builds, and once a build fails its test, every later build fails too. Find the first position where the test fails, running it as few times as possible.",
           answer: "Binary search",
+          accept: ["Binary search beyond a sorted array"],
           subconcept: "dsa.searching-and-sorting.binary-search-basics",
-          why: "The list is not sorted by value, but the test flips exactly once, so a boundary search applies.",
+          why: 'The list is not sorted by value, but "every later build fails too": the test flips exactly once, so a boundary search applies.',
         },
         {
           text: "A library issues card numbers in no particular order, and the front desk asks many times an hour whether a scanned number is in the list of valid cards.",
           answer: "Hash tracking",
           subconcept: "dsa.arrays.hash-tracking",
-          why: '"Is it in the list", on unsorted data and asked many times, is a set lookup, DSA-G2.1. Sorting first would also work but costs more.',
+          why: '"Is in the list", on data "in no particular order" and asked "many times", is a set lookup, DSA-G2.1. Sorting first would also work but costs more.',
         },
         {
           text: "Plank lengths are sorted from short to long. Say whether a pair of them together makes exactly three metres.",
@@ -856,7 +857,7 @@ export default {
           text: "Arrange the class's exam scores in order from highest to lowest, keeping students with equal scores in register order.",
           answer: "Elementary sorting",
           subconcept: "dsa.searching-and-sorting.elementary-sorting",
-          why: '"Arrange in order" asks for a sort, and keeping equal scores in register order asks for a stable one, DSA-G1.3.',
+          why: '"In order from highest to lowest" asks for a sort, and "keeping students with equal scores in register order" asks for a stable one, DSA-G1.3.',
         },
         {
           text: "A train timetable lists departures in time order, but the list was cut and its two parts swapped, so it starts at noon: it is sorted but shifted. Find the 18:40.",

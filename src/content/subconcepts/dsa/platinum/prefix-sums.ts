@@ -542,14 +542,21 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "`total` is also one of the cells of `prefix`. Which one?",
-          answer:
-            "The last one, `prefix[-1]`, so `sum(legs)` is not needed once the array is built.",
+          question: "At which index of `prefix` is the value of `total` also stored?",
+          answer: "Index 4, the last one, so `sum(legs)` is not needed once the array is built.",
           check: {
             kind: "value",
-            expr: "prefix[-1] == total",
-            expected: "True",
-            accept: ["4", "-1", "'last'", "'last one'", "'prefix[-1]'", "'prefix[4]'"],
+            expr: "prefix.index(total)",
+            expected: "4",
+            accept: [
+              "-1",
+              "'last'",
+              "'last one'",
+              "'last cell'",
+              "'prefix[-1]'",
+              "'prefix[4]'",
+              "'prefix[n]'",
+            ],
             at: { line: 9 },
           },
         },
@@ -601,7 +608,7 @@ export default {
           text: "A step counter keeps one total per day for a year. The app must show the sum of the elements between day i and day j for whichever two days the user taps.",
           answer: "Prefix sums",
           subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Sum of the elements between i and j", asked again and again on data that does not change: build once, then subtract.',
+          why: '"Sum of the elements between day i and day j", asked again and again on data that does not change: build once, then subtract.',
         },
         {
           text: "Managers send many range queries against a month of hourly takings that never changes: the total from one hour to another.",
@@ -613,7 +620,7 @@ export default {
           text: "A beam carries weights at evenly spaced points. Find a point where the left sum equals the right sum, so the beam can rest on it.",
           answer: "Prefix sums",
           subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Left sum equals right sum": the left part is a prefix value and the right part is the total minus a prefix value.',
+          why: '"Left sum equals the right sum": the left part is a prefix value and the right part is the total minus a prefix value.',
         },
         {
           text: "A bank statement must show the running total after every transaction.",

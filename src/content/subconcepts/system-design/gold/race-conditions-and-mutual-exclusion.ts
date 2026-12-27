@@ -302,7 +302,8 @@ export default {
             calc: { balance: "500 - 70", a: "500 + 40", b: "500 - 70" },
           },
           {
-            prompt: "What `balance` should be after both, in any order that does not overlap",
+            prompt:
+              "What `balance` should be after both, in any order that does not overlap. Write `none` for both local values.",
             cells: { balance: "470", a: "not used", b: "not used" },
             calc: { balance: "500 + 40 - 70" },
           },
@@ -374,10 +375,9 @@ export default {
             prompt:
               "With `with lock:` around `counter += 1` in both threads, which final values are possible?",
             cells: {
-              answer: "Only 200",
+              answer: "200",
               why: "Each read, add and write now finishes before the other thread can read.",
             },
-            accept: { answer: ["200"] },
             calc: { answer: "100 + 100" },
           },
         ],
@@ -421,7 +421,9 @@ export default {
               answer: "130 or 150",
               why: "Both still read 100. Whichever thread writes last wins, and that order is up to the scheduler. It never prints 180.",
             },
-            accept: { answer: ["150 or 130", "130, 150", "150, 130"] },
+            accept: {
+              answer: ["150 or 130", "130, 150", "150, 130", "either 130 or 150", "130/150"],
+            },
             calc: { answer: ["100 + 30", "100 + 50"], why: "100 + 30 + 50" },
           },
           {
@@ -476,10 +478,10 @@ export default {
           },
           {
             prompt:
-              "Two threads each print their own name once, and the order of the two lines differs from run to run.",
+              "Two threads each write their own name to a shared variable `winner`, and the name left there differs from run to run.",
             cells: {
               race: "Yes",
-              why: "The output depends on scheduling order. It is harmless unless something depends on the order of the lines.",
+              why: "Both write the same shared variable, so the result depends on which one is scheduled last.",
             },
           },
           {
@@ -611,7 +613,7 @@ export default {
       markingNotes: [
         "The answer is one `with shop.lock:` block around lines 4 to 7. Two separate blocks, one for line 4 and one for line 5, fail the invariant row: a reader can run between them.",
         "Wrapping the whole function is correct but fails the brief, which asks for the smallest correct section; the player should name the cost, about 230 ms of waiting per sale.",
-        "Line 6 and 7 outside the lock are accepted for half credit if the player argues that a late `target_hit` is harmless here, and names the race that remains.",
+        "The app marks lines 6 and 7 outside the lock wrong. Their reason earns half if the player argues that a late `target_hit` is harmless here, and names the race that remains.",
       ],
     },
     {
@@ -700,6 +702,7 @@ export default {
               value: "0",
               meaning: "With no overlap there is no race to see, however long the test runs.",
             },
+            accept: { value: ["None"] },
             calc: { value: "0" },
           },
           {
@@ -847,7 +850,7 @@ export default {
           text: "The crawler may run at most 6 downloads at once, however many threads want one.",
           answer: "A counting semaphore",
           subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: '"At most N at once" limits how many may enter, SD-P1.2, rather than letting one in at a time.',
+          why: '"At most 6 downloads at once" limits how many may enter, SD-P1.2, rather than letting one in at a time.',
         },
       ],
     },
@@ -1661,7 +1664,6 @@ export default {
         judgeLooksFor: [
           "Two requests each read the row, compute in application code, and write the row back.",
           "Both reads come before either write, so one write is lost.",
-          "The race needs no threads in one process: two servers do the same.",
           "A fix inside the database, such as one update statement that computes the new value, or a transaction that locks the row.",
         ],
       },

@@ -335,7 +335,7 @@ export default {
       subskills: ["lag"],
       prompt: [
         "A profile service has a leader and two followers, F1 and F2, with asynchronous replication. F1 applies each write 100 ms after the leader commits it. F2 shares its disk with a backup job and applies each write 2,000 ms after the leader commits it.",
-        "At the start, every copy says member 58's display name is Moss. At t = 0 ms the leader commits a change to Moss Rivera, and at t = 2,500 ms it commits a change to M. Rivera.",
+        "At the start, every copy says member 58's display name is Moss. At t = 0 ms the leader commits a change to Moss Rivera, and at t = 2,500 ms it commits a change to Mo Rivera.",
         "For each read, give the name returned, whether it is the newest name, and how long until that copy catches up.",
       ],
       table: {
@@ -389,7 +389,7 @@ export default {
           {
             prompt: "t = 2,650 ms, from F1",
             cells: {
-              name: "M. Rivera",
+              name: "Mo Rivera",
               newest: "Yes",
               "catches-up": "It is current: F1 applied the second change at 2,600 ms.",
             },
@@ -399,12 +399,12 @@ export default {
             prompt:
               "Member 58 reloads her profile twice. The first read reaches F1 at t = 2,700 ms, the second reaches F2 at t = 2,750 ms. Give both names as `first, then second`, and say whether the second is the newest.",
             cells: {
-              name: "M. Rivera, then Moss Rivera",
+              name: "Mo Rivera, then Moss Rivera",
               newest: "No",
               "catches-up":
-                "Her own name goes backwards between two reloads, because the reads hit copies with different lag. F2 shows M. Rivera only at 4,500 ms. Sending all of one user's reads to the same copy prevents it.",
+                "Her own name goes backwards between two reloads, because the reads hit copies with different lag. F2 shows Mo Rivera only at 4,500 ms. Sending all of one user's reads to the same copy prevents it.",
             },
-            accept: { name: ["M. Rivera then Moss Rivera"] },
+            accept: { name: ["Mo Rivera then Moss Rivera"] },
             calc: { "catches-up": "2500 + 2000" },
           },
         ],
@@ -422,7 +422,7 @@ export default {
       table: {
         promptLabel: "Setup",
         columns: [
-          { id: "ok", label: "OK after", marking: "exact" },
+          { id: "ok", label: "OK after (ms)", marking: "exact" },
           {
             id: "survives",
             label: "Survives the crash",
@@ -435,7 +435,7 @@ export default {
           {
             prompt: "Asynchronous to both followers",
             cells: {
-              ok: "4 ms",
+              ok: "4",
               survives: "No",
               "cut-off":
                 "Writes carry on at the same speed. F2 falls behind and catches up when the link returns.",
@@ -445,7 +445,7 @@ export default {
           {
             prompt: "Synchronous to F1, asynchronous to F2",
             cells: {
-              ok: "6 ms",
+              ok: "6",
               survives: "Yes",
               "cut-off": "Writes carry on at 6 ms each. F2 catches up later.",
             },
@@ -454,7 +454,7 @@ export default {
           {
             prompt: "Synchronous to both followers",
             cells: {
-              ok: "144 ms",
+              ok: "144",
               survives: "Yes",
               "cut-off":
                 "Every write waits for F2, which cannot answer, so writes stop until F2 returns or is taken out of the synchronous set.",
@@ -464,7 +464,7 @@ export default {
           {
             prompt: "Synchronous to F2, asynchronous to F1",
             cells: {
-              ok: "144 ms",
+              ok: "144",
               survives: "Yes",
               "cut-off":
                 "Writes stop, as with both. This setup waits on the slow, distant follower and gains nothing over making F1 the synchronous one.",
@@ -527,15 +527,17 @@ export default {
               answer: "Discard them",
               why: "Lyon has since given those positions to new writes. Paris rejoins as a follower and copies Lyon's log, so its own versions must go.",
             },
-            accept: { answer: ["Throw them away", "Drop them"] },
+            accept: { answer: ["Discard", "Discard those writes", "Throw them away", "Drop them"] },
           },
           {
             prompt:
               "Had Lyon been a synchronous follower, how many acknowledged writes could have been lost?",
             cells: {
-              answer: "None",
+              answer: "0",
               why: "Paris would acknowledge a write only after Lyon confirmed it, so everything acknowledged would be on Lyon.",
             },
+            accept: { answer: ["None"] },
+            calc: { answer: "0" },
           },
           {
             prompt:
@@ -544,7 +546,7 @@ export default {
               answer: "Two leaders",
               why: "Both accept writes and their logs split. The cluster must stop the old leader, for example by giving each new leader a higher term number that replicas check, so writes from an older term are refused.",
             },
-            accept: { answer: ["Split brain"] },
+            accept: { answer: ["Split brain", "Split-brain", "2 leaders"] },
           },
         ],
       },
@@ -960,13 +962,13 @@ export default {
         },
         {
           text: "The store locator must stay up during a failure of a whole data centre, and a stale read is acceptable: a shop's opening hours change a few times a year.",
-          answer: "Yes: replicas in more than one place, choosing availability",
+          answer: "Yes: eventual consistency, with copies in more than one place",
           subconcept: "system-design.core-concepts.replication-and-cap",
-          why: '"Must stay up during a failure" needs copies elsewhere, and "a stale read is acceptable" lets them keep answering when cut off.',
+          why: '"Must stay up during a failure" needs copies elsewhere, and "a stale read is acceptable" lets them keep answering when cut off, which is choosing availability.',
         },
         {
           text: "Players across regions share one leaderboard, and a rank a few seconds old is fine.",
-          answer: "Yes: eventual consistency across regions",
+          answer: "Yes: eventual consistency, with copies in more than one place",
           subconcept: "system-design.core-concepts.replication-and-cap",
           why: '"Across regions" means long links that can fail, and a few seconds of staleness is allowed.',
         },
@@ -1880,10 +1882,10 @@ export default {
         prompt:
           "Reads go to followers, and replication is asynchronous. Give two ways to let users read their own writes.",
         judgeLooksFor: [
-          "Send a user's reads to the leader for a short window after they write.",
-          "Or record the log position of the user's last write and read from a follower only once it has applied that position, falling back to the leader.",
-          "The cost of each: more load on the leader, or tracking positions per user.",
-          "A second device of the same user, which knows nothing of the write unless the position is kept on the server.",
+          "One way that works, such as reading from the leader for a while after a write, tracking the log position of the user's last write, or quorum reads.",
+          "A second, different way that works.",
+          "The cost of each way given, such as more load on the leader or tracking positions per user.",
+          "One real case that still shows a stale read, such as a second device or lag longer than the window.",
         ],
       },
       {
@@ -1893,7 +1895,6 @@ export default {
           "A two-node system, with one node in each data centre, loses the link between them. Describe what each half does under each choice.",
         judgeLooksFor: [
           "Consistency: at most one half keeps writing. Accept either design if the answer says which it assumes: a half chosen in advance, such as the one holding the leader, carries on while the other refuses reads and writes; or writes need both nodes, through synchronous copies or a majority of two, so both halves refuse writes until the link returns.",
-          "The point that neither node can tell a dead peer from a cut link.",
           "Availability: both halves serve reads from their own copy and accept writes.",
           "When the link returns under availability, conflicting writes must be merged, for example by keeping the later one, which loses the other.",
           "A choice for a named product, with a business reason.",

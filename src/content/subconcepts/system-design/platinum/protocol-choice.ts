@@ -286,6 +286,7 @@ export default {
               messages:
                 "Requests at 0, 3, 11, 13, 17 and 25 s. Event 1 answers the first at 3 s. The second times out empty at 11 s. Event 2 answers the third at 13 s and event 3 the fourth at 17 s. The fifth times out empty at 25 s, and the sixth is still open at 30 s.",
             },
+            accept: { wait: ["None"] },
             calc: { requests: "1 + 3 + 2", empty: "2", wait: "0", messages: ["3 + 8", "17 + 8"] },
           },
           {
@@ -297,6 +298,7 @@ export default {
               messages:
                 "One request at 0 s whose response stays open. The server writes events 1, 2 and 3 into it at 3, 13 and 17 s.",
             },
+            accept: { empty: ["None"], wait: ["None"] },
             calc: { requests: "1", empty: "0", wait: "0" },
           },
           {
@@ -308,6 +310,7 @@ export default {
               messages:
                 "One upgrade request at 0 s, answered 101 Switching Protocols. The server sends three frames, and the browser could send frames too.",
             },
+            accept: { empty: ["None"], wait: ["None"] },
             calc: { requests: "1", empty: "0", wait: "0" },
           },
         ],
@@ -721,7 +724,7 @@ export default {
         },
         {
           text: "Members borrow and return books, and the team asks which endpoints a return should use.",
-          answer: "REST resource design",
+          answer: "Not a protocol choice: naming the resources",
           subconcept: "system-design.api-design.rest-resource-design",
           why: "The style is settled. Naming resources and methods within REST is SD-G2.1.",
         },
@@ -1387,7 +1390,6 @@ export default {
           "A list is fetched with one query, then a resolver per item runs one more query each.",
           "A count, such as 21 queries for 20 posts with their authors.",
           "The fix: a batching loader that collects one level's keys into a single query, bringing it to 2.",
-          "Why it hides: each resolver looks cheap on its own.",
         ],
       },
     ],

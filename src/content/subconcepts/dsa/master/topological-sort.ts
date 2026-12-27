@@ -653,7 +653,8 @@ export default {
           check: { kind: "value", expr: "node", expected: '"serve"', at: { line: 12, hit: 1 } },
         },
         {
-          question: "In the first call, what is `state` just before the first node is marked done?",
+          question:
+            "In the first call, what is `state` just before the first node is marked done? Give each node with its state.",
           answer: "boil, steep, pour and serve are active, and cup is still new.",
           check: {
             kind: "value",
@@ -670,6 +671,7 @@ export default {
             kind: "value",
             expr: '(state["steep"], state["pour"])',
             expected: '("done", "done")',
+            accept: ["'done'", "'both are done'", "{'steep': 'done', 'pour': 'done'}"],
             at: { line: 7, when: 'node == "cup"', hit: 1 },
           },
         },

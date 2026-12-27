@@ -788,7 +788,7 @@ export default {
       checkpoints: [
         {
           question:
-            "Inside `fee`, which frames are active, outermost first? Count the module as one.",
+            "Inside `fee`, which frames are active, outermost first? Give the function names, separated by commas, starting with `module`.",
           answer:
             "`main.py`'s top-level code, then `total`, then `fee`. The chain crosses all three files.",
           check: {
@@ -799,12 +799,13 @@ export default {
           },
         },
         {
-          question: "Which `RATE` does `fee` read, on each call?",
+          question: "What value does `fee` read for `RATE` on the first call, and on the second?",
           answer: "10 both times: `fee` was defined in `fees.py`, so it reads `fees.py`'s globals.",
           check: {
             kind: "value",
             expr: "RATE",
             expected: "[10, 10]",
+            accept: ["10", "'10 both times'", "'10 each time'"],
             at: { file: "fees.py", line: 5, hit: "all" },
           },
         },

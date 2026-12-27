@@ -145,7 +145,7 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Which two readings does the first turn compare?",
+          question: "Which two values does the first turn compare?",
           answer: "`temps[1]`, which is 5, with `temps[0]`, which is 3.",
           check: {
             kind: "value",
@@ -227,7 +227,7 @@ export default {
         },
         {
           question:
-            "Which frames are active when the program fails, from the top of the traceback to the bottom? Count the module as one.",
+            "Which frames are active when the program fails, from the top of the traceback to the bottom? Give the function names, separated by commas, starting with `module`.",
           answer: "The module, `report`, `spread` and `mean`: one entry each.",
           check: {
             kind: "value",
@@ -259,7 +259,7 @@ export default {
           check: { kind: "stdout", expected: "" },
         },
         {
-          question: "The failure is in `mean`. Is that where the bug is?",
+          question: "The failure is in `mean`. Is that where the bug is? Why?",
           answer:
             "Not necessarily. `mean` is right for any list with a number in it. The empty row came from the caller's data, so the fix belongs where an empty row should be skipped or reported: in `spread`, or wherever the rows were built.",
           check: { kind: "judged" },
@@ -450,7 +450,7 @@ export default {
           },
         },
         {
-          question: "Which two positions does the last turn add?",
+          question: "Which two positions does the last turn add? Give the two indices.",
           answer: "1 and 2, the sales 1 and 4.",
           check: {
             kind: "value",
@@ -473,7 +473,7 @@ export default {
         {
           question: "What should line 3 be, and what does the last turn read then?",
           answer:
-            "`for start in range(len(sales) - 1):`. The last `start` is 2, so the last turn reads positions 2 and 3, and the program prints 10.",
+            "`for start in range(len(sales) - 1):`. The last `start` is 2, so the last turn reads positions 2 and 3.",
           check: { kind: "judged" },
         },
       ],
@@ -684,7 +684,7 @@ export default {
           text: "A withdraw function should fail with a clear message when the amount is more than the balance.",
           answer: "Not reading an error: needs raising one (DSA-S3.2)",
           subconcept: "dsa.abstract-data-types.exceptions",
-          why: '"Should fail with" asks the code to raise its own exception, DSA-S3.2. Accept "not this, needs a way to make the function fail on purpose".',
+          why: '"Should fail with" asks the code to raise its own exception, DSA-S3.2.',
         },
       ],
     },
@@ -706,15 +706,15 @@ export default {
         },
         {
           text: "A booklet of 40 pages is reported as 39 pages. The count is off by one, and nothing crashes.",
-          answer: "Logic error: an off-by-one",
+          answer: "Logic error",
           subconcept: "dsa.functions.reading-errors",
           why: '"Off by one" with no crash: trace the first and the last turn of the counting loop.',
         },
         {
           text: "A loop that prints every seat number works for some inputs but crashes with `IndexError` on the final seat.",
-          answer: "Runtime error, caused by an off-by-one",
+          answer: "Runtime error",
           subconcept: "dsa.functions.reading-errors",
-          why: '"Crashes with" on the last turn only: the loop reads one position past the end.',
+          why: '"Crashes with" "on the final seat" only is an off-by-one: the loop reads one position past the end.',
         },
         {
           text: "Wrong answer but no error: a week's average temperature comes out as 0 every time.",
@@ -738,7 +738,7 @@ export default {
           text: "A function gives the right answer, but is too slow for large input: a list of a million items takes minutes.",
           answer: "Not this: needs the cost of the code (DSA-S4.1)",
           subconcept: "dsa.efficiency.big-o-from-code-structure",
-          why: '"Too slow for large input" is about how the work grows, DSA-S4.1. Accept "not this, needs to count how much work the code does".',
+          why: '"Too slow for large input" is about how the work grows, DSA-S4.1.',
         },
       ],
     },

@@ -413,9 +413,9 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "Give the time and extra space in terms of the two lengths.",
+          question: "For m steps and n events, give the time and extra space.",
           answer:
-            "O(len(events)) time, since each event is read once and `i` only moves forward, and O(1) extra space.",
+            "O(n) time, since each event is read once, and O(1) extra space. O(m + n) is a looser bound and is right too.",
           check: { kind: "judged" },
         },
       ],

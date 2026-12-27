@@ -945,6 +945,7 @@ export default {
               "given-up":
                 "Every query except by cart ID, such as carts holding a given product, and joins.",
             },
+            accept: { store: ["Document"] },
           },
           {
             prompt:
@@ -1030,7 +1031,7 @@ export default {
           text: "The returns desk looks up a parcel by its barcode, and the query is slow, a little slower each week as parcels pile up.",
           answer: "Not a store choice: an index",
           subconcept: "system-design.storage-fundamentals.database-indexing",
-          why: '"Looks up by" one column and "the query is slow", getting slower as the table grows: most likely a missing index, not the wrong store, which SD-P4.1 covers.',
+          why: '"Looks up a parcel by its barcode" is a filter on one column, and "the query is slow", more so as the table grows: most likely a missing index, not the wrong store, which SD-P4.1 covers.',
         },
         {
           text: "Moving credit between two accounts must debit one and credit the other, all or nothing.",
@@ -1911,7 +1912,6 @@ export default {
           "A rename updates the author row, then a job finds every post by author ID and rewrites the copy.",
           "Readers can see old and new names side by side until the job finishes.",
           "The job can be rerun safely, and a failed run is repaired by running it again.",
-          "The read it speeds up, and why that read is worth the harder write.",
         ],
       },
       {
@@ -1923,7 +1923,6 @@ export default {
           "Committed changes flow through change data capture or an outbox into a log, and an indexer writes them to the index by ID.",
           "A short delay before a change is searchable, stated as expected behaviour.",
           "Replaying a change is harmless, because each write sets a document by its ID.",
-          "Writing to both stores from the API is rejected, because a crash between the writes leaves them apart for good.",
           "A lost index is rebuilt from the database.",
         ],
       },

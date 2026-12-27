@@ -556,7 +556,7 @@ export default {
           },
           {
             prompt:
-              "Likes on posts. The common queries ask whether a user has liked a post, and how many likes a post has.",
+              "Likes on posts. The common query is how many likes a post has; whether one user has liked it is asked with both IDs known.",
             cells: {
               key: "Post ID",
               one: "Yes",
@@ -919,6 +919,7 @@ export default {
               d: "Gone",
               note: "D's whole arc goes to A, the first point clockwise after 90.",
             },
+            accept: { d: ["0"] },
             calc: { a: "(5 + 1) + (99 - 90) + (90 - 50)", b: "12 - 5", c: "50 - 12" },
           },
           {
@@ -946,6 +947,7 @@ export default {
               d: "Gone",
               note: "D's arcs go to B, C and A in turn, so each survivor takes a third of D's keys.",
             },
+            accept: { d: ["0"] },
             calc: {
               a: "(6 + 1) + (40 - 31) + (83 - 74) + (74 - 66)",
               b: "(23 - 14) + (66 - 57) + (91 - 83) + (14 - 6)",

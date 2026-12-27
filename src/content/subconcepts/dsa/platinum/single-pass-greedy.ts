@@ -102,7 +102,7 @@ export default {
         opening:
           '"Charging posts along a straight road give 17, 6, 22 and 9 units of charge, and the hops after them cost 11, 14, 19 and 8. You start at the first post with an empty battery. Can you reach the end? Give the rule in one sentence and the one value it tracks."',
         level4:
-          '"The rule: at each post add its charge, pay for the next hop, and stop as soon as the battery would go below zero. The one value is the battery level. Here it goes 17 minus 11 is 6, then 6 plus 6 minus 14 is minus 2, so I cannot reach the end: the second hop fails. It is one pass, O(n), O(1) space. If the battery never goes negative, the answer is yes. If I could start at any post, which is a circuit question, one pass would not be enough without a further idea."',
+          '"The rule: at each post add its charge, pay for the next hop, and stop as soon as the battery would go below zero. The one value is the battery level. Here it goes 17 minus 11 is 6, then 6 plus 6 minus 14 is minus 2, so I cannot reach the end: the second hop fails."',
         belowLevel4:
           "The player describes the loop line by line but cannot say the rule in one sentence, or tracks several values when one is enough.",
       },
@@ -156,7 +156,7 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `balance` and `lowest` after each turn of the loop?",
+          question: "Give `(balance, lowest)` after each turn of the loop.",
           answer: "(20, 0), (-15, -15), (-5, -15), (-20, -20), (10, -20) and (-15, -20).",
           check: {
             kind: "value",
@@ -271,7 +271,7 @@ export default {
       title: "peak_day(readings)",
       subskills: ["running-best", "initial-value"],
       prompt: [
-        "A meter gives at least one reading per day. Write `peak_day(readings)`, which returns a pair: the highest reading, and its position counting from 0. If the highest reading appears more than once, give its first position.",
+        "A meter gives at least one reading per day. Write `peak_day(readings)`, which returns a tuple `(reading, position)`: the highest reading, and its position counting from 0. If the highest reading appears more than once, give its first position.",
         "`readings` may be an iterator, so read it once, from front to back, with one comparison per reading. Readings may be negative.",
       ],
       starter: py`
@@ -470,13 +470,13 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Which frame does each rider get, in order of size?",
+          question: "Give `(rider, frame)` for each rider who gets a frame, smallest rider first.",
           answer: "Rider 4 gets frame 4, rider 5 gets frame 5, and rider 7 gets frame 8.",
           check: {
             kind: "value",
             expr: "(need, frames[j])",
             expected: "[(4, 4), (5, 5), (7, 8)]",
-            accept: ["[4, 5, 8]"],
+            accept: ["[4, 5, 8]", "{4: 4, 5: 5, 7: 8}", "[(4, 4), (5, 5), (7, 8), (9, None)]"],
             at: { line: 11, hit: "all" },
           },
         },
@@ -538,7 +538,7 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `climb` and `best` after each turn of the loop?",
+          question: "Give `(climb, best)` after each turn of the loop.",
           answer: "(30, 30), (0, 30), (20, 30), (70, 70), (0, 70), (55, 70) and (95, 95).",
           check: {
             kind: "value",
@@ -652,17 +652,19 @@ export default {
           text: "A hall has one stage and a fixed number of minutes. Book as many acts as possible, each with its own length.",
           answer: "Single-pass greedy",
           subconcept: "dsa.array-patterns.single-pass-greedy",
-          why: '"As many as possible" under one limit: sort, then take the shortest act that still fits.',
+          why: '"As many acts as possible" under one limit: sort, then take the shortest act that still fits.',
         },
         {
           text: "Pay 63 pence with the fewest coins when the coins are worth 1, 15 and 25 pence.",
           answer: "Decision DP on a sequence",
+          accept: ["Knapsack DP", "One-dimensional DP"],
           subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
           why: '"Fewest coins" with sizes that do not divide each other: biggest first gives 25, 25 and thirteen 1s, but four 15s and three 1s use fewer, so every option must be explored, DSA-M3.1.',
         },
         {
           text: "Leaflet houses along a street to reach the most residents in total, but you cannot take two adjacent houses.",
           answer: "One-dimensional DP",
+          accept: ["Decision DP on a sequence"],
           subconcept: "dsa.dynamic-programming.one-dimensional-dp",
           why: '"Cannot take two adjacent": taking the biggest house can rule out two neighbours worth more, so each house is a take-or-skip decision, DSA-D10.1.',
         },

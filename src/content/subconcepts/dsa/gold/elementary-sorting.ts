@@ -833,7 +833,7 @@ export default {
           text: "A school office wants the register printed with pupils arranged in order of surname.",
           answer: "Elementary sorting",
           subconcept: "dsa.searching-and-sorting.elementary-sorting",
-          why: '"Arrange in order" is a sort with a key, the surname.',
+          why: '"Arranged in order of" is a sort with a key, the surname.',
         },
         {
           text: "An online shop lists orders by delivery date, and orders with the same date must stay in the order they were placed. The sort must be stable.",
@@ -844,8 +844,9 @@ export default {
         {
           text: "From a list of house prices, report the k-th cheapest after ordering them, counting equal prices once.",
           answer: "Elementary sorting",
+          accept: ["Heaps and top K"],
           subconcept: "dsa.searching-and-sorting.elementary-sorting",
-          why: '"K-th after ordering": sort, then one scan that skips equal neighbours.',
+          why: '"K-th cheapest after ordering": sort, then one scan that skips equal neighbours. A heap of the different prices finds it too.',
         },
         {
           text: "A survey records ages in the order the forms came back. Report the age that would sit in the middle of the list after sorting.",
@@ -879,9 +880,9 @@ export default {
         },
         {
           text: "Find three numbers in a price list that sum to exactly 100.",
-          answer: "Sort-first problems",
+          answer: "Sort first, then a pair search inside a loop",
           subconcept: "dsa.recursion.divide-and-conquer-sorting",
-          why: '"Three numbers that sum to" needs a sort and then a pair search inside a loop, DSA-P1.2.',
+          why: '"Three numbers" that "sum to exactly" a target needs a sort and then a pair search inside a loop, DSA-P1.2.',
         },
       ],
     },

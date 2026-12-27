@@ -261,8 +261,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "At which `end` is `best` first set, and to what?",
-          answer: "At `end` 4, to `(0, 4)`: the third 2 has arrived.",
+          question: "What are `end` and `best` just after `best` is first set?",
+          answer: "4 and `(0, 4)`: the third 2 has arrived.",
           check: {
             kind: "value",
             expr: "(end, best)",
@@ -914,7 +914,7 @@ export default {
           text: "A sales report is asked, thousands of times a day, for the sum of the elements between day i and day j of the year.",
           answer: "Prefix sums",
           subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Sum of the elements between i and j", asked many times: build the prefix array once and answer each by subtraction, DSA-P3.1.',
+          why: '"Sum of the elements between day i and day j", asked many times: build the prefix array once and answer each by subtraction, DSA-P3.1.',
         },
       ],
     },

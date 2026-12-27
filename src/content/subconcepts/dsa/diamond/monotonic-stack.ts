@@ -704,7 +704,7 @@ export default {
           text: "A code editor checks that every opening bracket on a line has a matching bracket, nested correctly.",
           answer: "Stack matching",
           subconcept: "dsa.stacks.stack-matching",
-          why: '"Matching brackets": push openers and pop on closers, DSA-G5.1.',
+          why: 'A "matching bracket" for every opener: push openers and pop on closers, DSA-G5.1.',
         },
         {
           text: "After a day of readings, report the top k highest values.",

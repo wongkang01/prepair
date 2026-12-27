@@ -718,15 +718,15 @@ export default {
         },
         {
           text: "A device has no sorting library. Sort two million log lines by timestamp without the built-in sort, in O(n log n).",
-          answer: "Merge sort or quicksort",
+          answer: "Divide-and-conquer sorting",
           subconcept: "dsa.recursion.divide-and-conquer-sorting",
-          why: '"Sort without the built-in" with "O(n log n)": merge sort, or quicksort with a sensible pivot.',
+          why: '"Without the built-in sort" with "O(n log n)": merge sort, or quicksort with a sensible pivot.',
         },
         {
           text: "A list is too big for one machine to sort, so split it in half, have two machines sort a half each, and combine their results into one sorted list.",
-          answer: "Merge sort",
+          answer: "Divide-and-conquer sorting",
           subconcept: "dsa.recursion.divide-and-conquer-sorting",
-          why: '"Split in half", sort each half, then combine: the combining step is the merge.',
+          why: '"Split it in half", sort each half, then combine: the combining step is the merge.',
         },
         {
           text: "Return the indices of two readings in an unsorted list that add up to the target.",

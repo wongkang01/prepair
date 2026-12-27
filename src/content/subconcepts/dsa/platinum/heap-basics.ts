@@ -181,14 +181,14 @@ export default {
           check: { kind: "stdout", expected: "1 [3, 8, 6, 9]\n" },
         },
         {
-          question: "After the pop, which value moved to the root first, and where did it end up?",
+          question:
+            "After the pop, which value moved to the root first, and at which index did it end up? Give the value, then the index.",
           answer:
             "9, the last value, moved to index 0 and sank below 3 and then below 8, ending at index 3.",
           check: {
             kind: "value",
-            expr: "heap.index(9)",
-            expected: "3",
-            accept: ["(9, 3)"],
+            expr: "(9, heap.index(9))",
+            expected: "(9, 3)",
             at: { line: 7 },
           },
         },
@@ -404,7 +404,7 @@ export default {
       title: "top_readings(readings, k)",
       subskills: ["size-k", "heapq-ops", "cost"],
       prompt: [
-        "A sensor streams readings too many to hold in memory. Write `top_readings(readings, k)`, which returns the k highest readings, highest first, or all of them if there are fewer than k. Repeated readings count separately.",
+        "A sensor streams readings too many to hold in memory. Write `top_readings(readings, k)`, which returns the k highest readings, highest first, or all of them if there are fewer than k. Repeated readings count separately. `k` may be 0, which gives an empty list.",
         "`readings` may be an iterator. Keep at most k readings in a heap while you scan, for O(n log k) time and O(k) space. Do not use `sorted`, `sort`, `nlargest` or `nsmallest`.",
       ],
       starter: py`
@@ -754,8 +754,9 @@ export default {
         {
           text: "A print shop always runs the largest waiting job next, while new jobs keep arriving.",
           answer: "Heaps and top k",
+          accept: ["Heap scheduling and k-way merge"],
           subconcept: "dsa.array-patterns.heap-basics",
-          why: '"Repeatedly take the largest" from a collection that keeps changing: a max-heap, O(log n) per arrival and per job.',
+          why: '"Always runs the largest waiting job next" while "new jobs keep arriving": a max-heap, O(log n) per arrival and per job.',
         },
         {
           text: "From a week of library loans, report the single most common book title.",
@@ -773,7 +774,7 @@ export default {
           text: "Arrange every player on the leaderboard in order of score, not just the leaders.",
           answer: "Built-in sort",
           subconcept: "dsa.searching-and-sorting.elementary-sorting",
-          why: '"Arrange in order" with every player needed: k is n, so one call to `sorted`, O(n log n), is simpler than popping a heap n times, DSA-G1.3.',
+          why: '"Arrange every player" in "order of score": k is n, so one call to `sorted`, O(n log n), is simpler than popping a heap n times, DSA-G1.3.',
         },
         {
           text: "Each of k servers writes a sorted list of timestamps. Merge k sorted lists into one sorted list.",

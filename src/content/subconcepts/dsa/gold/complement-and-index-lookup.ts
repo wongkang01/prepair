@@ -709,7 +709,7 @@ export default {
       subskills: ["partner-question", "versus-two-pointers"],
       prompt: [
         "Each statement is shown without a label.",
-        "Say whether it needs a set, a count dictionary or a value-to-index dictionary, or another pattern, and give the words that decided it.",
+        "Name the pattern and the words that decided it.",
       ],
       statements: [
         {
@@ -719,16 +719,16 @@ export default {
           why: '"Pair with difference" means each day looks for an earlier total 2,000 above or below it, and "return the indices" needs positions, so a value-to-index dictionary.',
         },
         {
-          text: "A parcel scanner sometimes reads the same label twice. Flag any label that comes round again within k positions of its last scan.",
+          text: "A parcel scanner sometimes reads the same label twice. Flag any label that comes round again within k positions of its last scan, and say how many positions ago that was.",
           answer: "Complement and index lookup",
           subconcept: "dsa.arrays.complement-and-index-lookup",
           why: '"Within k positions" needs where the label was last seen, not just whether: a dictionary from label to its latest index.',
         },
         {
-          text: "A school's locker list pairs students with lockers, with repeats. Check that it maps one-to-one: no student holds two lockers and no locker has two students.",
+          text: "A school's locker list pairs students with lockers, with repeats. Check that it maps one-to-one: no student holds two lockers and no locker has two students. For any clash, name the earlier pair it clashes with.",
           answer: "Complement and index lookup",
           subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Maps one-to-one" needs a dictionary in each direction.',
+          why: '"Maps one-to-one" needs a dictionary in each direction, so the earlier partner can be read back.',
         },
         {
           text: "Coins drop into a vending machine one at a time. For each coin, say which earlier coin, if any, makes two numbers that add up to 50 with it.",

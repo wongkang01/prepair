@@ -823,7 +823,7 @@ export default {
         },
         {
           text: '`PUT /users/3/email` with body `{"email": "kim@example.com"}` got a connection reset.',
-          answer: "Retry",
+          answer: "Retry, with backoff",
           subconcept: "system-design.scaling-a-service.timeouts-retries-and-circuit-breakers",
           why: "It sets a value, so sending it twice leaves the same state.",
         },

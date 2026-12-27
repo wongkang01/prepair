@@ -300,8 +300,8 @@ export default {
           check: { kind: "runs", line: 15, when: "ring is not head", expected: 3 },
         },
         {
-          question: "Where is `slow` when the second call's loop stops?",
-          answer: "On the 4, the middle of seven nodes.",
+          question: "Which value is `slow` on when the second call's loop stops?",
+          answer: "4, on the middle of seven nodes.",
           check: {
             kind: "value",
             expr: "slow.val",
@@ -533,6 +533,7 @@ export default {
             kind: "value",
             expr: "lead.val",
             expected: "1",
+            accept: ["'second 1'"],
             at: { line: 10, hit: 1 },
           },
         },
@@ -559,13 +560,14 @@ export default {
           },
         },
         {
-          question: "Which line returns in the third call, and on which turn of the `for` loop?",
-          answer: "Line 7, on the fourth turn: `lead` became `None` after three steps.",
+          question:
+            "In the third call, on which turn of the `for` loop does the function return? Count from 1.",
+          answer: "The fourth, at line 7: `lead` became `None` after three steps.",
           check: {
             kind: "value",
             expr: "_ + 1",
             expected: "4",
-            accept: ["(7, 4)"],
+            accept: ["(7, 4)", "'4th'", "'4th turn'", "'fourth'", "'fourth turn'"],
             at: { line: 7 },
           },
         },
@@ -776,7 +778,8 @@ export default {
       ],
       followUps: [
         {
-          question: "Change one line so that the program prints `[4, 5, 6, 1, 2, 3]`.",
+          question:
+            "Replace one line with one or two lines so that the program prints `[4, 5, 6, 1, 2, 3]`.",
           line: 15,
           replacement: "second = slow.next\nslow.next = None",
           expected: { kind: "prints", stdout: "[4, 5, 6, 1, 2, 3]\n" },
@@ -842,9 +845,9 @@ export default {
           check: { kind: "stdout", expected: "(True, 8)\n6\n" },
         },
         {
-          question: "How many node references does each function hold at its peak?",
-          answer:
-            "The set holds 8, one per node, plus `node`. The two-speed walk holds 2, `slow` and `fast`, whatever the length.",
+          question:
+            "At its peak, how many nodes does `seen` hold, and how many pointers does `turns_to_meet` move?",
+          answer: "8, one per node, against 2, `slow` and `fast`, whatever the length.",
           check: { kind: "judged" },
         },
         {
@@ -880,7 +883,7 @@ export default {
         },
         {
           text: "A print queue is a singly linked list. Report the job that is n-th from the end, reading the queue only once.",
-          answer: "Fast and slow pointers, with a fixed gap",
+          answer: "Fast and slow pointers",
           subconcept: "dsa.linked-lists.fast-and-slow-pointers",
           why: '"N-th from the end" in one pass is a leader `n` steps ahead of a follower.',
         },

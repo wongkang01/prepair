@@ -230,7 +230,8 @@ export default {
           check: { kind: "value", expr: "ways[3][7]", expected: "1" },
         },
         {
-          question: "When `i` is 4 and `c` is 7, which two values does line 10 combine?",
+          question:
+            "When `i` is 4 and `c` is 7, what are `ways[i - 1][c]` and `ways[i - 1][c - p]` just before line 10 runs?",
           answer:
             "`ways[3][7]`, 1, for skipping the second 2, and `ways[3][5]`, 2, for taking it: 3 in all.",
           check: {
@@ -636,7 +637,7 @@ export default {
           text: "Two bakers must share the day's cake orders, each order going whole to one baker. Split them into two equal halves of baking time, or as close to equal as the orders allow.",
           answer: "Knapsack DP",
           subconcept: "dsa.dynamic-programming.knapsack-dp",
-          why: '"Split into two equal halves": find which totals up to half the sum one baker can reach; the closest to half wins. Target: the total time divided by 2, rounded down.',
+          why: '"Split them into two equal halves": find which totals up to half the sum one baker can reach; the closest to half wins. Target: the total time divided by 2, rounded down.',
         },
         {
           text: "Put a plus or a minus in front of every number in a list so that the signed total is exactly the target. Count the ways to assign signs.",
@@ -659,6 +660,7 @@ export default {
         {
           text: "A fairground booth pays out prizes in coins worth 1, 9 and 13 tokens. Pay out a prize of 18 tokens in the fewest coins.",
           answer: "Decision DP on a sequence",
+          accept: ["Knapsack DP"],
           subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
           why: '"Fewest coins" asks for a minimum over the last coin, DSA-M3.1, not a count of ways. Greedy fails here: 13 and five 1s is six coins, where 9 and 9 is two.',
         },
@@ -672,7 +674,7 @@ export default {
           text: "A van can carry 500 kilos. Load as many parcels as possible from a pile of different weights; their value does not matter.",
           answer: "Single-pass greedy",
           subconcept: "dsa.array-patterns.single-pass-greedy",
-          why: '"As many as possible" with no values: take the lightest first, DSA-P3.3. Swapping any heavier parcel for a lighter one never loses a place.',
+          why: '"As many parcels as possible" with no values: take the lightest first, DSA-P3.3. Swapping any heavier parcel for a lighter one never loses a place.',
         },
         {
           text: "Cut a string of letters into as many parts as possible so that each letter appears in only one part.",

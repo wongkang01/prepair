@@ -285,7 +285,12 @@ export default {
       table: {
         promptLabel: "Statement",
         columns: [
-          { id: "holder", label: "Holder afterwards", marking: "exact" },
+          {
+            id: "holder",
+            label: "Holder afterwards",
+            marking: "choice",
+            options: ["Nobody", "Ana", "Ben"],
+          },
           { id: "version", label: "Version afterwards", marking: "exact" },
           { id: "app", label: "The app", marking: "judged" },
         ],
@@ -369,7 +374,8 @@ export default {
             calc: { version: "7" },
           },
           {
-            prompt: "11. Ana's update.",
+            prompt:
+              "11. Ana's update, not yet committed. Give the row as her own transaction sees it.",
             cells: {
               holder: "Ana",
               version: "7",
@@ -406,17 +412,17 @@ export default {
       prompt: [
         "The ferry app now locks the row. Ana's transaction runs `SELECT ... FOR UPDATE` on seat 14C at 0 ms, then calls the card provider inside the transaction, which answers at 2,400 ms; then it marks the seat sold and commits at once.",
         "Ben runs the same `SELECT ... FOR UPDATE` at 300 ms and Cara at 1,000 ms. Their sessions give up on a lock after waiting 2,000 ms. The database uses read committed, PostgreSQL's default.",
-        "For each event, give when it happens and what follows.",
+        "Answer each question in milliseconds, with times counted from 0 ms, and say what follows.",
       ],
       table: {
-        promptLabel: "Event",
+        promptLabel: "Question",
         columns: [
-          { id: "when", label: "When or how long (ms)", marking: "exact" },
+          { id: "when", label: "Answer (ms)", marking: "exact" },
           { id: "what", label: "What follows", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Ben's statement gives up.",
+            prompt: "At what time does Ben's statement give up?",
             cells: {
               when: "2,300",
               what: "A lock timeout error after 2,000 ms of waiting. Ben's app shows an error and has learnt nothing about the seat.",
@@ -424,7 +430,7 @@ export default {
             calc: { when: "300 + 2_000" },
           },
           {
-            prompt: "Ana commits.",
+            prompt: "At what time does Ana commit?",
             cells: {
               when: "2,400",
               what: "The seat is sold to Ana and the lock is released. The row was locked the whole time the card provider took.",
@@ -432,7 +438,7 @@ export default {
             calc: { when: "0 + 2_400" },
           },
           {
-            prompt: "Cara's statement returns.",
+            prompt: "At what time does Cara's statement return?",
             cells: {
               when: "2,400",
               what: "She waited 1,400 ms, inside her 2,000 ms limit, and reads the committed row: sold to Ana. Her app offers another seat.",
@@ -450,7 +456,7 @@ export default {
           },
           {
             prompt:
-              "The fix moves the payment out: Ana's transaction now locks the row, marks it held for her, and commits, 5 ms in all. When does a statement that Ben starts at 3 ms return?",
+              "The fix moves the payment out: Ana's transaction now locks the row, marks it held for her, and commits, 5 ms in all. At what time does a statement that Ben starts at 3 ms return?",
             cells: {
               when: "5",
               what: "After 2 ms. He sees the seat held, not free, and the payment happens outside any lock, protected by the hold.",
@@ -672,12 +678,17 @@ export default {
         "One place is left on a Saturday pottery class. Times are minutes after booking opens.",
         "Taking a hold runs `UPDATE places SET held_by = :me, held_until = now + 8 WHERE id = 5 AND sold_to IS NULL AND (held_until IS NULL OR held_until < now)`. Paying confirms with `UPDATE places SET sold_to = :me WHERE id = 5 AND held_by = :me AND held_until > now`.",
         "Rows 1 to 5 are one story. Rows 6 and 7 change the design.",
-        "For each event, give who holds the place afterwards, until when, and what the person sees.",
+        "For each event, give the name in `held_by` afterwards, the minute in `held_until`, and what the person sees.",
       ],
       table: {
         promptLabel: "Event",
         columns: [
-          { id: "holder", label: "Holder afterwards", marking: "exact" },
+          {
+            id: "holder",
+            label: "Name in held_by afterwards",
+            marking: "choice",
+            options: ["Nobody", "Mia", "Raj"],
+          },
           { id: "until", label: "Held until (minute)", marking: "exact" },
           { id: "sees", label: "What they see", marking: "judged" },
         ],
@@ -821,6 +832,7 @@ export default {
         ],
       },
       markingNotes: [
+        "Any hold length from about 15 to 45 minutes is accepted with a reason tied to the 15-minute shop.",
         "A conditional update on a counter of free places is also accepted for taking a hold, if the player says how expired holds are given back.",
         "A hold released only by a sweeper or by the customer pressing cancel is marked down for subskill 3.",
         "A database lock held while the customer shops fails subskill 3.",
@@ -906,12 +918,12 @@ export default {
       subskills: ["distributed-lock"],
       prompt: [
         "A ticket reseller keeps each event's seats in its own database, and a partner box office sells the same seats from another. A seat must never be sold twice, and must never be left unsellable.",
-        "For each proposal, say whether it works, meaning both of those hold, and why.",
+        "For each proposal, say whether it always works, meaning both of those hold even if a seller pauses or crashes partway through a sale, and why.",
       ],
       table: {
         promptLabel: "Proposal",
         columns: [
-          { id: "works", label: "Works", marking: "choice", options: ["Yes", "No", "Not always"] },
+          { id: "works", label: "Always works", marking: "choice", options: ["Yes", "No"] },
           { id: "why", label: "Why", marking: "judged" },
         ],
         rows: [
@@ -925,18 +937,18 @@ export default {
           },
           {
             prompt:
-              "Both sides take a lock per seat in a shared Redis, with an expiry longer than a sale normally takes, then sell in their own database.",
+              "Both sides take a lock per seat in a shared Redis, with an expiry longer than a sale normally takes. While holding it, the seller checks that the seat is free in both databases, then marks it sold in both.",
             cells: {
-              works: "Not always",
-              why: "A seller that pauses past the expiry wakes after the other side took the lock, and both sell. The expiry keeps a crashed seller from blocking the seat, but it is also the gap.",
+              works: "No",
+              why: "A seller that checks the seat and then pauses past the expiry wakes after the other side has sold it, and sells it again. The expiry keeps a crashed seller from blocking the seat, but it is also the gap.",
             },
           },
           {
             prompt:
-              "As above, and each lock grant carries a fencing token that both seat databases check, refusing a sale with a lower token than one they have seen.",
+              "As above, and each lock grant carries a fencing token. Both databases refuse a write with a lower token than one they have seen for that seat, and a repair job undoes a sale that a crash left in only one of them.",
             cells: {
               works: "Yes",
-              why: "A late sale from a paused holder is refused where it would do harm. The cost is a lock store to run, and a change to both databases, which a partner may refuse to make.",
+              why: "The other side wrote its higher token to both databases, so a late sale from a paused holder is refused in both. The cost is a lock store to run, and a change to both databases, which a partner may refuse to make.",
             },
           },
           {
@@ -955,10 +967,11 @@ export default {
             },
           },
           {
-            prompt: "Both sides' seats move into one shared database, and the Redis lock is kept.",
+            prompt:
+              "Both sides' seats move into one shared database, where each sale is one conditional write, and the Redis lock with its expiry is kept.",
             cells: {
               works: "Yes",
-              why: "Nothing breaks, but the lock is now an extra system that can fail and adds a round trip. Drop it and use a conditional write in the one database.",
+              why: "The conditional write keeps the rule on its own. The lock is now an extra system that can fail and adds a round trip, so drop it.",
             },
           },
         ],
@@ -1911,6 +1924,15 @@ export default {
         form: "design",
         prompt:
           "Design a site that sells tickets to concerts and sports events, with seat maps and very popular on-sales.",
+        judgeLooksFor: [
+          "Requirements: users can view an event with its seat map and book seats, with numbers such as the size of a popular on-sale, and no seat ever sold twice.",
+          "Entities and API: events, seats or tickets with a status, and bookings, with endpoints to view the seat map, reserve seats and confirm the purchase, and what each returns.",
+          "A hold that takes the seat for a few minutes in one atomic step, such as a conditional update, a row lock or a lock with an expiry, and that frees the seat if the user does not pay.",
+          "The booking as numbered steps from choosing a seat to a stored sale, with payment outside any database transaction.",
+          "Payment that succeeds late or is reported twice handled, so the user is neither charged for a lost seat nor charged twice.",
+          "A plan for very popular on-sales, such as a waiting room that admits users at a rate the booking path can take.",
+          "Seat-map and event reads kept from overloading the booking database, such as with a cache or replicas, with the final check made at the reservation.",
+        ],
         link: {
           title: "Design a Ticket Booking Site Like Ticketmaster",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster",

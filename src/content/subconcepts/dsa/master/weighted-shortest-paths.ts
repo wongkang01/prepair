@@ -813,7 +813,7 @@ export default {
           text: "A delivery van may make at most 3 stops before it must charge. List every depot it can reach that way, with the lowest toll to each.",
           answer: "Weighted shortest paths",
           subconcept: "dsa.graphs.weighted-shortest-paths",
-          why: '"At most k stops" limits the number of edges, so Bellman-Ford with one round per edge allowed, each read from a copy. Count the rounds from the stops with care.',
+          why: '"At most 3 stops" limits the number of edges, so Bellman-Ford with one round per edge allowed, each read from a copy. Count the rounds from the stops with care.',
         },
         {
           text: "A hiking map gives the climb of each trail. Pick a route between two huts that will minimise the largest step up.",

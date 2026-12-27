@@ -393,8 +393,8 @@ export default {
           },
         },
         {
-          question: "What is `dist[10]`, and which state discovered 10?",
-          answer: "3, discovered from 9.",
+          question: "What are `dist[10]` and `parent[10]`?",
+          answer: "3 and 9: 10 was discovered from 9.",
           check: {
             kind: "value",
             expr: "(dist[10], parent[10])",
@@ -873,6 +873,7 @@ export default {
         {
           text: "A satellite photo is a grid of land and water cells. Give the number of islands, where land touches land along a side.",
           answer: "Grid traversal",
+          accept: ["Graph traversal and connectivity"],
           subconcept: "dsa.grids.grid-flood-fill",
           why: '"Number of islands": the graph is the grid itself, with up to four neighbours per cell, DSA-D7.1. No adjacency list is built.',
         },

@@ -611,6 +611,7 @@ export default {
         ],
       },
       markingNotes: [
+        "Any length of 7 or more is accepted, and the collision chance is marked against the length the player chose. Any row size from about 50 to 500 bytes is accepted if the total follows from it.",
         "A hash of the parcel ID cut to 7 characters is accepted only with a uniqueness check and a rule for collisions; without one it fails, because cut hashes collide.",
         "A counter with base 62 encoding is accepted if the player scrambles it, for example with a reversible mix of the bits, so codes are not consecutive.",
         "A read path that always queries the database is marked down for subskill 4.",
@@ -693,10 +694,10 @@ export default {
       subskills: ["read-vs-write"],
       prompt: [
         "A climbing wall sells places on its weekend courses. Each course is one row in `courses(id, places_left)`. One booking can take places on several courses, and it must get all of them or none. Customers pay at the desk on the day, so nothing is paid online. After booking, the customer gets a confirmation email.",
-        "Write the booking as numbered steps, saying for each one whether it runs inside the database transaction.",
+        "Write what runs at each stage of the booking, including where the transaction begins and ends, and say whether the stage runs inside the database transaction.",
       ],
       answer: {
-        promptLabel: "Step",
+        promptLabel: "Stage",
         columns: [
           { id: "what", label: "What runs", marking: "judged" },
           {
@@ -708,48 +709,43 @@ export default {
         ],
         rows: [
           {
-            prompt: "1",
+            prompt: "Showing the places left",
             cells: {
               what: "Show the courses and their places from a replica or a cache. The count may be a few seconds old.",
               inside: "No",
             },
           },
           {
-            prompt: "2",
-            cells: { what: "Begin the transaction on the primary.", inside: "Yes" },
-          },
-          {
-            prompt: "3",
+            prompt: "Taking the places",
             cells: {
-              what: "For each chosen course, in order of course ID: `UPDATE courses SET places_left = places_left - 1 WHERE id = :course AND places_left >= 1`.",
+              what: "Begin the transaction on the primary. For each chosen course, in order of course ID: `UPDATE courses SET places_left = places_left - 1 WHERE id = :course AND places_left >= 1`.",
               inside: "Yes",
             },
           },
           {
-            prompt: "4",
+            prompt: "Finding that one course is full",
             cells: {
               what: "If any update changed no row, roll back and tell the customer which course is full.",
               inside: "Yes",
             },
           },
           {
-            prompt: "5",
-            cells: { what: "Insert the booking and one line per course.", inside: "Yes" },
+            prompt: "Recording the booking",
+            cells: {
+              what: "Insert the booking and one line per course, then commit.",
+              inside: "Yes",
+            },
           },
           {
-            prompt: "6",
-            cells: { what: "Commit.", inside: "Yes" },
-          },
-          {
-            prompt: "7",
+            prompt: "Sending the confirmation",
             cells: { what: "Send the confirmation email.", inside: "No" },
           },
         ],
       },
       markingNotes: [
-        "The guard in step 3 may instead be a row lock taken with `SELECT ... FOR UPDATE` before the update.",
+        "The guard that takes the places may instead be a row lock taken with `SELECT ... FOR UPDATE` before the update.",
         "Updating in course ID order earns credit: two bookings that update the same two courses in opposite orders can deadlock, and the database then aborts one of them.",
-        "Deciding from the count shown in step 1, or reading the count in one request and writing it in another with no guard, fails subskill 6.",
+        "Deciding from the count shown before the booking, or reading the count in one request and writing it in another with no guard, fails subskill 6.",
         "Sending the email inside the transaction is marked down: it keeps the course rows locked while it waits, and a sent email cannot be rolled back.",
       ],
     },
@@ -949,6 +945,7 @@ export default {
         ],
       },
       markingNotes: [
+        "The last column passes for any part that is ordinary for this product, with or without the recorded one.",
         "Each row passes on the hard part and the deep dive. A deep dive on a part that every design does the same way, such as the login, fails the row.",
       ],
     },
@@ -1052,9 +1049,9 @@ export default {
         },
         {
           text: "A restaurant's opening hours get far more reads than writes: about ten thousand reads for every edit.",
-          answer: "Caching (SD-D2.1) and a key lookup, with the edit going to the database",
+          answer: "A cache in front of the reads",
           subconcept: "system-design.small-designs.small-designs",
-          why: '"Far more reads than writes": make the read path a cached lookup.',
+          why: '"Far more reads than writes": make the read path a cached lookup by key (SD-D2.1), with the edit going to the database.',
         },
         {
           text: "The shop must not sell the last item twice when two people check out together.",
@@ -1076,7 +1073,7 @@ export default {
         },
         {
           text: "The catalogue is read-heavy, and every page view hits the database.",
-          answer: "A cache",
+          answer: "A cache in front of the reads",
           subconcept: "system-design.core-concepts.caching",
           why: '"Read-heavy" on one component, which SD-D2.1 covers.',
         },
@@ -2045,7 +2042,7 @@ export default {
           "Requirements: create a paste, read it by link, choose an expiry; read-heavy, with numbers.",
           "A short unique key per paste, with how it is made and how collisions are handled.",
           "Paste text in an object store or the database by size, with metadata and expiry in the database.",
-          "A read path of cache, then lookup by key, with a CDN for popular pastes.",
+          "A read path that fits the stated read rate, with a cache or CDN only if the numbers call for one.",
           "Expiry enforced on read and cleaned up by a background job.",
         ],
       },
@@ -2057,8 +2054,8 @@ export default {
           "Uploads straight to object storage with signed URLs; no bytes through the API.",
           "Chunked or multipart upload, resumed by finding which parts arrived.",
           "A metadata row per photo with status, marked ready from the completion event.",
-          "Duplicate detection, such as a content hash per photo, so a retry does not store a photo twice.",
-          "No CDN or download path, because no requirement calls for one.",
+          "A retry does not store a photo twice, for example through a content hash or a client-made ID.",
+          "No download path or CDN in the design; it need not be mentioned.",
         ],
       },
       {
@@ -2080,6 +2077,15 @@ export default {
         form: "design",
         prompt:
           "Design a URL shortener. Before you start, list the building blocks you expect to need, then answer in the six fields.",
+        judgeLooksFor: [
+          "Requirements: users can shorten a long URL and are redirected when they open the short one, with something named as out of scope and numbers such as links created, redirects a second and redirect time.",
+          "Entities and API: a link with its code and long URL, an endpoint that creates one and returns the short URL, and an endpoint that takes the code and answers with a redirect (301, 302 or similar).",
+          "Short codes that never point to two URLs, such as a counter written in base 62, or a hash or random code with a uniqueness check and a retry.",
+          "A redirect that finds the long URL by code in one indexed lookup, with a cache or CDN only if the stated read rate calls for one.",
+          "The create and the redirect as numbered steps that use the components named.",
+          "A deep dive on one hard part with a working answer, such as unique codes across several servers, redirect speed, or expiry.",
+          "Each component tied to a requirement, with none that no requirement needs.",
+        ],
         link: {
           title: "Design a URL Shortener Like Bitly",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/bitly",
@@ -2090,6 +2096,15 @@ export default {
         form: "design",
         prompt:
           "Design a file storage service that keeps files in step across a user's devices. Before you start, list the building blocks you expect to need.",
+        judgeLooksFor: [
+          "Requirements: users can upload a file, download it, and have changes appear on their other devices, with something named as out of scope and numbers such as the largest file and how soon a change must sync.",
+          "Entities and API: file metadata kept apart from the bytes, with endpoints to start an upload, download a file and get the changes since a point.",
+          "File bytes going straight between the device and an object store, such as through signed URLs, with metadata in a database.",
+          "Large files sent in chunks, so an interrupted upload resumes with only the missing chunks.",
+          "A way for other devices to learn of a change, such as polling for changes, a push, or both, and then fetch only what they lack.",
+          "The upload and the download or sync as numbered steps, with the file shown as ready only once its bytes are stored.",
+          "A deep dive on one hard part with a working answer, such as two devices editing one file, resuming uploads, or sending only changed chunks.",
+        ],
         link: {
           title: "Design a File Storage Service Like Dropbox",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/dropbox",
@@ -2100,6 +2115,15 @@ export default {
         form: "design",
         prompt:
           "Design a local delivery service that shows customers what they can have delivered from nearby warehouses and takes their orders. Before you start, list the building blocks you expect to need.",
+        judgeLooksFor: [
+          "Requirements: customers can see what is available near them and place an order, with something named as out of scope and numbers such as availability reads a second, orders a day or response time.",
+          "Entities and API: items, warehouses, stock per item and warehouse, and orders, with an endpoint for availability by location and one that places an order.",
+          "The warehouses that can deliver to the customer found from the location, such as by distance or travel time, and their stock combined.",
+          "An availability read fast enough for the stated rate, such as an indexed query, replicas or a short cache, with slightly stale stock allowed when browsing.",
+          "Order placement that checks and takes the stock atomically, such as a transaction or a conditional update, so the last item is not sold twice.",
+          "The availability read and the order as numbered steps that use the components named.",
+          "What happens when an item runs out between browsing and ordering, or when payment fails after the stock is taken.",
+        ],
         link: {
           title: "Design a Local Delivery Service like Gopuff",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/gopuff",

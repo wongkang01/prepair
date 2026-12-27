@@ -316,7 +316,7 @@ export default {
         opening:
           '"A hospital ward screen shows which beds are free. Nurses change it a few times an hour, and the screen may lag by a minute. How does the screen get its updates?"',
         level4:
-          '"It polls, every 30 seconds or so. The data changes rarely and may lag by a minute, so a cheap GET on a timer meets the need, survives restarts on either side without any reconnect logic, and caches well. A few hundred screens polling twice a minute is a handful of requests a second. If the ward later wanted changes within a second, I would move to server-sent events, because the screen never sends anything back over the channel, and SSE reconnects on its own and can resume from the last event ID. WebSockets would be the choice only if the screen sent frequent messages too. The edge case with polling is a burst of changes between two polls: the screen shows only the latest state, which is fine here."',
+          '"It polls, every 30 seconds or so. The data changes rarely and may lag by a minute, so a cheap GET on a timer meets the need, survives restarts on either side without any reconnect logic, and caches well. A few hundred screens polling twice a minute is a handful of requests a second. If the ward later wanted changes within a second, I would move to server-sent events, because the screen never sends anything back over the channel, and SSE reconnects on its own and can resume from the last event ID. Server-sent events from the start would also be acceptable, as long as I say that polling would do and why I still prefer them. WebSockets would be the choice only if the screen sent frequent messages too. The edge case with polling is a burst of changes between two polls: the screen shows only the latest state, which is fine here."',
         belowLevel4:
           "The player picks WebSockets for every live feature, or rules polling out without asking how fresh the data must be.",
         followUps: [
@@ -428,7 +428,7 @@ export default {
             calc: { does: "3" },
           },
           {
-            prompt: "Bram's screen shows the message.",
+            prompt: "Message 77 is pushed to Bram's phone.",
             cells: {
               who: "S2",
               does: "Pushes message 77 down Bram's WebSocket, the only connection it holds for conversation 512.",
@@ -439,14 +439,16 @@ export default {
             cells: { who: "Bram", does: "Stores 77 as the last number seen in conversation 512." },
           },
           {
-            prompt: "Chen closes the app, and S3 holds no other member of conversation 512.",
+            prompt:
+              "Chen has closed the app, and S3 holds no other member of conversation 512. Who tidies up?",
             cells: {
               who: "S3",
               does: "Unsubscribes from `conv:512`, so later messages are not sent to S3.",
             },
           },
           {
-            prompt: "Bram sends message 78 while Chen is offline.",
+            prompt:
+              "Bram's message 78 has been stored and published while Chen is offline. Who passes it on?",
             cells: {
               who: "Pub/sub",
               does: "Delivers 78 to S1 and S2 only. Chen gets nothing now and reads 78 from the store when he reconnects.",
@@ -966,15 +968,15 @@ export default {
       statements: [
         {
           text: "Riders want to see it instantly when a driver accepts their trip.",
-          answer: "Push, with server-sent events or a WebSocket",
+          answer: "Push, server to client: server-sent events or a WebSocket",
           subconcept: "system-design.realtime-and-asynchronous-patterns.real-time-updates",
           why: '"See it instantly": a timer could not meet it without polling very often.',
         },
         {
           text: "Fans follow the live score of every match on their list, and a goal should appear within a second or two.",
-          answer: "Push, with server-sent events",
+          answer: "Push, server to client: server-sent events or a WebSocket",
           subconcept: "system-design.realtime-and-asynchronous-patterns.real-time-updates",
-          why: '"Live" with a freshness of a second, from server to fan only.',
+          why: '"Live" with a freshness of a second, from server to fan only, so server-sent events are enough.',
         },
         {
           text: "A charity shows a live fundraising total on its home page, and a total a few minutes old is fine.",
@@ -1003,10 +1005,10 @@ export default {
         },
         {
           text: "A tax report takes minutes to build, and the page should say when it is ready.",
-          answer: "Polling the job status is enough",
+          answer: "Polling is enough",
           subconcept:
             "system-design.realtime-and-asynchronous-patterns.managing-long-running-tasks",
-          why: '"Takes minutes" is a background job, which SD-M2.2 covers. A poll every few seconds is plenty.',
+          why: '"Takes minutes" is a background job, which SD-M2.2 covers. Polling the job status every few seconds is plenty.',
         },
         {
           text: "Each user's home feed of the accounts they follow should open in under half a second.",
@@ -1016,7 +1018,7 @@ export default {
         },
         {
           text: "In a drawing game, each player's strokes go out to the others and their guesses come back: messages flow in both directions many times a minute.",
-          answer: "WebSockets",
+          answer: "Messages both ways: WebSockets",
           subconcept: "system-design.communication-styles.protocol-choice",
           why: '"Both directions" is the protocol choice of SD-P3.1.',
         },
@@ -1885,6 +1887,15 @@ export default {
         form: "design",
         prompt:
           "Design a messaging app for phones: one-to-one and group chats, delivery within a second when both people are online, and every message delivered after a phone comes back online.",
+        judgeLooksFor: [
+          "Requirements: users can send messages in one-to-one and group chats and receive those sent while offline, with numbers such as users online, messages a second and delivery within a second.",
+          "Entities and messages: chats, members, messages and what each user or device has yet to receive, with the send, deliver and acknowledge messages on the live connection.",
+          "A two-way connection such as a WebSocket held by many connection servers, and a way to reach the server that holds a recipient, such as pub/sub or a registry.",
+          "The message stored before the sender is told it was sent, so a crash does not lose it.",
+          "Numbered steps for one message from the sender to every recipient, including a group.",
+          "Numbered steps for a phone coming back online: it gets everything it missed, such as from an inbox or by last message number, and a repeated message is recognised by its ID.",
+          "A deep dive with numbers on a real-time problem, such as how many connection servers are needed, message order in a chat, or a server full of connections dying.",
+        ],
         link: {
           title: "Design a Messaging App Like WhatsApp",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/whatsapp",
@@ -1895,6 +1906,14 @@ export default {
         form: "design",
         prompt:
           "Design live comments for video streams: viewers post comments, and everyone watching a stream sees new comments within a couple of seconds, including streams with millions of viewers.",
+        judgeLooksFor: [
+          "Requirements: viewers can post a comment and see new ones within a couple of seconds, with numbers such as viewers on the largest stream and comments a second.",
+          "Entities and API: comments tied to a stream, an endpoint to post one, an endpoint to page through earlier ones, and the message that carries new comments to viewers.",
+          "A live connection from server to viewer, such as server-sent events or a WebSocket, with the reason it suits many readers and few writers.",
+          "Each comment stored, then passed to every connection server that has viewers of that stream, such as through pub/sub, and written by each to its own viewers.",
+          "Numbered steps for one comment from its author to every viewer, and for a viewer who reconnects and fetches what they missed.",
+          "A plan for a stream with millions of viewers, with the arithmetic, such as batching comments, showing only a sample, or serving short batches from a CDN.",
+        ],
         link: {
           title: "Design Facebook's Live Comments System",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/fb-live-comments",

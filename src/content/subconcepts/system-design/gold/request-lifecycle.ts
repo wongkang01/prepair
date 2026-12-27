@@ -808,7 +808,9 @@ export default {
       type: "implement",
       title: "A transport for six workloads",
       subskills: ["udp", "tcp"],
-      prompt: ["Choose TCP or UDP for each workload, and give the requirement that decided it."],
+      prompt: [
+        "Choose TCP or raw UDP for each workload, and give the requirement that decided it.",
+      ],
       answer: {
         promptLabel: "Workload",
         columns: [
@@ -867,7 +869,7 @@ export default {
       },
       markingNotes: [
         'The film row is the trap: "video means UDP" fails it. A recorded film is streamed over TCP because the buffer absorbs delay.',
-        "QUIC, which runs over UDP, is accepted for the film or the editor only when the player says QUIC rebuilds reliable, ordered delivery on top of UDP. Raw UDP is not accepted there.",
+        "For the film or the editor, a player who chose UDP and names QUIC earns the reason mark only, for saying that QUIC rebuilds reliable, ordered delivery on top of UDP.",
         "For the drone, TCP earns the reason mark only if the player names the cost: a lost reading delays every newer one behind it.",
       ],
     },
@@ -1566,7 +1568,6 @@ export default {
           "It notices the gap from the sequence numbers it puts in each packet.",
           "It hides the loss: it repeats or blends the last audio, or shows a frame with a small flaw, and may ask for a fresh key frame.",
           "Asking again would deliver the packet after it should have been played, and would hold up newer packets.",
-          "It may send extra recovery data ahead of time, so some losses can be rebuilt without any resend.",
         ],
       },
     ],

@@ -343,7 +343,7 @@ export default {
       subskills: ["structures"],
       prompt: [
         "A puzzle game keeps this week's board in the sorted set `board:wk31`, which starts empty. ZADD replies with the number of members it added, not the number it updated. Ranks count from 0.",
-        "Run the commands in order, and give each reply and why.",
+        "Run the commands in order, and give each reply and why. Write a number on its own.",
       ],
       table: {
         promptLabel: "Command",
@@ -656,6 +656,7 @@ export default {
           {
             prompt: "t = 1: W2 sets with token b1",
             cells: { reply: "nil", lock: "Still a1. W2 must wait and try again." },
+            accept: { reply: ["(nil)", "null"] },
           },
           {
             prompt: "t = 3: W1 finishes and releases with a1",
@@ -716,7 +717,7 @@ export default {
             id: "outcome",
             label: "Outcome",
             marking: "choice",
-            options: ["Safe", "Two holders", "Stuck"],
+            options: ["Safe", "Refunds sent twice", "No refunds sent"],
           },
           { id: "what", label: "What happens", marking: "judged" },
         ],
@@ -732,7 +733,7 @@ export default {
           {
             prompt: "M1 pauses for 14 s at t = 1.",
             cells: {
-              outcome: "Two holders",
+              outcome: "Refunds sent twice",
               what: "The lock expires at t = 10, and M2 takes it at 10.5 and sends the refunds. M1 wakes at t = 15, still sure it holds the lock, and sends the refunds it read before the pause a second time.",
             },
             calc: { what: ["0 + 10", "10 + 0.5", "1 + 14"] },
@@ -750,14 +751,14 @@ export default {
             prompt:
               "The same pause, but M1 checks with GET that the lock still holds its token just before sending, and the pause falls between the check and the send.",
             cells: {
-              outcome: "Two holders",
+              outcome: "Refunds sent twice",
               what: "The check passed before the pause, so it proves nothing about the moment of the send. Only a check at the resource itself closes the gap.",
             },
           },
           {
             prompt: "M1 renews the expiry every 3 s while it works, and pauses for 14 s at t = 1.",
             cells: {
-              outcome: "Two holders",
+              outcome: "Refunds sent twice",
               what: "The renewal runs in the paused process, so the first one, due at t = 3, never happens and the lock still expires at 10.",
             },
             calc: { what: ["0 + 3", "0 + 10"] },
@@ -765,7 +766,7 @@ export default {
           {
             prompt: "The lock has no expiry, and M1's machine loses power at t = 2.",
             cells: {
-              outcome: "Stuck",
+              outcome: "No refunds sent",
               what: "The key stays for ever, so M2 never gets it and no refunds go out until someone deletes the key by hand.",
             },
           },
@@ -773,7 +774,7 @@ export default {
             prompt:
               "The Redis primary fails at t = 2, and the replica promoted in its place had not received M1's lock.",
             cells: {
-              outcome: "Two holders",
+              outcome: "Refunds sent twice",
               what: "M2 takes the lock at t = 2.5 while M1 works until t = 4. Asynchronous replication loses the lock just as it loses any other write.",
             },
             calc: { what: ["2 + 0.5", "0 + 4"] },
@@ -1140,8 +1141,9 @@ export default {
               "Sign-in codes sent by SMS at £0.04 each, where a fraud ring can trigger 300 messages a second.",
             cells: {
               choice: "Closed",
-              why: "Open could send 72,000 messages in 4 minutes, costing £2,880.",
+              why: "Open could send 72,000 messages in 4 minutes, costing £2,880. A local limit on each server caps the cost too.",
             },
+            accept: { choice: ["Local limit per server"] },
             calc: { why: ["300 * 4 * 60", "round(300 * 4 * 60 * 0.04)"] },
           },
           {
@@ -1151,6 +1153,7 @@ export default {
               choice: "Open",
               why: "A few minutes of free extra calls loses almost nothing, and refusing paying and free users alike would.",
             },
+            accept: { choice: ["Local limit per server"] },
           },
           {
             prompt:
@@ -1323,7 +1326,7 @@ export default {
       statements: [
         {
           text: "Design a rate limiter for a public API: 300 calls a minute per key, the same on all 12 servers.",
-          answer: "In memory: shared counters in Redis",
+          answer: "In memory: a shared counter or token bucket in Redis",
           subconcept: "system-design.infrastructure-components.rate-limiter-and-distributed-cache",
           why: '"Design a rate limiter": counters every server shares, updated atomically. Losing them only resets an allowance.',
         },
@@ -1335,7 +1338,7 @@ export default {
         },
         {
           text: "Limit per user: each account may export its data 20 times an hour, wherever the request lands.",
-          answer: "In memory: a shared counter or token bucket per account",
+          answer: "In memory: a shared counter or token bucket in Redis",
           subconcept: "system-design.infrastructure-components.rate-limiter-and-distributed-cache",
           why: '"Limit per user" across servers is a shared counter; a lost count costs little.',
         },
@@ -1881,7 +1884,7 @@ export default {
         id: "rank-among-millions",
         subskill: "structures",
         question:
-          "A game shows each player's rank among 3 million players after every match. Which Redis structure fits?",
+          "A game shows each player's rank among 3 million players after every match, and no score may be lost in a crash. Which design fits?",
         options: [
           {
             correct: false,
@@ -1890,7 +1893,7 @@ export default {
           },
           {
             correct: true,
-            text: "A sorted set: one ZADD per match and one ZREVRANK per read, each about log n.",
+            text: "A sorted set for ranks, one ZADD per match and one ZREVRANK per read, with each score also saved in a database.",
           },
           {
             correct: false,
@@ -1922,12 +1925,12 @@ export default {
           },
           {
             correct: true,
-            text: "A stream, with a consumer group per service and a length cap.",
+            text: "A stream that keeps two weeks of events and trims older ones, with a consumer group per service.",
           },
           {
             correct: false,
-            text: "A stream kept only in Redis as the permanent record of every signup.",
-            wrongIdea: "An in-memory store keeps its data through a crash.",
+            text: "One sorted set of events, from which each service deletes what it has read.",
+            wrongIdea: "Deleting on read lets several readers each see every item.",
           },
         ],
       },
@@ -2123,8 +2126,8 @@ export default {
           },
           {
             correct: false,
-            text: "Carry on with the full per-user limit in each server's memory, as if nothing changed.",
-            wrongIdea: "Each server can count rate limits on its own.",
+            text: "Fail open with no limit at all and tell nobody, since the store will be back.",
+            wrongIdea: "A missing limiter needs no fallback and no alert.",
           },
           {
             correct: false,
@@ -2398,7 +2401,6 @@ export default {
           "The choice follows from what the limit protects: capacity favours open, money or security favours closed.",
           "A middle path named: a rough limit kept in each server's memory.",
           "A short timeout on the store call and a circuit breaker, so a slow store does not stall every request.",
-          "An alert, because a silent fail-open can go unnoticed.",
           "What happens on recovery: counters lost or stale, and a brief burst of traffic.",
         ],
       },
@@ -2423,6 +2425,15 @@ export default {
         form: "design",
         prompt:
           "Design a rate limiter that every service of a large API uses, with limits per user and per API key, enforced the same on every server.",
+        judgeLooksFor: [
+          "Requirements: limits per user and per API key that hold across all servers, with numbers such as requests a second and the delay the check may add.",
+          "Entities and API: rules and counters, a check call that takes the caller's identity, and a refused request that receives a 429 with when to retry.",
+          "Where the check runs, such as a gateway or a library in each service, and counters in a store all servers share.",
+          "A named algorithm, such as a token bucket or sliding window, with what it stores per caller and how it treats a burst.",
+          "One request as numbered steps from arrival to verdict, with the read and update of the counter done as one atomic step, such as a script in the store.",
+          "The store scaled by spreading callers' counters over shards, with an answer for one very busy caller.",
+          "What happens when the store is slow or down: a short timeout and a stated choice to let requests through or refuse them, with the reason.",
+        ],
         link: {
           title: "Design a Distributed Rate Limiter",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/distributed-rate-limiter",

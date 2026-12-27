@@ -356,7 +356,7 @@ export default {
         opening:
           '"104,000 delivery vans each report their position every 13 seconds into one relational table with several indexes, and writes are falling behind. What do you change, in order?"',
         level4:
-          "\"That is 8,000 inserts a second, steady, into a table built for transactions. First the store: positions are an append-only stream that nobody updates, so a log-structured store such as Cassandra, or a time-series store, suits them, and the current position per van can live in an in-memory store. If one node of that is not enough, I partition by van ID, which spreads load evenly and keeps one van's history together. A queue comes next only if arrivals are bursty, since it absorbs peaks but adds no capacity. Last, batching: the ingest service can group a second of positions into one write per partition, which cuts request overhead at the cost of a second's delay. Starting with a queue would only hide the problem for as long as the queue lasts.\"",
+          "\"That is 8,000 inserts a second, steady, into a table built for transactions. First the store: positions are an append-only stream that nobody updates, so a log-structured store such as Cassandra, or a time-series store, suits them, and the current position per van can live in an in-memory store. If one node of that is not enough, I partition by van ID, which spreads load evenly and keeps one van's history together. A queue comes next only if arrivals are bursty, since it absorbs peaks but adds no capacity. Last, batching: the ingest service can group a second of positions into one write per partition, which cuts request overhead at the cost of a second's delay. Batching first is also defensible, because it is cheap, as long as I say what delay it adds. Starting with a queue would only hide the problem for as long as the queue lasts.\"",
         belowLevel4:
           "The player adds a queue and calls the write problem solved, or partitions a store that does not suit the writes.",
       },
@@ -1099,7 +1099,7 @@ export default {
             prompt: "1",
             cells: {
               action:
-                "Work out which rows move: those whose `user_id mod 16` is 8 or more, half of them, each from shard s to shard s + 8.",
+                "Work out which rows move: those whose `user_id mod 16` is 8 or more, half of them, each from shard s to shard s + 8. Create the 8 new shards.",
               protects: "Copying rows that do not need to move.",
             },
             calc: { action: "16 - 8" },
@@ -1107,41 +1107,33 @@ export default {
           {
             prompt: "2",
             cells: {
-              action: "Create the 8 new shards.",
-              protects: "Nothing yet; nothing reads them.",
-            },
-            calc: { action: "16 - 8" },
-          },
-          {
-            prompt: "3",
-            cells: {
               action: "Write every change to both the old and the new home of its row.",
               protects: "Losing writes made while the copy runs.",
             },
           },
           {
-            prompt: "4",
+            prompt: "3",
             cells: {
               action: "Copy the existing rows that move, in throttled batches.",
               protects: "Overloading the live shards during the copy.",
             },
           },
           {
-            prompt: "5",
+            prompt: "4",
             cells: {
               action: "Compare counts or checksums per user between old and new homes.",
               protects: "Switching to incomplete data.",
             },
           },
           {
-            prompt: "6",
+            prompt: "5",
             cells: {
               action: "Move reads to `user_id mod 16`, then stop writing the old homes.",
               protects: "Reading from a shard that is not yet complete.",
             },
           },
           {
-            prompt: "7",
+            prompt: "6",
             cells: {
               action: "Delete the moved rows from the old shards.",
               protects: "Wasted space, and stale rows found by a later bug.",
@@ -1150,7 +1142,8 @@ export default {
         ],
       },
       markingNotes: [
-        "Steps 3 and 4 may be in either order only if the copy skips rows changed after the double writes began. Copying first with no double writes fails: writes during the copy are lost.",
+        "Mark the rows as one sequence: a step counts in whichever row it appears, as long as the check comes before the switch and the delete is last.",
+        "The double writes and the copy may be in either order only if the copy skips rows changed after the double writes began. Copying first with no double writes fails: writes during the copy are lost.",
         "An answer that changes the modulus and restarts fails the drill.",
         "Mentioning that consistent hashing, from SD-D2.3, would move fewer rows when a single shard is added earns credit but is not required.",
       ],
@@ -2370,9 +2363,7 @@ export default {
         judgeLooksFor: [
           "Reading the query plan before changing anything.",
           "An index first, if the plan shows a scan.",
-          "Denormalising or a precomputed summary table when joins or aggregation dominate.",
-          "Read replicas when reads are many but each is cheap.",
-          "A cache last, with its staleness stated, such as a summary refreshed each minute.",
+          "Further fixes in an order from cheapest to most stale, each with its cost, such as a summary table and then a cache.",
         ],
       },
       {
@@ -2429,6 +2420,14 @@ export default {
         form: "design",
         prompt:
           "Design a social news feed: users post, follow other users, and read a home feed of the people they follow, newest first. Some accounts have millions of followers.",
+        judgeLooksFor: [
+          "Requirements: users can post, follow others and read a home feed newest first, with numbers such as users, feed reads a second, and how late a post may appear.",
+          "Entities and API: users, follows and posts, with endpoints to post, to follow and to read the feed a page at a time, such as with a cursor.",
+          "The home feed read made cheap, such as by writing post IDs into a stored feed per follower, or by merging recent posts at read time with a reason it can keep up.",
+          "Accounts with millions of followers handled apart, such as by leaving their posts out of the fan-out and merging them in when the feed is read.",
+          "Numbered steps for a new post and for a feed read, with any fan-out done in the background so posting stays fast.",
+          "A deep dive with numbers on a scaling problem, such as the writes one post causes, the storage for feeds, or a post so popular that its cache key is hot.",
+        ],
         link: {
           title: "Design Facebook's News Feed",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/fb-news-feed",

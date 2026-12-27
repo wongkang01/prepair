@@ -746,8 +746,9 @@ export default {
         {
           text: "In a cinema seating plan, one person hears a rumour, and each minute everyone next to someone who knows it, in any direction, hears it too. Give the minimum number of minutes until the whole room knows.",
           answer: "Grid traversal",
+          accept: ["Graph traversal"],
           subconcept: "dsa.grids.grid-flood-fill",
-          why: '"Minimum number of minutes" and "spreads each step" in every direction: breadth-first search counting levels, DSA-D7.1. No fill order works when moves are free.',
+          why: '"Minimum number of minutes" and "each minute everyone next to someone who knows it": breadth-first search counting levels, DSA-D7.1. No fill order works when moves are free.',
         },
         {
           text: "A puzzle box has three dials, each showing 0 to 5, and one move turns a single dial up or down by one. Some settings jam the box. Give the minimum number of moves from 000 to 345.",
@@ -758,6 +759,7 @@ export default {
         {
           text: "A floor plan marks each tile as carpet or bare boards. The fitters quote per connected region of carpet, where tiles touching side by side share a region. How many quotes are needed?",
           answer: "Grid traversal",
+          accept: ["Graph traversal"],
           subconcept: "dsa.grids.grid-flood-fill",
           why: '"Connected region" counting: a fill from every unvisited carpet tile, DSA-D7.1. No route is counted, so no table.',
         },
@@ -765,7 +767,7 @@ export default {
           text: "A treasure map is a grid of squares with a letter on each. Can a player spell the word ANCHOR by moving through the grid, stepping between squares that share a side and never reusing a square?",
           answer: "Backtracking",
           subconcept: "dsa.backtracking.subsets-and-combinations",
-          why: '"Spell the word by moving through the grid", with each square used once per path: mark and unmark, DSA-M2.1. Moves go in every direction, so a table cannot hold it.',
+          why: '"Spell the word ANCHOR by moving through the grid", with each square used once per path: mark and unmark, DSA-M2.1. Moves go in every direction, so a table cannot hold it.',
         },
         {
           text: "A frog climbs a ladder one or two rungs at a time, and rung 4 is broken. Give the number of ways to reach the top rung.",

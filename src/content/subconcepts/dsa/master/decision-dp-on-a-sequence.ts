@@ -67,7 +67,7 @@ export default {
         opening:
           '"A hardware shop sells screws in boxes of 9 and 14. A customer needs exactly 51 screws in as few boxes as possible. Say in one sentence what one entry of your table means, and which entry is the answer."',
         level4:
-          '"f[a] is the fewest boxes that hold exactly a screws, for every a from 0 to 51, and the answer is f[51]. f[0] is 0 and every other entry starts at infinity. Each entry is 1 plus the smaller of f[a - 9] and f[a - 14], skipping a box bigger than a. 51 is one 9 and three 14s, so f[51] is 4. The state is the amount alone, because two ways of reaching the same amount have the same future. That is 52 states times 2 choices, O(amount times box sizes) time and O(amount) space. A greedy rule that takes 14s first is wrong here: for 36 it takes two 14s and is stuck at 8, while four 9s work."',
+          '"f[a] is the fewest boxes that hold exactly a screws, for every a from 0 to 51, and the answer is f[51]."',
         belowLevel4:
           "The player describes the loop instead of the meaning of an entry, or defines the state as the boxes chosen so far.",
       },
@@ -764,18 +764,21 @@ export default {
         {
           text: "A kiosk gives change in coins of 1, 7 and 10, and customers complain that 14 comes out as a 10 and four 1s. Print a card listing, for every amount from 1 to 99, the fewest coins the kiosk should hand over.",
           answer: "Decision DP on a sequence",
+          accept: ["One-dimensional DP", "Knapsack DP"],
           subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
           why: '"Fewest coins", and the complaint is the counterexample: taking the largest coin first gives five coins where two 7s give two. A table over amounts with a minimum over the last coin.',
         },
         {
           text: "Hashtags arrive with no spaces, such as one long run of lower-case letters. Say whether a tag can be segmented into dictionary words, and if so, the fewest words that do it.",
           answer: "Decision DP on a sequence",
+          accept: ["One-dimensional DP"],
           subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
-          why: '"Can the string be segmented": a table over prefixes, filled by trying each possible last word. Taking the longest word first can strand the rest of the tag.',
+          why: '"Can be segmented into dictionary words": a table over prefixes, filled by trying each possible last word. Taking the longest word first can strand the rest of the tag.',
         },
         {
           text: "A coach logs a runner's weekly distance. Show the longest increasing subsequence of weeks, not necessarily consecutive, where each counted week is at least 2 km longer than the last counted one.",
           answer: "Decision DP on a sequence",
+          accept: ["One-dimensional DP"],
           subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
           why: '"Longest increasing subsequence", with weeks that may be skipped: the best length ending at each week, extending any earlier week at least 2 km shorter.',
         },
@@ -794,6 +797,7 @@ export default {
         {
           text: "A volunteer may work any days of a ten-day festival but cannot take two adjacent days. Each day offers a number of hours. Find the most hours.",
           answer: "One-dimensional DP",
+          accept: ["Decision DP on a sequence"],
           subconcept: "dsa.dynamic-programming.one-dimensional-dp",
           why: '"Cannot take two adjacent" looks back a fixed two days, so `dp[i]` from `dp[i - 1]` and `dp[i - 2]` is enough, DSA-D10.1.',
         },
@@ -801,7 +805,7 @@ export default {
           text: "Pick a subset of gift vouchers that sums to exactly the price of a bike, or say that none does.",
           answer: "Knapsack DP",
           subconcept: "dsa.dynamic-programming.knapsack-dp",
-          why: '"Subset that sums to": each voucher is used at most once, so this is 0/1 knapsack over the sums, DSA-M3.4, not a minimum over a last choice that can repeat.',
+          why: '"A subset of gift vouchers that sums to exactly" the price: each voucher is used at most once, so this is 0/1 knapsack over the sums, DSA-M3.4, not a minimum over a last choice that can repeat.',
         },
         {
           text: "Street lamps stand along a long road, and each one lights a known stretch. Switch on the fewest lamps that cover the whole range of the road.",

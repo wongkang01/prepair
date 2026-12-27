@@ -510,17 +510,18 @@ export default {
           },
           {
             prompt:
-              '`p` runs `rows.append("child")` and then raises `ValueError`, which nothing catches.',
+              '`p` runs `rows.append("child")` and then raises `ValueError`, which nothing catches. Say also whether `p.exitcode` is 0.',
             cells: {
               survives: "Everything except `p`.",
-              sees: "`rows` is still empty, because `p` appended to its own copy, and `p.exitcode` is 1.",
+              sees: "`rows` is still empty, because `p` appended to its own copy, and `p.exitcode` is not 0 (it is 1).",
             },
           },
           {
-            prompt: "The main thread calls `p.kill()` while `p` is busy, then `p.join()`.",
+            prompt:
+              "The main thread calls `p.kill()` while `p` is busy, then `p.join()`. Say also whether `p.exitcode` is 0.",
             cells: {
               survives: "The main thread and `t`. Only `p` is killed.",
-              sees: "`p.exitcode` is -9, the negative of the signal that killed it, `SIGKILL`.",
+              sees: "`p.exitcode` is not 0 (it is -9, the negative of the signal that killed it, `SIGKILL`).",
             },
           },
         ],
@@ -709,12 +710,12 @@ export default {
           },
           {
             prompt:
-              "The parent needs the child's result. Which is the cheapest correct change: a global in the parent, a return value from `tag`, or a `multiprocessing.Queue` that `tag` puts its list on?",
-            accept: { answer: ["a queue", "queue", "multiprocessing.Queue"] },
+              "The parent needs the child's list. Give `p` a target of its own that also takes a `multiprocessing.Queue` called `q`: it appends to `rows` as `tag` does, then runs `q.put(rows)`. The parent runs `got = q.get()` before `p.join()`. What is `len(got)`?",
             cells: {
-              answer: "The queue",
-              why: "A global and a return value both stay inside the child. The queue carries a copy of the list back through the operating system, which is the cost a thread never pays.",
+              answer: "4",
+              why: "The queue carries a copy of the child's list back through the operating system, which is a cost a thread never pays. A global or a return value would have stayed inside the child.",
             },
+            calc: { answer: "3 + 1" },
           },
         ],
       },
@@ -883,9 +884,9 @@ export default {
         },
         {
           text: "Last night a single malformed invoice crashed the billing server, and one crash takes everything down: every other customer's invoice run stopped with it.",
-          answer: "Separate processes, so a crash stays in one unit",
+          answer: "Separate processes",
           subconcept: "system-design.processes-and-threads.processes-versus-threads",
-          why: '"One crash takes everything down" is the symptom of work that shares one process.',
+          why: '"One crash takes everything down" is the symptom of work that shares one process. In separate ones, a crash stays in one unit.',
         },
         {
           text: "A profile of the ticket server shows it running 3,000 threads, and the CPU spends a large share of its time on each context switch between them instead of on messages.",

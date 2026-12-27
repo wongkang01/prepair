@@ -408,7 +408,7 @@ export default {
             },
           },
           {
-            prompt: "The proxy cannot get a valid answer from the application server behind it",
+            prompt: "The application server behind the proxy refuses the proxy's connection",
             cells: {
               status: "502",
               class: "Server error",
@@ -840,7 +840,7 @@ export default {
       ],
       statements: [
         {
-          text: "Any of the twelve servers must be able to answer any request, because the API is stateless.",
+          text: "The API must be stateless: nothing about a caller is kept between one request and the next.",
           answer: "Every request carries everything needed to answer it",
           subconcept: "system-design.networking-fundamentals.http-semantics",
           why: '"Stateless": no server may rely on having seen the previous request.',
@@ -853,7 +853,7 @@ export default {
         },
         {
           text: "The site should remember each visitor's chosen language in a cookie, even before they sign up.",
-          answer: "A cookie set with `Set-Cookie` and sent back by the browser",
+          answer: "A preference stored in the browser with `Set-Cookie`",
           subconcept: "system-design.networking-fundamentals.http-semantics",
           why: '"Cookie": small state kept by the browser and sent with each request.',
         },
@@ -864,7 +864,7 @@ export default {
           why: '"Header": metadata about the request, separate from the path and the body.',
         },
         {
-          text: "Every user was logged out after a deploy restarted the servers.",
+          text: "Every user was logged out after a deploy restarted the servers, though each browser still sent its session cookie.",
           answer: "Sessions kept outside the servers",
           subconcept: "system-design.scaling-a-service.load-balancing",
           why: '"Logged out after a deploy" points at where sessions are stored across instances, which SD-P2.2 covers.',
@@ -1472,7 +1472,7 @@ export default {
         judgeLooksFor: [
           "201 for the saved comment, and 200 with an empty list for the search, not 404.",
           "401 for no login and 403 for the pupil, with the difference explained.",
-          "301 for the moved page.",
+          "301 or 308 for the moved page.",
           "409, or 412 with a version precondition, for the stale save.",
           "503 for maintenance, ideally with `Retry-After`, and 500 for the unexpected error.",
         ],
@@ -1486,7 +1486,6 @@ export default {
           "The login response gave the client a session ID in `Set-Cookie`, or a signed token.",
           "The third request carries it, in `Cookie` or in `Authorization`.",
           "The server looks the session up, or checks the token's signature and expiry.",
-          "The open connection is not what identifies the user.",
         ],
       },
       {

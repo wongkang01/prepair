@@ -397,14 +397,15 @@ export default {
           },
         },
         {
-          question: "When `i` is 4, which artist leaves, and does `dupes` change on line 10?",
+          question:
+            "When `i` is 4, which artist leaves, and does line 10 run? Give the artist, then yes or no.",
           answer:
-            "bo, the song at index 1. Its count falls from 1 to 0, so no extra copy is removed and `dupes` stays 0.",
+            "bo, the song at index 1. Its count falls from 1 to 0, so line 10 does not run and `dupes` stays 0.",
           check: {
             kind: "value",
-            expr: "(old, counts[old])",
-            expected: '("bo", 0)',
-            accept: ["('bo', False)"],
+            expr: "(old, counts[old] >= 1)",
+            expected: '("bo", False)',
+            accept: ["('bo', 0)"],
             at: { line: 9, when: "i == 4" },
           },
         },
@@ -573,8 +574,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "How long is the window, and what is its first total?",
-          answer: "4 tracks, and 5 + 2 + 7 + 1 = 15.",
+          question: "What are `keep` and the first value of `window`?",
+          answer: "4, and 5 + 2 + 7 + 1 = 15.",
           check: {
             kind: "value",
             expr: "(keep, window)",
@@ -765,7 +766,7 @@ export default {
           text: "A quiz app shows questions k at a time from a long list. Count how many subarrays of size k hold no repeated topic.",
           answer: "Fixed-length sliding window",
           subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Subarray of size k": the length is given, so the window slides with a count dictionary as its state.',
+          why: '"Subarrays of size k": the length is given, so the window slides with a count dictionary as its state.',
         },
         {
           text: "A duty rota is fair if every 7 consecutive days have at least two different people on duty. Check a year of it.",

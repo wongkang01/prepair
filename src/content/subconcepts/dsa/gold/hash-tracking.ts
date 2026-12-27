@@ -431,7 +431,7 @@ export default {
           question:
             "With `earlier` as a set, how many membership tests run for n values that are all different?",
           answer:
-            "5, one per value, each O(1) on average, so the scan is O(n) with O(n) extra space.",
+            "n, one per value (5 for this list). Each is O(1) on average, so the scan is O(n).",
           check: { kind: "judged" },
         },
       ],
@@ -473,10 +473,9 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question:
-            "Give the time and extra space of each approach, and when you would pick this one.",
+          question: "Give each approach's time, and say when you would pick this one.",
           answer:
-            "Sorting is O(n log n) time. Python's `sort` may borrow room for up to n / 2 references while it merges, so its extra space is O(n) at worst, but several times less than a set of the same values. The seen set is O(n) time and O(n) space. Pick sorting when memory is tight and reordering the input is allowed.",
+            "Sorting is O(n log n) and the seen set is O(n). Pick sorting when memory is tight and reordering the input is allowed.",
           check: { kind: "judged" },
         },
       ],
@@ -527,7 +526,7 @@ export default {
           text: "Two clubs each send a list of member numbers. Say how many people appear in both lists.",
           answer: "Hash tracking",
           subconcept: "dsa.arrays.hash-tracking",
-          why: '"Appears in both" is set intersection, and "how many people" counts distinct members.',
+          why: '"Appear in both lists" is set intersection, and "how many people" counts distinct members.',
         },
         {
           text: "A procedure keeps replacing a number with the sum of the squares of its digits. Say whether it ever produces a number it has produced before.",

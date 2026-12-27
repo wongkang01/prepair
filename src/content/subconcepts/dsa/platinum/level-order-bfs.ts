@@ -217,8 +217,9 @@ export default {
       `),
       checkpoints: [
         {
-          question: "What does the queue hold each time line 13 runs, front first?",
-          answer: "`[k]`, then `[d, r]`, then `[b, f, w]`, then `[e, t, z]`.",
+          question:
+            "What does the queue hold each time line 13 runs, front first? Give the nodes' values.",
+          answer: "`['k']`, then `['d', 'r']`, then `['b', 'f', 'w']`, then `['e', 't', 'z']`.",
           check: {
             kind: "value",
             expr: "[n.val for n in queue]",
@@ -227,9 +228,9 @@ export default {
           },
         },
         {
-          question: "What does the queue hold just after f is removed?",
+          question: "What does the queue hold just after f is removed? Give the nodes' values.",
           answer:
-            "`[w]`: b has been removed and added nothing, and f's child e has not been added yet.",
+            "`['w']`: b has been removed and added nothing, and f's child e has not been added yet.",
           check: {
             kind: "value",
             expr: "[n.val for n in queue]",
@@ -539,7 +540,7 @@ export default {
           check: { kind: "runs", line: 12, expected: 6 },
         },
         {
-          question: "What is in the queue when 8 is removed, once it has been taken off?",
+          question: "Which `(value, depth)` pairs are in the queue just after 8 is taken off it?",
           answer: "One pair, 4 at depth 3, added when 9 was removed.",
           check: {
             kind: "value",
@@ -832,7 +833,7 @@ export default {
       statements: [
         {
           text: "Print a company's org chart level by level, and flag any rank that has more than ten people in it.",
-          answer: "BFS: level-order",
+          answer: "BFS: one level per round",
           subconcept: "dsa.binary-trees.level-order-bfs",
           why: '"Level by level" is a queue that handles one level per round.',
         },
@@ -844,13 +845,13 @@ export default {
         },
         {
           text: "A tree diagram is drawn on a narrow screen, and only the rightmost node on each level reaches the right edge. Check that each of those edge nodes has a label short enough to fit.",
-          answer: "BFS: last node of each level",
+          answer: "BFS: one level per round",
           subconcept: "dsa.binary-trees.level-order-bfs",
           why: '"Rightmost node on each level" is the last node removed in each round.',
         },
         {
           text: "A phone menu tree runs very deep down one branch. Report its minimum depth: the fewest key presses before a caller reaches a person.",
-          answer: "BFS: stop at the first leaf",
+          answer: "BFS: stop at the first match",
           subconcept: "dsa.binary-trees.level-order-bfs",
           why: '"Minimum depth": the first leaf BFS removes is the shallowest, and the deep side is never walked.',
         },
@@ -863,6 +864,7 @@ export default {
         {
           text: "Report the height of a navigation menu stored as a tree.",
           answer: "DFS: return values",
+          accept: ["BFS: one level per round"],
           subconcept: "dsa.binary-trees.dfs-return-values",
           why: '"Height" needs the deepest point of every branch; each call returns its own height, DSA-P2.2.',
         },
@@ -875,6 +877,7 @@ export default {
         {
           text: "Someone edited a binary search tree of shelf marks by hand. Check that every mark still sits on the correct side of each of its ancestors.",
           answer: "DFS: range check on a binary search tree",
+          accept: ["DFS: passing values down"],
           subconcept: "dsa.binary-trees.binary-search-trees",
           why: '"Binary search tree" checked against every ancestor carries an allowed range down each path, DSA-P2.5.',
         },

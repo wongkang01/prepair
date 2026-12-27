@@ -316,9 +316,10 @@ export default {
           check: { kind: "raises", exception: "AttributeError", line: 14 },
         },
         {
-          question: "Which loop would you use to append a new node at the end of a list, and why?",
+          question:
+            "Which loop would you use to append a new node at the end of a list that has at least one node, and why?",
           answer:
-            "`while node.next`, after checking for an empty list: the append needs a reference to the last node, and `while node` has already walked past it.",
+            "`while node.next`: the append needs a reference to the last node, and `while node` has already walked past it.",
           check: { kind: "judged" },
         },
       ],
@@ -494,7 +495,8 @@ export default {
       ],
       followUps: [
         {
-          question: "Change one line so that the program prints `[6, 8]` and `[]`.",
+          question:
+            "Replace one line with one or two lines so that the program prints `[6, 8]` and `[]`.",
           line: 9,
           replacement: "else:\n    node = node.next",
           expected: { kind: "prints", stdout: "[6, 8]\n[]\n" },
@@ -592,8 +594,8 @@ export default {
         },
         {
           question:
-            "Which values do `prev` and `nxt` hold at the end of the second turn, just after line 10?",
-          answer: "`prev` is the `b` node and `nxt` is the `c` node.",
+            "What are `prev.val` and `nxt.val` at the end of the second turn, just after line 10?",
+          answer: "`'b'` and `'c'`: `prev` is the `b` node and `nxt` is the `c` node.",
           check: {
             kind: "value",
             expr: "(prev.val, nxt.val)",
@@ -608,6 +610,7 @@ export default {
             kind: "value",
             expr: "(nxt, curr)",
             expected: "(None, None)",
+            accept: ["'both None'", "'both are None'", "'None for both'"],
             at: { line: 11 },
           },
         },
@@ -846,7 +849,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change one line so that the program prints `[4, 6]`.",
+          question: "Replace one line with one or two lines so that the program prints `[4, 6]`.",
           line: 12,
           replacement: "tail.next = None\nreturn dummy.next",
           expected: { kind: "prints", stdout: "[4, 6]\n" },
@@ -987,7 +990,7 @@ export default {
           text: "A Python list of letters must be reversed in place, without building a second list.",
           answer: "Converging pointers",
           subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Reverse in place" on an array swaps from both ends, DSA-G3.1. An array can index from the back; a singly linked list cannot.',
+          why: '"Reversed in place" on an array swaps from both ends, DSA-G3.1. An array can index from the back; a singly linked list cannot.',
         },
         {
           text: "In a Python list of meter readings, remove all occurrences of 0 in place and report how many readings are left.",

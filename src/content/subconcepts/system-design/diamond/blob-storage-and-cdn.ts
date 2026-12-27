@@ -597,66 +597,66 @@ export default {
       subskills: ["presigned-urls", "completion-event", "bytes-and-metadata"],
       prompt: [
         "A housing association's app lets a tenant report a repair with up to five photos, each up to 15 MB. Staff open the photos from a web page. The photos are private to the tenant and staff.",
-        "Write the upload flow as numbered steps, from the tenant pressing send to staff seeing the photos. For each step, say who sends what to whom, and why.",
+        "Write the upload flow, from the tenant pressing send to staff seeing the photos. For each stage, say who sends what to whom, and why.",
       ],
       answer: {
-        promptLabel: "Step",
+        promptLabel: "Stage",
         columns: [
           { id: "who", label: "Who sends what to whom", marking: "judged" },
           { id: "why", label: "Why", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "1",
+            prompt: "Before anything is stored",
             cells: {
               who: "The app sends the API `POST /repairs/{repairId}/photos` with the name, size and type of each photo.",
               why: "The API checks that the tenant owns the repair and that each size and type is allowed before anything is stored.",
             },
           },
           {
-            prompt: "2",
+            prompt: "What the API records",
             cells: {
               who: "The API inserts one row per photo into the database, with a new key and the status pending.",
               why: "The row exists before the bytes, so the completion event always finds it.",
             },
           },
           {
-            prompt: "3",
+            prompt: "What the API returns",
             cells: {
               who: "The API returns one signed `PUT` URL per photo, each for its own key, valid for a few minutes, and, where the store supports it, limited to the declared size and type.",
               why: "Each URL allows exactly one upload and nothing else.",
             },
           },
           {
-            prompt: "4",
+            prompt: "The photos travel",
             cells: {
               who: "The app sends each photo straight to the object store with its URL, several at once.",
               why: "The bytes never touch the API servers.",
             },
           },
           {
-            prompt: "5",
+            prompt: "Learning that an upload finished",
             cells: {
               who: "The object store sends an object-created event for each photo to a handler.",
               why: "The store knows for certain that the upload finished, even if the tenant has closed the app.",
             },
           },
           {
-            prompt: "6",
+            prompt: "Updating the row",
             cells: {
               who: "The handler sets the matching row to ready, after checking the size and type in the event against the row.",
               why: "The row now matches the store. Setting a status twice is harmless if the event repeats.",
             },
           },
           {
-            prompt: "7",
+            prompt: "Staff open the photos",
             cells: {
               who: "The staff page asks the API for the repair's photos. The API returns the ready rows, each with a signed `GET` URL valid for a few minutes.",
               why: "The photos are private, so they get short-lived URLs instead of a public CDN address.",
             },
           },
           {
-            prompt: "8",
+            prompt: "Uploads that were abandoned",
             cells: {
               who: "A scheduled job deletes rows still pending after a day, and their objects if any.",
               why: "It clears uploads that were started and abandoned.",
@@ -665,9 +665,9 @@ export default {
         ],
       },
       markingNotes: [
-        "Steps 1 to 6 are required. A flow in which the app sends the photos to the API fails subskill 2.",
+        "Every stage up to updating the row is required. A flow in which the app sends the photos to the API fails subskill 2.",
         "A flow in which the app calls the API to say the upload is done is marked down for subskill 5 unless the event, or a sweep, also covers an app that never calls.",
-        "Step 7 with a public CDN address is marked down: the photos are private.",
+        "Opening the photos through a public CDN address is marked down: the photos are private.",
       ],
     },
     {
@@ -901,7 +901,7 @@ export default {
             id: "served",
             label: "Served",
             marking: "choice",
-            options: ["Public CDN", "Signed URL only", "No CDN"],
+            options: ["Public CDN", "Signed URL, no shared copy", "Through the API servers"],
           },
           { id: "keep", label: "Edge keeps a copy for", marking: "judged" },
           { id: "change", label: "How a change reaches users", marking: "judged" },
@@ -919,7 +919,7 @@ export default {
           {
             prompt: "A customer's monthly statement as a PDF",
             cells: {
-              served: "Signed URL only",
+              served: "Signed URL, no shared copy",
               keep: "Nothing at a shared edge",
               change: "Each download gets a fresh short-lived URL after a permission check.",
             },
@@ -976,9 +976,9 @@ export default {
         },
         {
           text: "Architects share large files, building models of up to 8 GB, with their clients.",
-          answer: "Object storage with signed URLs and multipart upload",
+          answer: "Object storage for the bytes, with the details in the database",
           subconcept: "system-design.building-blocks.blob-storage-and-cdn",
-          why: '"Large files": the bytes go straight to an object store, in parts.',
+          why: '"Large files": the bytes go straight to an object store, through signed URLs and in parts.',
         },
         {
           text: "Engineers upload inspection reports from sites where the signal comes and goes, and an upload must resume where it stopped.",
@@ -2096,7 +2096,6 @@ export default {
           "A signed URL for one key, short-lived, bound to size and type.",
           "The phone uploading straight to the object store.",
           "The row marked ready from the store's completion event, not only from the client.",
-          "A new key for each new photo, so edges never serve an old one under the same name.",
         ],
       },
       {
@@ -2107,7 +2106,6 @@ export default {
           "The first request going to the nearest edge, missing, and fetching from the distant origin.",
           "The edge keeping a copy for its time to live.",
           "The second request answered by that edge without reaching the origin.",
-          "That a user near a different edge misses again.",
           "Expiry, a purge, or a missing copy as the reasons to go back to the origin.",
         ],
       },
@@ -2119,7 +2117,7 @@ export default {
           "The object key, owner, title, size, content type, duration and timestamps.",
           "A status such as pending, processing, ready or failed.",
           "The bytes in the object store, not in the row.",
-          "No signed URL stored, because each one expires.",
+          "Names something deliberately not stored in the row, such as the bytes or a signed URL, with the reason.",
         ],
       },
       {

@@ -973,7 +973,7 @@ export default {
         },
         {
           text: "A sorted list of product codes was turned like a dial, a rotated sorted array. Report how many places it was turned.",
-          answer: "Binary search for the rotation point",
+          answer: "Binary search on a rotated list",
           subconcept: "dsa.binary-search.rotated-and-peaked-arrays",
           why: 'The start of the second run of a "rotated sorted array" is a first-true boundary against the last value.',
         },
@@ -993,7 +993,7 @@ export default {
           text: "A list of daily step counts goes up and down with no order. Find the largest count so far at the end of each day.",
           answer: "Single-pass greedy",
           subconcept: "dsa.array-patterns.single-pass-greedy",
-          why: '"Largest so far" over unordered data is one pass with a running best, DSA-P3.3. Nothing is sorted, so there is no half to drop.',
+          why: '"Largest count so far" over unordered data is one pass with a running best, DSA-P3.3. Nothing is sorted, so there is no half to drop.',
         },
         {
           text: "A courier's delivery times are kept sorted, earliest first. Find the first position where a delivery is due after noon.",

@@ -831,13 +831,13 @@ export default {
       prompt: [
         "A 4 km by 4 km map has x east from the west edge and y north from the south edge, split into four 2 km quadrants and then 1 km cells, with a for south-west, b for north-west, c for south-east and d for north-east. A user at (3.4, 0.5) wants the 3 nearest bakeries. The service reads every cell the circle touches, including a cell whose edge sits right at the radius, starting at 0.5 km, and doubles the radius until at least 3 bakeries lie within it. Cells read in an earlier pass are not read again.",
         "The bakeries are Crumb (3.6, 0.7), Loaf (2.7, 0.9), Rye (2.1, 1.9), Knead (3.8, 1.95), Scone (1.95, 0.6) and Proof (3.5, 3.2).",
-        "For each pass, give the new cells read and the bakeries within the radius.",
+        "For each pass, count the new cells read and the bakeries within the radius, and name them in the last column.",
       ],
       table: {
         promptLabel: "Pass",
         columns: [
-          { id: "cells", label: "New cells read", marking: "exact" },
-          { id: "within", label: "Within the radius", marking: "exact" },
+          { id: "cells", label: "How many new cells are read", marking: "exact" },
+          { id: "within", label: "How many bakeries are within the radius", marking: "exact" },
           { id: "note", label: "What happens", marking: "judged" },
         ],
         rows: [
@@ -1436,7 +1436,7 @@ export default {
         id: "text-and-distance",
         subskill: "where-it-runs",
         question:
-          'A holiday-rental site wants "cosy cabin with a hot tub" within 25 km, ranked by relevance. Where does the query run?',
+          'A holiday-rental site wants "cosy cabin with a hot tub" within 25 km, ranked by relevance, and no listing may be lost if the search index is damaged. Which design fits?',
         options: [
           {
             correct: false,
@@ -1630,7 +1630,7 @@ export default {
           {
             id: "index",
             label: "Index",
-            asks: "The spatial structure you choose, its cell or node size, and why it beats the other two here.",
+            asks: "The spatial structure you choose (geohash cells, a quadtree or an R-tree), its cell or node size, and why it beats the other two here.",
             subskills: ["spatial-indexes"],
           },
           {
@@ -1740,6 +1740,15 @@ export default {
         form: "design",
         prompt:
           "Design a dating app in which users see profiles of people near them and swipe to like or pass, and a match forms when two people like each other.",
+        judgeLooksFor: [
+          "Requirements: users can set preferences, see profiles near them, swipe, and learn of a match, with numbers such as active users, swipes a second or how fast profiles load.",
+          "Entities and API: users with a location, swipes and matches, with calls to update the location, get nearby profiles by position and distance, and send a swipe.",
+          "Location held in a spatial index, such as geohash cells, a quadtree or a search engine's geo index, with the reason it suits the write rate.",
+          "A nearby query that searches the user's cell and its neighbours or an equal area, then filters by true distance, by preferences and by profiles already swiped.",
+          "Numbered steps for a location update and for a nearby query that use the components named.",
+          "A match found exactly once when two people like each other at the same moment, such as by an atomic write and check on the pair.",
+          "The spatial hard parts answered: how often a location is written, when an old one stops counting, and how the search widens where few people live.",
+        ],
         link: {
           title: "Design a Dating App Like Tinder",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/tinder",

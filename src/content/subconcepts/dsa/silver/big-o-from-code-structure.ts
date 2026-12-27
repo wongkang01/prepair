@@ -435,7 +435,7 @@ export default {
         {
           question: "Which input of n visits makes `report` slowest, and what is its Big-O then?",
           answer:
-            "n different names: line 7 runs every time, shifting 0, 1, 2, ... names, about n² / 2 moves, so O(n²). If every visit is the same name, line 7 runs once and the function is O(n).",
+            "n different names: line 7 runs every time, shifting 0, 1, 2, ... names, about n² / 2 moves, so O(n²).",
           check: { kind: "judged" },
         },
         {
@@ -542,7 +542,7 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "`highs_count` keeps only two numbers. Is its extra space O(1)?",
+          question: "`highs_count` keeps only two numbers. Is its extra space O(1)? Why?",
           answer:
             "No. `prices[1:]` builds a copy of n - 1 prices before the loop starts, so it is O(n). Looping over `range(1, len(prices))` and reading `prices[i]` makes it O(1).",
           check: { kind: "judged" },
@@ -735,7 +735,7 @@ export default {
           why: '"Too slow for large input" points at cost. The membership test on a list is O(n) inside a loop over n, so making `kept` a set brings it to O(n).',
         },
         {
-          text: "The task says n up to 100000, and the first idea compares every item with every other item.",
+          text: "The task says n up to 100000, and the first idea compares every item with every other item. Will it finish in a few seconds?",
           answer: "Big-O: about 5,000,000,000 comparisons, too many; aim for O(n log n) or O(n)",
           subconcept: "dsa.efficiency.big-o-from-code-structure",
           why: '"N up to 100000" sets a budget. Every pair is n(n - 1) / 2, about 5 × 10⁹, far more than Python can run in a few seconds.',
@@ -756,19 +756,19 @@ export default {
           text: "A game hides a number between 1 and a million; after each try the player is told to guess higher or lower.",
           answer: "Not this: needs binary search (DSA-G1.2)",
           subconcept: "dsa.searching-and-sorting.binary-search-basics",
-          why: '"Guess higher or lower" is binary search, DSA-G1.2. Accept "halve the range on every guess", which takes about 20 guesses.',
+          why: '"Guess higher or lower" is binary search, DSA-G1.2. Halving the range on every guess takes about 20 guesses.',
         },
         {
           text: "A gate scanner must say whether any ticket code scanned today was seen before.",
           answer: "Not this: needs hash tracking (DSA-G2.1)",
           subconcept: "dsa.arrays.hash-tracking",
-          why: '"Seen before" is a seen set, DSA-G2.1. Accept "keep a set of the codes so far".',
+          why: '"Seen before" is a seen set, DSA-G2.1.',
         },
         {
           text: "Arrange the finishing times in order before printing the podium.",
           answer: "Not this: needs sorting (DSA-G1.3)",
           subconcept: "dsa.searching-and-sorting.elementary-sorting",
-          why: '"Arrange in order" asks for a sort, DSA-G1.3. Accept "sort them first", which costs O(n log n) with `sorted`.',
+          why: '"Arrange the finishing times in order" asks for a sort, DSA-G1.3, which costs O(n log n) with `sorted`.',
         },
         {
           text: "An order form must reject invalid input, such as a negative quantity, with a clear message.",

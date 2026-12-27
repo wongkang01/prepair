@@ -187,7 +187,7 @@ export default {
         opening:
           '"Give me each ACID property in one sentence, using a flight booking that takes a seat and charges a fare."',
         level4:
-          '"Atomicity: the seat is taken and the fare recorded, or neither, so I never hold a seat I did not pay for. Consistency: the booking moves the database from one valid state to another, so constraints such as one passenger per seat still hold at the end. Isolation: another booking running at the same moment does not see my half-finished one, and at the strictest level the result is as if the two ran one after the other, though the database still runs them at once. Durability: once the commit returns, a power cut cannot undo the booking, because the change is already in the log on disk. Atomicity is not about speed, and consistency here is the database\'s rules, not the consistency of replicas in the CAP sense."',
+          '"Atomicity: the seat is taken and the fare recorded, or neither, so I never hold a seat I did not pay for. Consistency: the booking moves the database from one valid state to another, so constraints such as one passenger per seat still hold at the end. Isolation: another booking running at the same moment does not see my half-finished one, and at the strictest level the result is as if the two ran one after the other, though the database still runs them at once. Durability: once the commit returns, a power cut cannot undo the booking, because the change is already in the log on disk."',
         belowLevel4:
           "The player says atomic means fast, or says isolation means transactions run one at a time.",
       },
@@ -548,14 +548,14 @@ export default {
         ],
         rows: [
           {
-            prompt: "1",
+            prompt: "Start",
             cells: {
               statement: "`BEGIN;`",
               why: "Everything up to `COMMIT` happens together or not at all.",
             },
           },
           {
-            prompt: "2",
+            prompt: "Claim the voucher",
             cells: {
               statement:
                 "`UPDATE vouchers SET used_by = 'sam' WHERE code = 'GIFT-K4' AND used_by IS NULL;`",
@@ -563,29 +563,29 @@ export default {
             },
           },
           {
-            prompt: "3",
+            prompt: "If the voucher cannot be claimed",
             cells: {
               statement:
-                "If step 2 changed 0 rows: `ROLLBACK;` and report that the voucher cannot be used.",
+                "If the claim changed 0 rows: `ROLLBACK;` and report that the voucher cannot be used.",
               why: "No row means the voucher is used already, or does not exist.",
             },
           },
           {
-            prompt: "4",
+            prompt: "Add the credit",
             cells: {
               statement: "`UPDATE customers SET credit = credit + 15 WHERE name = 'sam';`",
               why: "The credit, in the same transaction as the claim.",
             },
           },
           {
-            prompt: "5",
+            prompt: "If there is no such customer",
             cells: {
-              statement: "If step 4 changed 0 rows: `ROLLBACK;` and report no such customer.",
+              statement: "If the credit changed 0 rows: `ROLLBACK;` and report no such customer.",
               why: "Rolling back frees the voucher again.",
             },
           },
           {
-            prompt: "6",
+            prompt: "Record the redemption",
             cells: {
               statement:
                 "`INSERT INTO redemptions (code, customer, amount) VALUES ('GIFT-K4', 'sam', 15);`",
@@ -593,7 +593,7 @@ export default {
             },
           },
           {
-            prompt: "7",
+            prompt: "Finish",
             cells: {
               statement: "`COMMIT;`",
               why: "Makes all three changes permanent and visible at once.",
@@ -602,6 +602,7 @@ export default {
         ],
       },
       markingNotes: [
+        "The credit and the record may come in either order.",
         "A `SELECT ... FOR UPDATE` of the voucher row, then a check in code and a plain update, is accepted in place of the conditional update.",
         "Reading `used_by` with a plain `SELECT` and then claiming the voucher fails the lost-update row, even inside the transaction: two redemptions can both read NULL, and both add the credit.",
         "Claiming the voucher and adding the credit in two separate transactions fails subskill 1.",
@@ -743,9 +744,9 @@ export default {
         },
         {
           text: "Members can transfer store credit to a friend.",
-          answer: "One transaction, with a conditional debit",
+          answer: "One transaction",
           subconcept: "system-design.relational-data.transactions-and-acid",
-          why: '"Transfer" is two updates that must both happen, and a debit that must not go below zero.',
+          why: '"Transfer" is two updates that must both happen, with a conditional debit so the balance cannot go below zero.',
         },
         {
           text: "Once the app says a payment went through, the record must not be lost once confirmed, even if the server dies a second later.",
@@ -760,7 +761,7 @@ export default {
           why: '"Both steps or neither" is atomicity in plain words.',
         },
         {
-          text: "Two requests at the same time each added a song to a shared playlist, and only one of the songs is there.",
+          text: "Two requests at the same time each added a song to a playlist held in the app server's memory, and only one of the songs is there.",
           answer: "A race condition on shared state",
           subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
           why: '"Two requests at the same time" losing one write is SD-G3.2; inside a database it needs a lock or a conditional update, not only a transaction.',

@@ -616,7 +616,7 @@ export default {
       title: "no_double_b(n) with pruning",
       subskills: ["pruning"],
       prompt: [
-        'Write `no_double_b(n)`, which returns every string of length n made of the letters "a" and "b" in which no two "b"s are next to each other, in any order.',
+        'Write `no_double_b(n)`, which returns a list of every string of length n made of the letters "a" and "b" in which no two "b"s are next to each other, in any order.',
         "Cut a branch as soon as it breaks the rule, instead of building every string and filtering at the end.",
       ],
       starter: py`
@@ -626,7 +626,7 @@ export default {
       tests: [
         { call: "sorted(no_double_b(1))", expected: '["a", "b"]' },
         { call: "sorted(no_double_b(3))", expected: '["aaa", "aab", "aba", "baa", "bab"]' },
-        { call: "no_double_b(0)", expected: '[""]' },
+        { call: "sorted(no_double_b(0))", expected: '[""]' },
         { call: "len(no_double_b(12))", expected: "377" },
       ],
       reference: py`
@@ -888,6 +888,7 @@ export default {
         {
           text: "A ferry toll of 30 crowns is paid at a gate that takes coins of 4, 15 and 22 crowns. Pay it in the fewest coins.",
           answer: "Decision DP on a sequence",
+          accept: ["Knapsack DP"],
           subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
           why: '"Fewest coins" asks for the best answer only, a minimum over the last coin, DSA-M3.1. Greedy is no shortcut: 22, 4 and 4 is three coins, where 15 and 15 is two.',
         },

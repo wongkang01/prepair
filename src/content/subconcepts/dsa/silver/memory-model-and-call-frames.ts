@@ -200,7 +200,7 @@ export default {
       checkpoints: [
         {
           question:
-            "Give the call stack, outermost first, the first time line 2 is about to run. Count the module as one.",
+            "Give the call stack, outermost first, the first time line 2 is about to run. Give the function names, separated by commas, starting with `module`.",
           answer:
             "The module frame, then `run`, `stage` and `record`: four frames, one per active call.",
           check: {
@@ -286,7 +286,7 @@ export default {
       checkpoints: [
         {
           question:
-            "Give the call stack, outermost first, the first time line 2 runs. Count the module as one.",
+            "Give the call stack, outermost first, the first time line 2 runs. Give the function names, separated by commas, starting with `module`.",
           answer: "The module frame, then `audit`, `gather` and `tidy`.",
           check: {
             kind: "value",
@@ -314,7 +314,7 @@ export default {
         },
         {
           question:
-            "Give the call stack when line 11 runs, outermost first. Count the module as one.",
+            "Give the call stack when line 11 runs, outermost first. Give the function names, separated by commas, starting with `module`.",
           answer:
             "The module frame, `audit` and `tally`. `gather` returned before `tally` was called, so its frame is gone.",
           check: {
@@ -325,15 +325,13 @@ export default {
           },
         },
         {
-          question:
-            "What does `tally`'s `tags` refer to at line 11, and which other active frame has a name for the same list?",
+          question: "What does `tally`'s `tags` refer to at line 11?",
           answer:
             "`['ox', 'ox', 'elk']`, the list `gather` built. `audit`'s `tags` refers to it too; the frame that built it has been popped, but the list lives on.",
           check: {
             kind: "value",
             expr: "tags",
             expected: "['ox', 'ox', 'elk']",
-            accept: ["(['ox', 'ox', 'elk'], 'audit')"],
             at: { line: 11 },
           },
         },
@@ -383,18 +381,24 @@ export default {
             kind: "value",
             expr: "(x, y)",
             expected: "(301, 300)",
-            accept: ["300"],
+            accept: [
+              "300",
+              "'int 300'",
+              "'integer 300'",
+              "'300 (int)'",
+              "('int', 300)",
+              "(300, 'int')",
+            ],
             at: { line: 4 },
           },
         },
         {
-          question: "After line 5, how many list objects exist, and which names refer to them?",
+          question: "After line 5, how many list objects exist?",
           answer: "One list. `row` and `same` both refer to it.",
           check: {
             kind: "value",
-            expr: "same is row",
-            expected: "True",
-            accept: ["(1, 'row', 'same')", "(1, 'same', 'row')"],
+            expr: "len({id(row), id(same)})",
+            expected: "1",
             at: { line: 6 },
           },
         },
@@ -403,7 +407,13 @@ export default {
             "Line 6 puts the string `'x'` into position 0. What does the name `x` refer to afterwards?",
           answer:
             "Still the int 301. Position 0 of the list held a reference to that object, not to the name `x`, and line 6 replaced the reference only.",
-          check: { kind: "value", expr: "x", expected: "301", at: { line: 7 } },
+          check: {
+            kind: "value",
+            expr: "x",
+            expected: "301",
+            accept: ["'int 301'", "'integer 301'", "'301 (int)'", "('int', 301)", "(301, 'int')"],
+            at: { line: 7 },
+          },
         },
         {
           question: "What is printed?",
@@ -411,7 +421,7 @@ export default {
           check: { kind: "stdout", expected: "int str\n301 300 ['x', 300]\n" },
         },
         {
-          question: "`row[0]` was an int and is now a str. Did a variable change its type?",
+          question: "`row[0]` was an int and is now a str. Did a variable change its type? Why?",
           answer:
             "No. Names and list positions have no type; they refer to objects, and each object keeps its own type. Position 0 now refers to a different object.",
           check: { kind: "judged" },
@@ -891,19 +901,19 @@ export default {
           text: "A function shows the right average on the screen, but the value it returns, stored in `avg`, is `None`.",
           answer: "Prints instead of returning (DSA-B3.1)",
           subconcept: "dsa.functions.functions-and-scope",
-          why: '"Returns" against "prints" is DSA-B3.1: a function with no `return` gives back `None`. Nothing was rebound or mutated.',
+          why: '"Shows" the answer but "returns" `None` is DSA-B3.1: a function with no `return` gives back `None`. Nothing was rebound or mutated.',
         },
         {
           text: "A drawing app needs to compare two objects that hold the same coordinates, but `==` says they are different.",
           answer: "Not this: needs `__eq__` on a class (DSA-S2.1)",
           subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Compare two objects" is DSA-S2.1: without `__eq__`, `==` on two instances falls back to identity. Accept "not this, needs the class to say what equal means".',
+          why: '"Compare two objects" is DSA-S2.1: without `__eq__`, `==` on two instances falls back to identity.',
         },
         {
           text: "Show the players sorted by score, highest first.",
           answer: "Not this: needs `sorted` with a key (DSA-S1.3)",
           subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Sorted by" is DSA-S1.3, not a memory question. Accept "not this, needs a sort on one field".',
+          why: '"Sorted by" is DSA-S1.3, not a memory question.',
         },
       ],
     },
@@ -1766,7 +1776,7 @@ export default {
       checkpoints: [
         {
           question:
-            "Which frames are on the call stack at line 5, outermost first? Count the module as one.",
+            "Which frames are on the call stack at line 5, outermost first? Give the function names, separated by commas, starting with `module`.",
           answer: "The module frame, `report` and `scale`.",
           check: {
             kind: "value",

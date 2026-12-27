@@ -253,6 +253,7 @@ export default {
           {
             prompt: '`PATCH /loans/41` with body `{"status": "returned"}` as member 3',
             cells: { status: "200", state: "Loan 41 is returned and book 7 is available." },
+            accept: { status: ["204"] },
           },
           {
             prompt: "The same `PATCH /loans/41` again",
@@ -260,6 +261,7 @@ export default {
               status: "200",
               state: "No change. Setting a field to a value it already has is idempotent.",
             },
+            accept: { status: ["204"] },
           },
           {
             prompt: "`GET /members/3/loans?status=active` as member 3",
@@ -272,6 +274,7 @@ export default {
           {
             prompt: "`POST /loans` with an empty body as member 3",
             cells: { status: "400", state: "No change." },
+            accept: { status: ["422"] },
           },
           {
             prompt: "`GET /books/7` with no token",
@@ -356,6 +359,7 @@ export default {
               endpoint: "`PATCH /playlists/{playlistId}` with the new name in the body",
               success: "200",
             },
+            accept: { success: ["204"] },
           },
           {
             prompt: "List my playlists",
@@ -371,7 +375,7 @@ export default {
           {
             prompt: "Add a track",
             cells: { endpoint: "`PUT /playlists/{playlistId}/tracks/{trackId}`", success: "204" },
-            accept: { success: ["201"] },
+            accept: { success: ["201", "200"] },
           },
           {
             prompt: "Remove a track",
@@ -379,6 +383,7 @@ export default {
               endpoint: "`DELETE /playlists/{playlistId}/tracks/{trackId}`",
               success: "204",
             },
+            accept: { success: ["200"] },
           },
         ],
       },
@@ -553,7 +558,7 @@ export default {
       subskills: ["relationships"],
       prompt: [
         "A school app has schools, classes, pupils and homework. Class and homework IDs are unique across the whole app.",
-        "For each listing, say whether the URL nests under a parent or stays flat, write it, and say why.",
+        "For each listing, say whether the URL nests under a parent or stays flat, write it, and say why. Nest a listing when it always belongs to one known parent.",
       ],
       table: {
         promptLabel: "Listing",
@@ -618,7 +623,7 @@ export default {
           text: "A gym's front desk lists members and edits one. Design the API for it.",
           answer: "REST",
           subconcept: "system-design.api-design.rest-resource-design",
-          why: "Nothing in the requirement argues against the default.",
+          why: '"Lists members and edits one" is plain reading and updating of a resource, and nothing argues against the default.',
         },
         {
           text: "The phone app and the web dashboard read the same profile data, but different clients need different fields from it.",
@@ -1051,7 +1056,7 @@ export default {
         id: "product-reviews",
         subskill: "relationships",
         question:
-          "Reviews belong to products, and each product belongs to a shop. Which URL lists one product's reviews?",
+          "Reviews belong to products, and each product belongs to a shop. Product IDs are unique across all shops. Which URL lists one product's reviews without any part it does not need?",
         options: [
           {
             correct: false,
@@ -1102,7 +1107,7 @@ export default {
         id: "different-shapes",
         subskill: "beyond-rest",
         question:
-          "A smartwatch app shows two fields of an order and the support console shows forty, from the same data. Which style fits?",
+          "A smartwatch app shows two fields of an order and the support console shows forty, from the same data. More clients are coming, and their fields change every week. Which style avoids a new endpoint each time?",
         options: [
           {
             correct: false,
@@ -1180,7 +1185,7 @@ export default {
           "Loans as a resource.",
           "Borrowing as a create that returns 201.",
           "Returning as an update of the loan.",
-          "409 when the book is already out.",
+          "One real failure of a named endpoint with a fitting status, such as 409 when the book is already out.",
           "The member taken from the token.",
         ],
       },
@@ -1191,7 +1196,7 @@ export default {
         judgeLooksFor: [
           "Lists, with items nested one level.",
           "Membership of a list as its own resource.",
-          "403 for a user who is not a member.",
+          "One real failure with a fitting status, such as 403 or 404 for a user who is not a member.",
           "Identity from the token.",
         ],
       },
@@ -1201,7 +1206,7 @@ export default {
         prompt: "Design the API for a blog with posts, comments and likes.",
         judgeLooksFor: [
           "A like as a resource that can be created and deleted.",
-          "An idempotent way to like.",
+          "Says whether liking twice is safe: an idempotent like, or a `POST` named as the call that is unsafe to repeat.",
           "Comments nested one level under posts.",
         ],
       },
@@ -1212,7 +1217,7 @@ export default {
         judgeLooksFor: [
           "A ticket created on entry and updated on exit.",
           "A payment that refers to a ticket.",
-          "409 for a second payment of the same ticket.",
+          "One real failure with a fitting status, such as 409 for a second payment of the same ticket.",
         ],
       },
       {
@@ -1222,7 +1227,7 @@ export default {
         judgeLooksFor: [
           "An attempt as a resource with a state.",
           "Answers submitted to the attempt.",
-          "403 when a student reads another student's attempt.",
+          "One real failure with a fitting status, such as 403 or 404 for another student's attempt.",
         ],
       },
       {
@@ -1232,7 +1237,7 @@ export default {
         judgeLooksFor: [
           "Merging as a change of state on the pull request.",
           "Reviews nested under it.",
-          "409 when the merge conflicts.",
+          "One real failure with a fitting status, such as 409 when the merge conflicts.",
         ],
       },
     ],
@@ -1242,6 +1247,14 @@ export default {
         form: "api",
         prompt:
           "Write only the API step of a URL shortener, then compare it with the API section of the breakdown.",
+        judgeLooksFor: [
+          "Short links as the resource, named with a plural noun, such as `/links` or `/urls`.",
+          "A create call, such as `POST /links` with the long URL in the body, that returns 201 and the short URL.",
+          "A `GET` on the short code that answers with a redirect to the long URL, such as 301, 302, 307 or 308.",
+          "One real failure of one endpoint with a fitting status, such as 404 for an unknown code or 409 for a custom code already taken.",
+          "Where the server learns who is creating a link, such as a verified token, with following a link open to anyone.",
+          "One call that is unsafe to send twice, with the reason, such as the create, which would make a second link.",
+        ],
         link: {
           title: "Design a URL Shortener Like Bitly",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/bitly",
@@ -1252,6 +1265,14 @@ export default {
         form: "api",
         prompt:
           "Write only the API step of a file storage service, then compare it with the API section of the breakdown.",
+        judgeLooksFor: [
+          "Files as a resource named with a plural noun, with any others the design uses, such as folders, shares or uploads.",
+          "An upload with its method, path and success status, such as a create that returns 201 with the file's ID or a signed URL to send the bytes to.",
+          "A download and a list of the user's files as `GET` calls, with paths and success statuses.",
+          "One real failure of one endpoint with a fitting status, such as 404 for an unknown file, 403 for another user's file or 413 for one that is too large.",
+          "The caller read from a verified token or session, not from an ID in the body or the query.",
+          "One call that is unsafe to send twice, with the reason, such as the create, which could store the file twice.",
+        ],
         link: {
           title: "Design a File Storage Service Like Dropbox",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/dropbox",
@@ -1262,6 +1283,14 @@ export default {
         form: "api",
         prompt:
           "Write only the API step of a ticket booking site, then compare it with the API section of the breakdown.",
+        judgeLooksFor: [
+          "Events and bookings as resources named with plural nouns, with tickets or seats under an event or on their own.",
+          "Calls to find or view events and their free seats, as `GET` with paths and success statuses.",
+          "A booking made with a create call that names the seats and returns 201, with paying or confirming as its own step or as a change to the booking.",
+          "One real failure of one endpoint with a fitting status, such as 409 when a seat is already taken.",
+          "The caller read from a verified token or session, not from an ID in the body or the query.",
+          "One call that is unsafe to send twice, with the reason, such as the payment, which could charge the user twice.",
+        ],
         link: {
           title: "Design a Ticket Booking Site Like Ticketmaster",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster",

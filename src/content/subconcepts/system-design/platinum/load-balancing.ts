@@ -499,7 +499,7 @@ export default {
               status: "502",
               note: "The balancer has not noticed yet, so B's turn comes round and the request fails.",
             },
-            accept: { status: ["503"] },
+            accept: { status: ["503", "504"] },
           },
           {
             prompt: "Request 3",
@@ -720,7 +720,8 @@ export default {
             },
           },
           {
-            prompt: "Caches the question bank in memory for ten minutes.",
+            prompt:
+              "Caches the question bank in memory for ten minutes. An edit may take that long to appear.",
             cells: {
               blocks: "No",
               home: "It may stay. Each instance keeps its own copy, and an edited question appears within ten minutes.",
@@ -738,7 +739,6 @@ export default {
       },
       markingNotes: [
         "Sticky sessions alone do not pass the session row: the player must say what happens when that instance dies.",
-        "For the question bank, Yes is marked wrong unless the player says edits must appear at once, and then they must name the invalidation.",
         "For the logs, Yes is accepted when the reason is that no one can debug a request without searching four machines.",
         "A player who moves the leaderboard but not the in-progress answers has missed that a half-finished quiz is state too.",
       ],
@@ -1919,7 +1919,7 @@ export default {
           "Round robin for short identical requests.",
           "Least connections for WebSockets, because a connection's length, not the count, is the load.",
           "Hashing on the cache key for the cache tier, with consistent hashing to limit the keys that move.",
-          "A note that long-lived connections stay where they landed, so a new instance gets no load until clients reconnect.",
+          "Removing an instance: requests move at once, WebSocket clients must reconnect, and the cache loses that node's keys.",
         ],
       },
       {

@@ -301,7 +301,12 @@ export default {
         {
           question: "Which values of `changes` does the pair (2, 5) stand for?",
           answer: "`changes[2:5]`, which is `[1, 2, -1]`, and it adds up to 2.",
-          check: { kind: "value", expr: "changes[2:5]", expected: "[1, 2, -1]" },
+          check: {
+            kind: "value",
+            expr: "changes[2:5]",
+            expected: "[1, 2, -1]",
+            accept: ["'changes[2:5]'"],
+          },
         },
         {
           question: "How many times does the comparison on line 10 run?",
@@ -692,7 +697,7 @@ export default {
           text: "A lift logs each trip as a change in floors, up or down. For a daily report, the manager wants the number of runs of consecutive trips that sum to k floors, broken down by the trip each run ends on.",
           answer: "Prefix sum with a hash map",
           subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Number of runs that sum to k" over values that can go down: count earlier prefix sums equal to the running sum minus k.',
+          why: '"Runs of consecutive trips that sum to k" over values that can go down: count earlier prefix sums equal to the running sum minus k.',
         },
         {
           text: "A quiz stores each answer as 1 for right and 0 for wrong. Report how many runs of consecutive questions have an equal number of zeros and ones.",
@@ -704,7 +709,7 @@ export default {
           text: "A warehouse logs daily stock changes, returns included. Count the runs of days whose sum is divisible by k, the size of a crate.",
           answer: "Prefix sum with a hash map",
           subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Sum divisible by k": key the dictionary on the running sum modulo k.',
+          why: '"Sum is divisible by k": key the dictionary on the running sum modulo k.',
         },
         {
           text: "A trader's daily profit list has negative numbers in it. Say whether some contiguous run of days made exactly 500.",
@@ -716,7 +721,7 @@ export default {
           text: "A step tracker stores one count per day and must answer thousands of questions about the sum of the elements between day i and day j.",
           answer: "Prefix sums",
           subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Sum of the elements between i and j", asked many times, is a plain prefix array, DSA-P3.1. No dictionary is needed, because i and j are given.',
+          why: '"Sum of the elements between day i and day j", asked many times, is a plain prefix array, DSA-P3.1. No dictionary is needed, because i and j are given.',
         },
         {
           text: "Study sessions are logged as positive minute counts. Find the first and last day of the shortest subarray with at least 90 minutes in it.",
@@ -734,7 +739,7 @@ export default {
           text: "A shop records positive sales for each day of the year. Report the best total over every 7 consecutive days.",
           answer: "Fixed-length sliding window",
           subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Every k consecutive" days with k fixed at 7 is a fixed window, DSA-P3.2: add the entering day, remove the leaving one.',
+          why: '"Every 7 consecutive days" is a fixed window, DSA-P3.2: add the entering day, remove the leaving one.',
         },
       ],
     },

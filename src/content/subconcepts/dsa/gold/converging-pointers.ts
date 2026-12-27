@@ -712,7 +712,7 @@ export default {
           text: "A music app stores a playlist as a list. Reverse it in place, without making a second list.",
           answer: "Converging pointers",
           subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Reverse in place": swap the two ends and move both inward.',
+          why: '"Reverse it in place": swap the two ends and move both inward.',
         },
         {
           text: "Parcels sit on a belt sorted by weight, and a robot can only pick from both ends of the belt. Pack them two to a crate under a weight limit, using as few crates as possible.",

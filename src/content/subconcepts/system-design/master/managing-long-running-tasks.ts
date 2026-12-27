@@ -561,11 +561,12 @@ export default {
             },
           },
           {
-            prompt: "The job succeeded while the app was closed",
+            prompt:
+              "The first poll after the app is reopened. The job succeeded while the app was closed.",
             cells: {
               status: "200",
               field: "done, with a link to the course",
-              sees: "A push notification, and the course when the app next opens and polls.",
+              sees: "The course. A push notification had already said it was ready.",
             },
           },
           {
@@ -633,7 +634,7 @@ export default {
           },
           {
             prompt:
-              "Later the queue holds only 60 jobs, but the oldest has waited 14 minutes. Does the depth rule add workers, and what does this sign suggest?",
+              "Later the queue holds only 60 jobs, but the oldest has waited 14 minutes. Does the depth rule add workers? Answer yes or no here, and say in Why what the old job suggests.",
             cells: {
               answer: "No",
               why: "60 waiting jobs need 1 worker by the rule, so the minimum of 2 stands. A job that old with a short queue points at stuck workers or a job that keeps failing, so alert on the age of the oldest message as well as on depth.",
@@ -650,7 +651,7 @@ export default {
       subskills: ["workers"],
       prompt: [
         "A continuous-integration service runs each customer's build script on its workers. One customer submits a hostile script that tries to read other customers' files, read the worker's cloud credentials, and use up the machine.",
-        "For each setup, say whether the script can reach other customers' data or credentials, whether it can hurt other customers' builds, and why.",
+        "For each setup, say whether the script can reach other customers' data or credentials, whether it can use up CPU or memory that other customers' builds need, and why.",
       ],
       table: {
         promptLabel: "Setup",
@@ -663,7 +664,7 @@ export default {
           },
           {
             id: "others",
-            label: "Hurts other builds",
+            label: "Takes CPU or memory from other builds",
             marking: "choice",
             options: ["Yes", "No"],
           },
@@ -697,11 +698,12 @@ export default {
             },
           },
           {
-            prompt: "As the row above, but the container is reused for the next customer's build.",
+            prompt:
+              "As the row above, but the container is reused for the next customer's build, with any files and processes the last one left.",
             cells: {
               data: "Yes",
               others: "Yes",
-              why: "Files left behind, or a process left running, reach the next customer. A sandbox is thrown away after each job.",
+              why: "Files left behind reach the next customer, and a process left running eats into the next build's CPU and memory. A sandbox is thrown away after each job.",
             },
           },
           {
@@ -838,6 +840,7 @@ export default {
               next: "running",
               does: "The queue delivers again, and the next worker sees a run that has gone quiet, counts a new attempt and starts over. The output named after the job ID keeps the rerun harmless.",
             },
+            accept: { next: ["queued"] },
           },
           {
             prompt: "succeeded: the same message is delivered again",
@@ -863,6 +866,7 @@ export default {
         ],
       },
       markingNotes: [
+        "For the dead worker, `queued` is accepted when the player says that the next worker starts a new attempt.",
         "A separate `retrying` state is accepted in place of `queued` after a failed attempt.",
         "Acknowledging before storing the output and marking the row fails subskill 3: a crash in between loses the job.",
         "Retrying the not-a-document case fails subskill 3.",
@@ -876,16 +880,16 @@ export default {
       subskills: ["sagas"],
       prompt: [
         "A furniture shop's checkout calls three services, each with its own database: Stock reserves the sofa, Payments charges the card, and Delivery books a van slot. A developer wants the three to succeed or fail together.",
-        "For each proposal, say whether it gives all or nothing, and why.",
+        "For each proposal, say how it gets all or nothing across the three services, if it does, and why.",
       ],
       table: {
         promptLabel: "Proposal",
         columns: [
           {
             id: "works",
-            label: "All or nothing",
+            label: "How it gets all or nothing",
             marking: "choice",
-            options: ["Yes", "No", "Yes, at a cost"],
+            options: ["One atomic commit", "Only in the end, by compensating", "It does not"],
           },
           { id: "why", label: "Why", marking: "judged" },
         ],
@@ -894,14 +898,14 @@ export default {
             prompt:
               "Begin a transaction in the checkout service's database, make the three HTTP calls, and commit or roll back at the end.",
             cells: {
-              works: "No",
+              works: "It does not",
               why: "The transaction covers only checkout's own tables. The three calls have already changed the other databases, and a rollback here does not reach them.",
             },
           },
           {
             prompt: "Run all three with the strictest isolation level in each service's database.",
             cells: {
-              works: "No",
+              works: "It does not",
               why: "Isolation controls how transactions inside one database see each other. It does nothing to tie three databases' commits together.",
             },
           },
@@ -909,23 +913,23 @@ export default {
             prompt:
               "Two-phase commit: a coordinator asks all three to prepare, then tells all three to commit.",
             cells: {
-              works: "Yes, at a cost",
-              why: "Every service must support it, which a card provider does not, and each holds its locks while it waits; if the coordinator dies after prepare, they stay blocked.",
+              works: "One atomic commit",
+              why: "All three commit or none does, at a cost: every service must support it, which a card provider does not, and each holds its locks while it waits; if the coordinator dies after prepare, they stay blocked.",
             },
           },
           {
             prompt:
-              "Put the three services' tables in one shared database and use one transaction.",
+              "Put the three services' tables in one shared database and use one transaction. Assume the card charge is a row in that database too.",
             cells: {
-              works: "Yes, at a cost",
-              why: "It works, but the services are no longer separate: they share a schema and a database, and the card provider still sits outside it.",
+              works: "One atomic commit",
+              why: "It works, but the services are no longer separate: they share a schema and a database. In practice the card provider would still sit outside it.",
             },
           },
           {
             prompt:
               "Run the three as steps of a saga, with a compensation for each step that might need undoing.",
             cells: {
-              works: "Yes, at a cost",
+              works: "Only in the end, by compensating",
               why: "All or nothing in the end, not at every moment: in between, others can see the sofa reserved, and each compensation must succeed eventually.",
             },
           },
@@ -956,7 +960,7 @@ export default {
         ],
         rows: [
           {
-            prompt: "Event 1",
+            prompt: "Event 1, step 1",
             cells: {
               service: "Flights",
               action: "Reserve two seats.",
@@ -964,7 +968,7 @@ export default {
             },
           },
           {
-            prompt: "Event 2",
+            prompt: "Event 2, step 2",
             cells: {
               service: "Hotels",
               action: "Book the room.",
@@ -972,7 +976,7 @@ export default {
             },
           },
           {
-            prompt: "Event 3",
+            prompt: "Event 3, step 3",
             cells: {
               service: "Cars",
               action: "Hire a car.",
@@ -980,7 +984,7 @@ export default {
             },
           },
           {
-            prompt: "Event 4",
+            prompt: "Event 4, the first compensation",
             cells: {
               service: "Hotels",
               action: "Cancel H-55, the compensation for step 2.",
@@ -989,7 +993,7 @@ export default {
             },
           },
           {
-            prompt: "Event 5",
+            prompt: "Event 5, the second compensation",
             cells: {
               service: "Flights",
               action: "Cancel F-208, the compensation for step 1.",
@@ -998,7 +1002,7 @@ export default {
             },
           },
           {
-            prompt: "Event 6",
+            prompt: "Event 6, after the timeout",
             cells: {
               service: "Flights",
               action: "Send the same cancel for F-208 again, after a wait.",
@@ -1007,7 +1011,7 @@ export default {
             },
           },
           {
-            prompt: "Event 7",
+            prompt: "Event 7, after the last call to a service",
             cells: {
               service: "None",
               action: "Tell the customer.",
@@ -1057,11 +1061,12 @@ export default {
             },
           },
           {
-            prompt: "Reserved three units of stock.",
+            prompt:
+              "Reserved the last three units of stock for ten minutes, while other shoppers saw it as sold out.",
             cells: {
               compensation: "Release the three units.",
               "no-trace": "No",
-              why: "The count ends where it began, but while they were reserved other shoppers saw fewer units and some may have gone elsewhere.",
+              why: "The count ends where it began, but while they were reserved other shoppers saw none left and some may have gone elsewhere.",
             },
           },
           {
@@ -1145,6 +1150,7 @@ export default {
         ],
       },
       markingNotes: [
+        "Mark the rows as one sequence: a step counts in whichever row it appears, and its place is right when it follows the rule in the notes below.",
         "Bonus before card is accepted if the player says the bonus is reversed when the card fails.",
         "Any answer that puts the welcome pack before a step that can fail is marked down.",
         "A compensation that deletes the account or the credit fails subskill 4: ledgers record a reversal, which is the point that a compensation is a new action and not a rollback.",
@@ -1336,11 +1342,11 @@ export default {
           },
           {
             prompt:
-              "Suppose the code had read `if random() < 0.5: send_coupon(member)` between the charge and the sleep, and W1 had sent the coupon.",
+              "Suppose the code had read `if random() < 0.5: send_coupon(member)` between the charge and the sleep, and W1 had sent the coupon. On W2 `random()` gives 0.8. What happens to `send_coupon`?",
             cells: {
               runs: "Neither",
               effect:
-                "On replay `random()` may give a different value, so the code may no longer match the history. An engine such as Temporal then reports a nondeterminism error, and the workflow cannot go on until the code is fixed. Random values and the time must come through the engine.",
+                "On replay `random()` gives a different value, so the code skips the coupon and no longer matches the history. An engine such as Temporal then reports a nondeterminism error, and the workflow cannot go on until the code is fixed. Random values and the time must come through the engine.",
             },
           },
         ],
@@ -1358,10 +1364,10 @@ export default {
       statements: [
         {
           text: "Customers upload a spreadsheet of contacts to import, and on a large file the import takes minutes.",
-          answer: "Leaves the request: a job with a status the client polls",
+          answer: "Leaves the request: a background job",
           subconcept:
             "system-design.realtime-and-asynchronous-patterns.managing-long-running-tasks",
-          why: '"Takes minutes" is past any request timeout, so accept, enqueue and report.',
+          why: '"Takes minutes" is past any request timeout, so accept, enqueue, and give the client a status to poll.',
         },
         {
           text: "Teachers write their own marking scripts, and the platform has to run the user's code against every pupil's answer.",
@@ -1372,7 +1378,7 @@ export default {
         },
         {
           text: "After a purchase the receipt PDF can be produced in the background; the buyer only needs the order number straight away.",
-          answer: "Leaves the request: a job",
+          answer: "Leaves the request: a background job",
           subconcept:
             "system-design.realtime-and-asynchronous-patterns.managing-long-running-tasks",
           why: '"In the background" and an answer that needs only the order number: return now, do the rest in a job.',
@@ -2583,6 +2589,15 @@ export default {
         form: "design",
         prompt:
           "Design a coding practice platform where users submit solutions that are run against hidden tests and scored.",
+        judgeLooksFor: [
+          "Requirements: users can read a problem, submit a solution and see its result, with numbers such as submissions at a contest peak and how soon a result must appear.",
+          "Entities and API: problems with their tests, and submissions with a status, with a submit call that returns a submission ID at once and a way to get the result.",
+          "Submissions handed to separate workers through a queue, so running code does not hold up the API.",
+          "Untrusted code run in isolation, such as a container or microVM, with limits on time and memory and no network access.",
+          "The submission as numbered steps, from the request to a stored verdict that the user sees by polling or a push.",
+          "A worker crash or a job delivered twice handled, such as by a retry after a timeout and a verdict stored once per submission.",
+          "A plan for a burst of submissions, such as workers added by queue length, with the wait estimated or bounded.",
+        ],
         link: {
           title: "Design a Coding Platform Like LeetCode",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/leetcode",
@@ -2593,6 +2608,15 @@ export default {
         form: "design",
         prompt:
           "Design a video platform where creators upload videos that are processed and then streamed to viewers.",
+        judgeLooksFor: [
+          "Requirements: creators can upload a video and viewers can watch it, with numbers such as uploads a day, video size, views, or how soon playback starts.",
+          "Entities and API: video metadata with a status, kept apart from the bytes, with endpoints to start an upload and to get what a player needs to play the video.",
+          "The video uploaded straight to an object store in parts, so a dropped connection resumes rather than starting again.",
+          "Processing done by background workers after the upload, which make several qualities cut into short segments, with a status the creator can see.",
+          "The upload as numbered steps, from the first request to a video marked ready only when processing has finished.",
+          "Playback by fetching a manifest and then segments, from a CDN or a similar cache near the viewer, with the quality adapting to the connection.",
+          "A processing step that fails or runs twice handled, such as by retrying that step alone and writing its output to the same key.",
+        ],
         link: {
           title: "Design a Video Streaming Platform Like YouTube",
           url: "https://www.hellointerview.com/learn/system-design/problem-breakdowns/youtube",

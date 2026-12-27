@@ -361,7 +361,12 @@ export default {
         promptLabel: "Event",
         columns: [
           { id: "sstables", label: "SSTables", marking: "exact" },
-          { id: "read", label: "A read returns", marking: "exact" },
+          {
+            id: "read",
+            label: "A read returns",
+            marking: "choice",
+            options: ["ana@mail", "ben@mail", "cat@mail", "Nothing"],
+          },
           { id: "why", label: "Why", marking: "judged" },
         ],
         rows: [
@@ -435,7 +440,7 @@ export default {
       prompt: [
         'A search store indexes three recipe titles: A is "Lemon cake with poppy seeds", B is "Poppy seed bagel" and C is "Lemon and ginger tea".',
         'Analysis lower-cases each title, splits it on spaces, and drops the stop words "and" and "with". There is no stemming unless a row says so.',
-        "Build the index by hand and answer each question.",
+        "Build the index by hand and answer each question. Write a list of titles in alphabetical order, or best match first where the row ranks them.",
       ],
       table: {
         promptLabel: "Question",
@@ -828,7 +833,7 @@ export default {
           },
           {
             prompt:
-              "Product descriptions are written only to the search index, and a mapping change needs the index rebuilt.",
+              "Product descriptions are written only to the search index, never to the table. A mapping change then forces a rebuild of the index from the table.",
             cells: {
               result: "Drifts",
               sees: "There is nothing to rebuild from: the index was the only copy. A search index must be fed from a source of truth.",
@@ -874,7 +879,7 @@ export default {
           },
           {
             prompt:
-              "Login sessions read by session ID 40,000 times a second, with single-digit millisecond reads.",
+              "Login sessions read by session ID 40,000 times a second, with single-digit millisecond reads. The team wants no servers to run.",
             cells: {
               store: "DynamoDB",
               why: "One key lookup per read, at any scale, fully managed. Redis would also fit if losing sessions on a failure is acceptable.",
@@ -930,9 +935,9 @@ export default {
         },
         {
           text: "Writes must keep flowing in every region when one data centre is cut off, and the interviewer wants tunable consistency: a like count may be stale, but a user's own settings may not.",
-          answer: "Cassandra",
+          answer: "DynamoDB or Cassandra",
           subconcept: "system-design.technology-deep-dives.core-databases-in-depth",
-          why: "Multi-region writes and a consistency level chosen per request.",
+          why: '"Tunable consistency" and writes in every region: Cassandra sets the level per request, and DynamoDB offers global tables and strongly consistent reads.',
         },
         {
           text: "Support agents need full-text search over 20 million tickets, with spelling mistakes forgiven.",
@@ -942,7 +947,7 @@ export default {
         },
         {
           text: 'Shoppers expect ranked results: the best match for "waterproof walking boots" first, not the newest product.',
-          answer: "A search store such as Elasticsearch",
+          answer: "A search store such as Elasticsearch, fed from the database",
           subconcept: "system-design.technology-deep-dives.core-databases-in-depth",
           why: '"Ranked results" by relevance need scoring, which a search store provides.',
         },
@@ -1474,7 +1479,7 @@ export default {
           {
             id: "argument",
             label: "Argument",
-            asks: "Why the read and write sets must or need not overlap.",
+            asks: "Why the read and write sets must or need not overlap, and how the newest value is picked.",
             subskills: ["cassandra-quorum"],
           },
           {

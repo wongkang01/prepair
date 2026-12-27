@@ -352,6 +352,7 @@ export default {
               result:
                 "No rows at all: the whole table is one group of 7, and it fails the condition.",
             },
+            accept: { count: ["None"] },
             calc: { count: "0", result: "7" },
           },
         ],
@@ -425,7 +426,10 @@ export default {
       type: "predict",
       title: "Choose each table's primary key",
       subskills: ["tables-and-keys"],
-      prompt: ["For each table, choose the kind of primary key, name it, and say why."],
+      prompt: [
+        "For each table, choose the kind of primary key, name it, and say why.",
+        "Choose an assigned number only where nothing already in the row identifies it for good.",
+      ],
       table: {
         promptLabel: "Table",
         columns: [
@@ -1306,13 +1310,13 @@ export default {
           "Students and courses each with a primary key.",
           "Enrolments as a join table with two foreign keys.",
           "The pair as the key of enrolments, or a unique constraint on it.",
-          "Facts about one enrolment, such as a grade, on the enrolment row.",
         ],
       },
       {
         id: "big-courses",
         form: "query",
-        prompt: "Write the query for courses with more than 30 students.",
+        prompt:
+          "Write the query for courses with more than 30 students. Use `courses(id, title)` and `enrolments(student_id, course_id)`, and return each course's title.",
         judgeLooksFor: [
           "A join from courses to enrolments.",
           "`GROUP BY` the course.",
@@ -1337,7 +1341,7 @@ export default {
         prompt: 'Model a "follows" relationship between users.',
         judgeLooksFor: [
           "A follows table with a follower ID and a followed ID, both foreign keys to users.",
-          "The pair as the primary key, so a user cannot follow someone twice.",
+          "The pair as the primary key, or a unique constraint on it, so a user cannot follow someone twice.",
           "A check that a user cannot follow themselves.",
           "The relationship is directed: A following B does not mean B follows A.",
         ],

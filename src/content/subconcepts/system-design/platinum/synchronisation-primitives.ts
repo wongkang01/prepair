@@ -837,7 +837,7 @@ export default {
             },
           },
           {
-            prompt: "What it does not limit",
+            prompt: "In words: which renders can this guard not limit?",
             cells: {
               code: "Renders in other processes or on other servers",
               why: "The count lives in one process's memory. A limit across machines needs a shared counter, which SD-M6.1 covers.",
@@ -882,16 +882,15 @@ export default {
         },
         {
           text: "Since the second cache was added, the service hangs under load: requests stop finishing, CPU sits near zero, and nothing is logged.",
-          answer:
-            "A deadlock: build the wait-for graph from a thread dump, then fix the lock order",
+          answer: "A deadlock: find the cycle, then fix the lock order",
           subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: '"Hangs under load" with idle CPU means threads are blocked, not busy.',
+          why: '"Hangs under load" with idle CPU means threads are blocked, not busy. A thread dump shows who waits for whom.',
         },
         {
           text: "Two nightly jobs each lock a table. On bad nights both stop for good, and each is waiting for the other.",
-          answer: "A deadlock: one global order for the locks",
+          answer: "A deadlock: find the cycle, then fix the lock order",
           subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: '"Each is waiting for the other" is a cycle of two in the wait-for graph.',
+          why: '"Each is waiting for the other" is a cycle of two in the wait-for graph. One global order for the locks prevents it.',
         },
         {
           text: "The in-memory tally of likes on each photo is right in every test, but wrong only under load, where it ends up below the number of likes in the log.",

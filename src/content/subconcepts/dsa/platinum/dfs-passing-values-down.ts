@@ -761,10 +761,10 @@ export default {
           why: '"Sum along the path": the running fee is passed to each child, and each exit reads its own.',
         },
         {
-          text: "Trail checkpoints form a tree that branches up a mountain from the trailhead. A checkpoint sets a record when its altitude is larger than every ancestor's on the way up. Report the record checkpoint farthest from the trailhead.",
+          text: "Trail checkpoints form a tree that branches up a mountain from the trailhead. A checkpoint sets a record when its altitude is larger than every ancestor's on the way up. Print each record checkpoint as the walk meets it.",
           answer: "Down: DFS passing values down",
           subconcept: "dsa.binary-trees.dfs-passing-values-down",
-          why: '"Larger than every ancestor" needs the highest altitude on the path so far, passed down with the distance.',
+          why: '"Larger than every ancestor" needs the highest altitude on the path so far, passed down to each child.',
         },
         {
           text: "A file browser indents each folder by the depth of the node in the folder tree. Work out every folder's indent.",

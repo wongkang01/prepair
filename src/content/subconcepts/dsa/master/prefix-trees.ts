@@ -959,7 +959,7 @@ export default {
           text: "A gym's door scanner must turn away a membership code if it is in the list of 50,000 cancelled codes.",
           answer: "Hash tracking",
           subconcept: "dsa.arrays.hash-tracking",
-          why: '"Is it in the list" is whole-name membership, which a set answers in O(L). No prefix question is asked, DSA-G2.1.',
+          why: '"Is in the list" is whole-name membership, which a set answers in O(L). No prefix question is asked, DSA-G2.1.',
         },
         {
           text: "Given two words, say whether one is an anagram of the other.",

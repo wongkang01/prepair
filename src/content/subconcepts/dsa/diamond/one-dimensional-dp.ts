@@ -76,9 +76,9 @@ export default {
         title: "Define dp[i]",
         statement: "Define what `dp[i]` means in one sentence.",
         opening:
-          '"Lamp posts stand along a street, each with a repair cost, and the council must fix enough of them that no two unfixed posts stand next to each other. Before any recurrence: what is your dp[i], in one sentence?"',
+          '"Lamp posts stand along a street, each with a repair cost, and the council must fix enough of them that no two unfixed posts stand next to each other. Before any recurrence: what is your dp[i], in one sentence, and which entry is the answer?"',
         level4:
-          '"dp[i] is the least the council can spend on the first i posts so that no two unfixed posts among them touch. The answer is dp[n], the whole street. That sentence fixes the recurrence: the last decision is post i - 1. Fix it, and pay its cost on top of dp[i - 1]; leave it, and post i - 2 must be fixed, so pay that on top of dp[i - 2]. dp[0] and dp[1] are 0, because no posts or one post can be left alone. It is O(n) time, and O(1) space with two variables. A greedy rule that leaves the dearest post unfixed fails on costs 5, 9 and 5: it must then fix both 5s for 10, where fixing only the 9 costs 9."',
+          '"dp[i] is the least the council can spend on the first i posts so that no two unfixed posts among them touch. The answer is dp[n], the whole street."',
         belowLevel4:
           'The player says "dp[i] is the answer for i" without saying for which part of the input or under which rule, or cannot say which cell holds the final answer.',
       },
@@ -706,18 +706,21 @@ export default {
         {
           text: "Each charging station says how many stations ahead a car can get after charging there. Can you reach the last station from the first?",
           answer: "Single-pass greedy",
+          accept: ["Reach and partition greedy"],
           subconcept: "dsa.array-patterns.single-pass-greedy",
           why: '"Can you reach" needs only the farthest station reachable so far, DSA-P3.3. A yes or no about reach needs no table.',
         },
         {
           text: "Each stepping stone says how far a hiker can jump from it. Find the minimum number of jumps to cross the river.",
           answer: "Reach and partition greedy",
+          accept: ["Single-pass greedy"],
           subconcept: "dsa.greedy.reach-and-partition-greedy",
           why: '"Minimum number of jumps" is answered greedily by committing a jump when the current reach runs out, DSA-M4.1. A DP works but costs more.',
         },
         {
           text: "A vending machine gives change in coins of 1, 7 and 10 pence. Give back 14 pence in the fewest coins.",
           answer: "Decision DP on a sequence",
+          accept: ["One-dimensional DP"],
           subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
           why: '"Fewest coins" with these coins defeats greedy, which takes 10 + 1 + 1 + 1 + 1 instead of 7 + 7. It is a minimum over the last coin, DSA-M3.1.',
         },

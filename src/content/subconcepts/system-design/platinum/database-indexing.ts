@@ -880,7 +880,7 @@ export default {
           text: "Support staff look up an order by the phone number on it, and each search takes several seconds.",
           answer: "An index on the phone number",
           subconcept: "system-design.storage-fundamentals.database-indexing",
-          why: '"Look up by" a column with no index behind it.',
+          why: '"Look up an order by the phone number" filters on a column with no index behind it.',
         },
         {
           text: "The shop's cheapest-first page shows 50 products sorted by price, and it gets slower each month as the catalogue grows.",
@@ -1534,10 +1534,8 @@ export default {
         form: "explain",
         prompt: "Give two reasons not to index every column.",
         judgeLooksFor: [
-          "Every insert and delete writes to every index, and an update writes at least to each index whose columns it changes.",
-          "Each index takes disk space and competes for memory with the table.",
-          "Many indexes would never be used, because they do not match how the queries filter or sort.",
-          "Indexes chosen from the real queries instead, with a number for the write cost.",
+          "Two correct reasons, such as slower writes, storage and memory, or indexes no query would use.",
+          "Indexes chosen from the real queries instead.",
         ],
       },
     ],

@@ -384,8 +384,8 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "What do the two passes cost together?",
-          answer: "O(n) each, so O(n) time, and O(k) space for k different plates.",
+          question: "What do the two passes cost together, in time?",
+          answer: "O(n) each, so O(n) together.",
           check: { kind: "judged" },
         },
       ],
@@ -563,9 +563,9 @@ export default {
         },
         {
           question:
-            "For s stock items and r ordered items, how many dictionary updates and lookups does `can_fill` make at most, and what is its Big-O?",
+            "For s stock items and r ordered items, at most how many turns do the two loops make together, and what is the Big-O time?",
           answer:
-            "s updates to build the table and at most r lookups, each O(1) on average, so O(s + r) time and O(s) extra space.",
+            "At most s + r turns, each with a fixed number of O(1) dictionary steps on average, so O(s + r).",
           check: { kind: "judged" },
         },
         {
@@ -710,13 +710,13 @@ export default {
           text: "A sensor resends a reading whenever the network drops it. Report the reading ids that appear exactly once in the log.",
           answer: "Frequency counting",
           subconcept: "dsa.arrays.frequency-counting",
-          why: '"Appears exactly once" needs the full count of each id, then a pass to pick the ones with count 1.',
+          why: '"Appear exactly once" needs the full count of each id, then a pass to pick the ones with count 1.',
         },
         {
           text: "A sign-up form must check whether a new username is in the list of taken names.",
           answer: "Hash tracking",
           subconcept: "dsa.arrays.hash-tracking",
-          why: '"Is it in the list" needs yes or no, not a count, so a set is enough, DSA-G2.1.',
+          why: '"Is in the list" needs yes or no, not a count, so a set is enough, DSA-G2.1.',
         },
         {
           text: "A batch of serial numbers is rejected if it contains a duplicate.",
@@ -727,14 +727,15 @@ export default {
         {
           text: "A search page shows the 10 most frequent queries of the day.",
           answer: "Heaps and top K",
+          accept: ["Frequency counting"],
           subconcept: "dsa.array-patterns.heap-basics",
-          why: '"K most frequent" counts first, then keeps the top k with a heap, DSA-P3.4.',
+          why: '"10 most frequent" counts first, then keeps the top k with a heap, DSA-P3.4.',
         },
         {
           text: "Return the indices of two parcels whose weights add up to the van's spare capacity.",
           answer: "Complement and index lookup",
           subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Two numbers that add up to" with "return the indices" maps each value to its index, DSA-G2.3, not to a count.',
+          why: '"Add up to" with "return the indices" maps each value to its index, DSA-G2.3, not to a count.',
         },
       ],
     },

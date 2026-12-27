@@ -417,6 +417,9 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "Any number that suits parcel tracking passes, and What it decides is marked against the player's number. Only the scans row has one right figure: 100 a second on average and 500 in the busiest hour.",
+      ],
     },
     {
       id: "daily-users",
@@ -474,6 +477,7 @@ export default {
               result: "500",
               meaning: "A read-heavy site: reads are the side to design for.",
             },
+            accept: { result: ["500:1", "500 to 1"] },
             calc: { result: "200_000_000 / 400_000" },
           },
           {
@@ -950,6 +954,7 @@ export default {
         ],
       },
       markingNotes: [
+        "The three functional requirements may come in any order, and so may the two non-functional ones. Any delay up to about 10 seconds is accepted.",
         "`POST /polls/{pollId}/votes` is accepted when the player says that a unique key on (poll, user) makes a repeat fail safely and what the repeat returns.",
         "A cache, a queue, a WebSocket or shards in the first design are marked down unless the player ties each one to a stated requirement.",
         "More than three functional requirements, or quality words without numbers, do not pass subskills 1 and 2.",
@@ -1374,7 +1379,8 @@ export default {
       {
         id: "food-order-nfr",
         subskill: "non-functional",
-        question: "Which is a non-functional requirement for a food-ordering app?",
+        question:
+          "Which non-functional requirement for a food-ordering app is precise enough to test a design against?",
         options: [
           {
             correct: false,

@@ -868,13 +868,13 @@ export default {
       statements: [
         {
           text: "A photo editor's magic wand selects the connected region of pixels that share the clicked pixel's colour.",
-          answer: "Grid traversal: depth-first fill",
+          answer: "Grid traversal: any fill, depth-first or breadth-first",
           subconcept: "dsa.grids.grid-flood-fill",
           why: '"Connected region" asks only what is joined to one cell, so any fill works, and depth-first is the shortest to write.',
         },
         {
           text: "A radar chart shows oil and clear sea. Report the number of islands of oil that cover more than five cells, counting cells that touch side to side as one slick.",
-          answer: "Grid traversal: count the fills",
+          answer: "Grid traversal: any fill, depth-first or breadth-first",
           subconcept: "dsa.grids.grid-flood-fill",
           why: '"Number of islands" is a count of components: scan every cell and start a fill from each unmarked one.',
         },
@@ -918,7 +918,7 @@ export default {
           text: "Say whether a word can be spelled by moving through the grid of letter tiles, side to side, using each tile at most once per word.",
           answer: "Backtracking on a grid",
           subconcept: "dsa.backtracking.subsets-and-combinations",
-          why: '"Spell the word by moving through the grid" must try a route, undo it and try another, so a cell is unmarked on the way back, DSA-M2.1.',
+          why: '"Spelled by moving through the grid" must try a route, undo it and try another, so a cell is unmarked on the way back, DSA-M2.1.',
         },
       ],
     },

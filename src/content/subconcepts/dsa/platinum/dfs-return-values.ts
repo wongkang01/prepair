@@ -748,14 +748,14 @@ export default {
           check: { kind: "runs", line: 8, expected: 12 },
         },
         {
-          question: "In the second call, which line returns `False` first, and for which pair?",
+          question:
+            "In the second call, line 11 is the first to return `False`. What are `a` and `b.val` there?",
           answer:
-            "Line 11, for the empty left child of 7 in `x` against the 4 on the right of 7 in `z`: one side is empty and the other is not.",
+            "`None` and 4: the empty left child of 7 in `x` against the 4 on the right of 7 in `z`, so one side is empty and the other is not.",
           check: {
             kind: "value",
             expr: "(a, b.val)",
             expected: "(None, 4)",
-            accept: ["(11, (None, 4))", "(11, None, 4)"],
             at: { line: 11 },
           },
         },
@@ -873,6 +873,7 @@ export default {
         {
           text: "A puzzle book's hint tree must not go deeper than five levels. Report the depth of the deepest hint.",
           answer: "Up: DFS return values",
+          accept: ["Neither: level-order BFS"],
           subconcept: "dsa.binary-trees.dfs-return-values",
           why: 'The "depth" of the whole tree is a height: the deepest point below each node comes back from its children.',
         },

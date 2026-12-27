@@ -210,9 +210,9 @@ export default {
         },
         {
           question:
-            "The third and fourth scripts fail in different ways. Name each failure and the line that catches it.",
+            "The third and fourth scripts fail in different ways. Name each failure and the line whose test catches it.",
           answer:
-            "`do a done do b` ends with the `do` at index 3 still waiting, caught after the loop on line 12. `x fi` meets a closing word with an empty stack, caught by `not stack` on line 9.",
+            "`do a done do b` ends with the `do` at index 3 still waiting, caught after the loop on line 12. `x fi` meets a closing word with an empty stack, caught by `not stack` on line 9. Naming the `return` under it, line 13 or line 10, is right too.",
           check: { kind: "judged" },
         },
       ],
@@ -492,7 +492,7 @@ export default {
           question:
             "How would you make a short program fail with a clear message instead of `IndexError`?",
           answer:
-            "Before popping for an operation, check `len(stack) < 2` and raise `ValueError` naming the instruction. The check is O(1), so the run stays O(n).",
+            "Before popping for an operation, check `len(stack) < 2` and raise `ValueError` naming the instruction.",
           check: { kind: "judged" },
         },
       ],

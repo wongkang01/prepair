@@ -639,6 +639,7 @@ export default {
               model: "Event loop with a process pool",
               why: "The loop overlaps the database waits, and the scoring goes to processes so it neither stalls the loop nor queues for the GIL.",
             },
+            accept: { bound: ["CPU-bound"], model: ["Processes"] },
           },
         ],
       },
@@ -647,6 +648,7 @@ export default {
         "Threads for the WebSocket row are marked down unless the player names the memory cost and caps it.",
         "Processes for the simulation row fail subskill 3: the steps depend on each other, so there is nothing to split.",
         "A player who says threads for any CPU-bound row without naming the GIL fails subskill 3. A player who names a C extension that releases the GIL, or a free-threaded build, and says so, is credited.",
+        "In the last row, Processes passes when the player says each worker sits idle for the 80 ms wait, or runs more workers than cores to cover it.",
       ],
     },
     {
@@ -656,7 +658,7 @@ export default {
       subskills: ["serial-fraction"],
       prompt: [
         "A batch job takes 90 s on one core. Part of it must run in order; the rest splits evenly across cores with no other cost.",
-        "For each case, give the best speedup, to two decimal places where it is not whole, and the best time in seconds.",
+        "For each case, give the best speedup and the best time in seconds, each to two decimal places where it is not whole.",
       ],
       table: {
         promptLabel: "Case",
@@ -693,7 +695,7 @@ export default {
           {
             prompt: "10 percent serial, 4 cores",
             cells: { speedup: "3.08", time: "29.25" },
-            accept: { speedup: ["3.1"] },
+            accept: { speedup: ["3.1"], time: ["29.3"] },
             calc: {
               speedup: "round(1 / (0.1 + 0.9 / 4), 2)",
               time: "0.1 * 90 + 0.9 * 90 / 4",
@@ -1473,7 +1475,6 @@ export default {
           "The proxy, the feed bot and the webhook receiver as I/O-bound, with threads or an event loop.",
           "Compression, model fitting and PDF extraction as CPU-bound, with processes.",
           "The GIL named as the reason threads do not help the CPU-bound three.",
-          "A bound on concurrency for the I/O-bound ones, such as a pool size or a limit on open connections.",
         ],
       },
       {
@@ -1484,8 +1485,8 @@ export default {
         judgeLooksFor: [
           "Resizing as CPU-bound work.",
           "The GIL letting one thread at a time run Python code, so the threads take turns.",
-          "A process pool with about one process per core as the fix.",
-          "The cost of processes: start-up, memory, and copying images or paths between them, so passing paths is better.",
+          "A fix that gets round the GIL, such as a process pool of about one process per core, or native code that releases it.",
+          "The cost of the fix chosen, such as start-up, memory and copying images between processes.",
         ],
       },
       {
@@ -1496,7 +1497,6 @@ export default {
           "Memory for 1,000 stacks against 50.",
           "Switching cost and contention once many threads are runnable.",
           "That the remote side or the network sets the real limit, so threads past it only wait.",
-          "Harder reasoning and debugging with more threads.",
           "That a pool of 50 bounds the load sent to the remote service.",
         ],
       },
@@ -1508,7 +1508,6 @@ export default {
         judgeLooksFor: [
           "1 / (0.25 + 0.75 / 8), about 2.9.",
           "The limit of 4 with unlimited cores.",
-          "That real runs do worse, from start-up, copying and uneven pieces.",
           "Shrinking the serial part as the better lever than adding cores.",
         ],
       },

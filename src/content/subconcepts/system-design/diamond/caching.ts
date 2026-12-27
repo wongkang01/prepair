@@ -324,6 +324,7 @@ export default {
               ttl: "none",
               returns: "Nothing is read. The database says 08:10 and the key is gone.",
             },
+            accept: { ttl: ["0", "deleted", "key deleted"] },
             calc: { reads: "0 + 1" },
           },
           {
@@ -568,7 +569,7 @@ export default {
         promptLabel: "Request",
         columns: [
           { id: "result", label: "Answer", marking: "choice", options: ["Hit", "Miss"] },
-          { id: "evicted", label: "Evicted", marking: "exact" },
+          { id: "evicted", label: "Evicted, in order", marking: "exact" },
           { id: "held", label: "Held afterwards", marking: "judged" },
         ],
         rows: [
@@ -940,21 +941,21 @@ export default {
       statements: [
         {
           text: "The product page is read-heavy: 300 views for every edit, and the database's CPU sits at 85 percent at lunchtime.",
-          answer: "A cache in front of the product reads",
+          answer: "A cache with a time to live",
           subconcept: "system-design.core-concepts.caching",
           why: '"Read-heavy" with few edits: most reads can be served from a copy.',
         },
         {
           text: "The home page shows the same top-20 list to every visitor, so the same data is requested again and again, about 2,000 times a second.",
-          answer: "A cache with a short time to live",
+          answer: "A cache with a time to live",
           subconcept: "system-design.core-concepts.caching",
           why: '"The same data is requested again and again": one copy serves every visitor.',
         },
         {
           text: "We need to reduce load on the database at the evening peak, and slightly stale is fine for follower counts.",
-          answer: "A cache with a time to live of a few seconds to a minute",
+          answer: "A cache with a time to live",
           subconcept: "system-design.core-concepts.caching",
-          why: '"Reduce load on the database" and "slightly stale is fine" together are the case for a cache.',
+          why: '"Reduce load on the database" and "slightly stale is fine" together are the case for a cache, here with a time to live of a few seconds to a minute.',
         },
         {
           text: "Each customer's balance is shown on every page, so the same data is requested again and again, and it must be exact when a transfer is approved.",
@@ -1928,9 +1929,9 @@ export default {
         prompt: "A popular key expires and 5,000 requests miss together. Give two fixes.",
         judgeLooksFor: [
           "5,000 identical queries reach the database at once, which can overload it so that the key is never rebuilt.",
-          "One request rebuilds behind a lock with its own expiry, while the others wait or get the old copy.",
-          "Refreshing the key before it expires, or a random spread on times to live.",
-          "The cost of each: waiting readers, a briefly stale value, or extra refresh work.",
+          "A first fix that works, explained, such as a rebuild lock, early refresh, spread expiry or serving the old copy.",
+          "A second, different fix that works, explained.",
+          "The cost of each fix given, such as waiting readers, a briefly stale value or extra refresh work.",
         ],
       },
     ],

@@ -692,6 +692,7 @@ export default {
         {
           text: "Patients arrive at a clinic over the day, each with an urgency score. Whenever a doctor is free, always process the smallest available score first.",
           answer: "Heap scheduling",
+          accept: ["Heaps and top k"],
           subconcept: "dsa.heaps.heap-scheduling-and-k-way-merge",
           why: '"Always process the smallest available": push patients as they arrive, then pop the best. An entry is `(score, arrival, patient)`.',
         },
@@ -703,7 +704,7 @@ export default {
         },
         {
           text: "A seating plan for a wedding lists guests by family. Arrange them in one row with no two adjacent equal family names, or say it cannot be done.",
-          answer: "Heap scheduling with a cooldown",
+          answer: "Heap scheduling",
           subconcept: "dsa.heaps.heap-scheduling-and-k-way-merge",
           why: '"No two adjacent equal": take the family with most guests left, and hold it back for one seat. An entry is `(-remaining, family)`.',
         },
