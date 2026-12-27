@@ -800,7 +800,8 @@ export default {
       ],
       followUps: [
         {
-          question: "Guard line 9 so it only runs when `node.prev` is not `None`.",
+          question:
+            "Line 9 is guarded so it runs only when `node.prev` is not `None`. What happens now?",
           line: 9,
           replacement: "if node.prev is not None:\n    node.prev.next = node.next",
           expected: { kind: "raises", exception: "AttributeError", stdout: "c a\n" },
@@ -965,68 +966,272 @@ export default {
       ],
     },
     {
-      id: "name-the-pair",
-      type: "trigger",
-      title: "Nine unlabelled statements",
+      id: "till-with-undo",
+      type: "scenario",
+      title: "A till that can take back a scan",
       subskills: ["ops-first", "combine"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Name the structure, or the pair of structures, and the operation each one covers.",
+        "A shop's till scans items one at a time, and the cashier can take scans back. Item names are strings. Write the class `Till`; a new till has nothing scanned.",
+        "`scan(item)` records one more scan of `item`. `undo()` takes back the most recent scan that has not been taken back yet, as if it had never happened, so a second `undo()` takes back the one before it. It is never called when there is no scan left. `how_many(item)` returns how many scans of `item` there are now, and 0 for an item that has none. What `scan` and `undo` return does not matter.",
+        "Every method must be O(1) on average. A hidden test scans 500 items and counts how many item names each single call has to look at. It allows at most 30.",
       ],
-      statements: [
+      starter: py`
+        class Till:
+            def __init__(self):
+                pass
+
+            def scan(self, item):
+                pass
+
+            def undo(self):
+                pass
+
+            def how_many(self, item):
+                pass
+      `,
+      tests: [
         {
-          text: "Design a class that supports pushing a value, popping the latest one, and asking how many copies of a value are on the stack right now, all in O(1).",
-          answer: "Composite design: a list and a dictionary of counts",
-          subconcept: "dsa.design.composite-data-structure-design",
-          why: '"Design a class that supports" a stack plus a count query: the list keeps the order for push and pop, the dictionary of counts answers the query, and push and pop update both.',
+          setup: py`
+            till = Till()
+            for item in ["tea", "milk", "tea"]:
+                till.scan(item)
+          `,
+          call: '(till.how_many("tea"), till.how_many("milk"), till.how_many("soap"))',
+          expected: "(2, 1, 0)",
         },
         {
-          text: "A ticket desk lets people join the line, leave it from anywhere, and be served from the front, each operation in O(1).",
-          answer: "Composite design: a dictionary and a doubly linked list",
-          subconcept: "dsa.design.composite-data-structure-design",
-          why: '"Each operation in O(1)" with removal from the middle: a queue alone cannot find a person, so a dictionary from person to node sits beside the list.',
+          setup: py`
+            till = Till()
+            for item in ["tea", "milk", "tea"]:
+                till.scan(item)
+            till.undo()
+          `,
+          call: '(till.how_many("tea"), till.how_many("milk"))',
+          expected: "(1, 1)",
         },
         {
-          text: "An editor shows the five files opened most recently. Opening a sixth drops the least recently used one, and any listed file can be closed by hand.",
-          answer: "Composite design: a dictionary and a doubly linked list",
-          subconcept: "dsa.design.composite-data-structure-design",
-          why: '"Least recently used": the list keeps recency order and the dictionary finds a file\'s node, or an `OrderedDict` does both.',
+          setup: py`
+            till = Till()
+            for item in ["tea", "milk", "tea"]:
+                till.scan(item)
+            till.undo()
+            till.undo()
+          `,
+          call: '(till.how_many("tea"), till.how_many("milk"))',
+          expected: "(1, 0)",
         },
         {
-          text: "A quiz app adds questions to a pool, retires questions by id, and must get a random element from the pool for each round.",
-          answer: "Composite design: a dictionary and a list",
-          subconcept: "dsa.design.composite-data-structure-design",
-          why: '"Get a random element" needs a list to index; removal by id needs a dictionary from id to index, with the last item swapped into the hole.',
+          setup: py`
+            till = Till()
+            for item in ["tea", "milk", "tea"]:
+                till.scan(item)
+            till.undo()
+            till.undo()
+            till.scan("milk")
+            till.scan("jam")
+            till.undo()
+          `,
+          call: '(till.how_many("tea"), till.how_many("milk"), till.how_many("jam"))',
+          expected: "(1, 1, 0)",
         },
         {
-          text: "At midnight a news site lists the top k stories of the day by number of reads.",
-          answer: "Heaps and top k",
-          subconcept: "dsa.array-patterns.heap-basics",
-          why: '"Top k" once, over a fixed list of counts, is a heap of size k, DSA-P3.4. No pair of structures is needed.',
+          setup: py`
+            till, other = Till(), Till()
+            till.scan("tea")
+          `,
+          call: '(till.how_many("tea"), other.how_many("tea"))',
+          expected: "(1, 0)",
         },
         {
-          text: "A helpline answers callers first come, first served, and nobody leaves the line early.",
-          answer: "Stack and queue ADTs",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"First come, first served" with no removal from the middle is a `deque` on its own, DSA-S3.1.',
+          setup: py`
+            work = [0]
+
+            class Item(str):
+                def __eq__(self, other):
+                    work[0] += 1
+                    return str.__eq__(self, other)
+
+                def __ne__(self, other):
+                    work[0] += 1
+                    return str.__ne__(self, other)
+
+                def __hash__(self):
+                    work[0] += 1
+                    return str.__hash__(self)
+
+            till = Till()
+            most = 0
+
+            def cost(method, *args):
+                global most
+                work[0] = 0
+                result = method(*args)
+                most = max(most, work[0])
+                return result
+
+            for i in range(500):
+                cost(till.scan, Item(f"item{i % 50}"))
+            counts = [cost(till.how_many, Item(name)) for name in ("item0", "item49", "soap")]
+            cost(till.undo)
+            counts.append(cost(till.how_many, Item("item49")))
+          `,
+          call: "(counts, most <= 30)",
+          expected: "([10, 10, 0, 9], True)",
+        },
+      ],
+      reference: py`
+        class Till:
+            def __init__(self):
+                self.items = []
+                self.counts = {}
+
+            def scan(self, item):
+                self.items.append(item)
+                self.counts[item] = self.counts.get(item, 0) + 1
+
+            def undo(self):
+                self.counts[self.items.pop()] -= 1
+
+            def how_many(self, item):
+                return self.counts.get(item, 0)
+      `,
+      alsoAccepted: [
+        py`
+          class Till:
+              def __init__(self):
+                  self.done = []
+                  self.counts = {}
+
+              def scan(self, item):
+                  now = self.counts.get(item, 0) + 1
+                  self.done.append((item, now - 1))
+                  self.counts[item] = now
+
+              def undo(self):
+                  item, before = self.done.pop()
+                  self.counts[item] = before
+
+              def how_many(self, item):
+                  if item in self.counts:
+                      return self.counts[item]
+                  return 0
+        `,
+        py`
+          class Till:
+              def __init__(self):
+                  self.last = None
+                  self.counts = {}
+
+              def scan(self, item):
+                  self.last = (item, self.last)
+                  if item not in self.counts:
+                      self.counts[item] = 0
+                  self.counts[item] += 1
+
+              def undo(self):
+                  item, self.last = self.last
+                  self.counts[item] -= 1
+                  if self.counts[item] == 0:
+                      del self.counts[item]
+
+              def how_many(self, item):
+                  return self.counts.get(item, 0)
+        `,
+      ],
+      wrong: [
+        {
+          why: "Keeps only a list, so `how_many` compares the item with all 500 scans.",
+          code: py`
+            class Till:
+                def __init__(self):
+                    self.items = []
+
+                def scan(self, item):
+                    self.items.append(item)
+
+                def undo(self):
+                    self.items.pop()
+
+                def how_many(self, item):
+                    return self.items.count(item)
+          `,
         },
         {
-          text: "A site wants to know how many times each page was visited today.",
-          answer: "Frequency counting",
-          subconcept: "dsa.arrays.frequency-counting",
-          why: '"How many times" is one dictionary of counts, DSA-G2.2. One structure covers the one operation.',
+          why: "Keeps only a dictionary of counts, which cannot say what was scanned last: `undo` takes the item that was new most recently, milk, instead of the second tea.",
+          code: py`
+            class Till:
+                def __init__(self):
+                    self.counts = {}
+
+                def scan(self, item):
+                    self.counts[item] = self.counts.get(item, 0) + 1
+
+                def undo(self):
+                    item = list(self.counts)[-1]
+                    self.counts[item] -= 1
+                    if self.counts[item] == 0:
+                        del self.counts[item]
+
+                def how_many(self, item):
+                    return self.counts.get(item, 0)
+          `,
         },
         {
-          text: "A map app needs autocomplete for street names, updated with each letter typed.",
-          answer: "Prefix trees",
-          subconcept: "dsa.tries.prefix-trees",
-          why: '"Autocomplete" is a prefix question, DSA-M5.1: a trie, not a dictionary of whole names.',
+          why: "Changes only the list in `undo`, so the count still includes the scan that was taken back.",
+          code: py`
+            class Till:
+                def __init__(self):
+                    self.items = []
+                    self.counts = {}
+
+                def scan(self, item):
+                    self.items.append(item)
+                    self.counts[item] = self.counts.get(item, 0) + 1
+
+                def undo(self):
+                    self.items.pop()
+
+                def how_many(self, item):
+                    return self.counts.get(item, 0)
+          `,
         },
         {
-          text: "An account class keeps a balance that should not be set directly, only changed by deposits and withdrawals.",
-          answer: "Encapsulation and invariants",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Should not be set directly" is about protecting one attribute behind methods, DSA-S2.3, not about the cost of operations.',
+          why: "Takes back the oldest scan instead of the most recent one.",
+          code: py`
+            class Till:
+                def __init__(self):
+                    self.items = []
+                    self.counts = {}
+
+                def scan(self, item):
+                    self.items.append(item)
+                    self.counts[item] = self.counts.get(item, 0) + 1
+
+                def undo(self):
+                    self.counts[self.items.pop(0)] -= 1
+
+                def how_many(self, item):
+                    return self.counts.get(item, 0)
+          `,
+        },
+        {
+          why: "Looks the count up without a default, so an item that was never scanned raises `KeyError`.",
+          code: py`
+            class Till:
+                def __init__(self):
+                    self.items = []
+                    self.counts = {}
+
+                def scan(self, item):
+                    self.items.append(item)
+                    self.counts[item] = self.counts.get(item, 0) + 1
+
+                def undo(self):
+                    self.counts[self.items.pop()] -= 1
+
+                def how_many(self, item):
+                    return self.counts[item]
+          `,
         },
       ],
     },

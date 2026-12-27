@@ -10,6 +10,8 @@ import {
   type Tier,
   type Track,
 } from "../../src/content/schema";
+import { itemSeconds } from "../../src/drill-host/game";
+import { contentItems } from "../../src/drill-host/items";
 import type { Outline } from "./curriculum";
 import type { Failure } from "./execution";
 import { fieldPath } from "./load";
@@ -39,6 +41,9 @@ export function mapEntries(): MapEntry[] {
     ),
   );
 }
+
+/** The most seconds a scenario drill may be estimated to take: a game gives it a small slot. */
+export const SCENARIO_MAX_SECONDS = 300;
 
 /** Tiers in v1: DSA Bronze to Master, system design Gold to Master. */
 export function inV1(entry: MapEntry): boolean {
@@ -256,6 +261,17 @@ export function ruleChecks(
     if (drill.type !== "trigger") continue;
     for (const [i, st] of drill.statements.entries()) {
       known(`drills[${drill.id}].statements[${i}].subconcept`, st.subconcept);
+    }
+  }
+
+  for (const item of contentItems(s)) {
+    if (item.kind !== "code" || !item.scenario) continue;
+    const seconds = itemSeconds(item);
+    if (seconds > SCENARIO_MAX_SECONDS) {
+      fail(
+        `drills[${item.ref.id}]`,
+        `a scenario drill is estimated at ${seconds} s and may take ${SCENARIO_MAX_SECONDS} s; ask for less code or split it`,
+      );
     }
   }
 

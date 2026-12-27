@@ -189,7 +189,8 @@ export default {
           },
         },
         {
-          question: "Which branch runs for the price 3, and what is `total` once it has run?",
+          question:
+            "For the price 3, does the `if` or the `else` run, and what is `total` after it? Answer like `if, 10`.",
           answer: "The `else`: 3 is not above 5, so it adds 3, taking `total` from 24 to 27.",
           check: {
             kind: "value",
@@ -304,7 +305,7 @@ export default {
           check: { kind: "value", expr: "found", expected: "(0, 1)", at: { line: 9, hit: 1 } },
         },
         {
-          question: "Does the first `break` end the search?",
+          question: "Does the first `break` end the search? Why?",
           answer:
             "No. It leaves only the inner loop, so the outer loop goes on with `i = 1`, and a later pair replaces `found`.",
           check: { kind: "judged" },
@@ -561,68 +562,195 @@ export default {
       ],
     },
     {
-      id: "which-loop",
-      type: "trigger",
-      title: "Nine unlabelled statements",
-      subskills: ["for-or-while", "nested-loops"],
+      id: "pond-weed",
+      type: "scenario",
+      title: "Weed on a pond",
+      subskills: ["for-or-while"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say which loop it needs, or what it needs instead, and the words that decided it.",
+        "Weed on a pond doubles the area it covers every day. It covers `weed` square metres now, and the whole pond is `pond` square metres. Both are whole numbers of at least 1.",
+        "Finish `days_to_cover(weed, pond)`, which returns the number of whole days until the weed's area is at least the pond's. If it already is, the answer is 0. The starter sets up `days` and returns it.",
       ],
-      statements: [
+      starter: py`
+        def days_to_cover(weed, pond):
+            days = 0
+
+            return days
+      `,
+      tests: [
+        { call: "days_to_cover(1, 8)", expected: "3" },
+        { call: "days_to_cover(3, 20)", expected: "3" },
+        { call: "days_to_cover(5, 5)", expected: "0" },
+        { call: "days_to_cover(9, 4)", expected: "0" },
+        { call: "days_to_cover(10, 11)", expected: "1" },
+        { call: "days_to_cover(1, 1000000)", expected: "20" },
+      ],
+      reference: py`
+        def days_to_cover(weed, pond):
+            days = 0
+            while weed < pond:
+                weed = weed * 2
+                days += 1
+            return days
+      `,
+      alsoAccepted: [
+        py`
+          def days_to_cover(weed, pond):
+              days = 0
+              while True:
+                  if weed >= pond:
+                      break
+                  weed += weed
+                  days = days + 1
+              return days
+        `,
+        py`
+          def days_to_cover(weed, pond):
+              for days in range(pond + 1):
+                  if weed * 2 ** days >= pond:
+                      return days
+        `,
+      ],
+      wrong: [
         {
-          text: "Print a name badge for each guest on a list.",
-          answer: "A `for` loop",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"For each" guest on a list fixes the number of turns before the loop starts.',
+          why: "Fixes the number of turns before the loop starts, as if the weed grew by the same amount each day: 1 to 8 gives 7 days, not 3.",
+          code: py`
+            def days_to_cover(weed, pond):
+                days = 0
+                for _ in range(weed, pond, weed):
+                    days += 1
+                return days
+          `,
         },
         {
-          text: "Keep asking a player for a guess until they find the secret number.",
-          answer: "A `while` loop",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Until" means the number of turns is not known in advance: it depends on what the player types.',
+          why: "Tests `weed <= pond`, so it goes on for one more day when the weed exactly fills the pond.",
+          code: py`
+            def days_to_cover(weed, pond):
+                days = 0
+                while weed <= pond:
+                    weed = weed * 2
+                    days += 1
+                return days
+          `,
         },
         {
-          text: "A savings balance grows by 5 per cent a year. Keep adding a year until the balance has doubled, and say how many years that took.",
-          answer: "A `while` loop with a counter",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: "The number of years is the answer, so it cannot be known before the loop. Loop while the balance is below double and count the turns.",
+          why: "Tests the area once with `if`, so it never counts past day 1.",
+          code: py`
+            def days_to_cover(weed, pond):
+                days = 0
+                if weed < pond:
+                    weed = weed * 2
+                    days += 1
+                return days
+          `,
+        },
+      ],
+    },
+    {
+      id: "outfit-budget",
+      type: "scenario",
+      title: "Outfits within a budget",
+      subskills: ["nested-loops"],
+      prompt: [
+        "An outfit is one shirt and one skirt, and any shirt goes with any skirt. `shirts` and `skirts` are lists of prices in whole pounds, and one list may be longer than the other.",
+        "Finish `outfits(shirts, skirts, budget)`, which returns how many different outfits cost `budget` or less in total. Two shirts at the same price are still two different shirts, and so are two skirts. If either list is empty, the answer is 0. The starter sets up `count` and returns it.",
+      ],
+      starter: py`
+        def outfits(shirts, skirts, budget):
+            count = 0
+
+            return count
+      `,
+      tests: [
+        { call: "outfits([10, 20], [15, 30], 40)", expected: "3" },
+        { call: "outfits([10, 20, 30], [5], 25)", expected: "2" },
+        { call: "outfits([8, 8], [7, 7], 15)", expected: "4" },
+        { call: "outfits([50], [60, 40, 45], 100)", expected: "2" },
+        { call: "outfits([], [5, 6], 100)", expected: "0" },
+        { call: "outfits([5, 6], [], 100)", expected: "0" },
+      ],
+      reference: py`
+        def outfits(shirts, skirts, budget):
+            count = 0
+            for shirt in shirts:
+                for skirt in skirts:
+                    if shirt + skirt <= budget:
+                        count += 1
+            return count
+      `,
+      alsoAccepted: [
+        py`
+          def outfits(shirts, skirts, budget):
+              count = 0
+              for i in range(len(shirts)):
+                  for j in range(len(skirts)):
+                      if shirts[i] + skirts[j] > budget:
+                          continue
+                      count = count + 1
+              return count
+        `,
+        py`
+          def outfits(shirts, skirts, budget):
+              totals = []
+              for skirt in skirts:
+                  for shirt in shirts:
+                      totals.append(shirt + skirt)
+              count = 0
+              for total in totals:
+                  if total <= budget:
+                      count += 1
+              return count
+        `,
+      ],
+      wrong: [
+        {
+          why: "Walks both lists together with one loop, so the first shirt is only ever tried with the first skirt.",
+          code: py`
+            def outfits(shirts, skirts, budget):
+                count = 0
+                for i in range(min(len(shirts), len(skirts))):
+                    if shirts[i] + skirts[i] <= budget:
+                        count += 1
+                return count
+          `,
         },
         {
-          text: "Count how many of the 30 days in a month had no rain.",
-          answer: "A `for` loop with a counting accumulator",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Count how many" over a known list of days is a `for` loop and a count that starts at 0.',
+          why: "Puts the two loops one after the other, so it counts single items and never adds a shirt to a skirt.",
+          code: py`
+            def outfits(shirts, skirts, budget):
+                count = 0
+                for shirt in shirts:
+                    if shirt <= budget:
+                        count += 1
+                for skirt in skirts:
+                    if skirt <= budget:
+                        count += 1
+                return count
+          `,
         },
         {
-          text: "List every pair of teams in a league of 8 that must play each other once.",
-          answer: "Nested `for` loops",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Every pair" is a loop inside a loop, with the inner loop starting after the outer team so no pair comes twice.',
+          why: "Leaves the inner loop with `break` after the first skirt that fits, so each shirt counts at most once.",
+          code: py`
+            def outfits(shirts, skirts, budget):
+                count = 0
+                for shirt in shirts:
+                    for skirt in skirts:
+                        if shirt + skirt <= budget:
+                            count += 1
+                            break
+                return count
+          `,
         },
         {
-          text: "A till adds the price of each scanned item to the bill and shows the total at the end.",
-          answer: "A `for` loop with a running total",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Total" built from each item is an accumulator that starts at 0.',
-        },
-        {
-          text: "A year is a leap year when dividing it by 4 leaves no remainder, with an exception for centuries. Say whether one given year is a leap year.",
-          answer: "Not a loop: operators and one condition (DSA-B1.1)",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"Remainder" for one value needs `%` with `and` and `or`, DSA-B1.1. Nothing repeats, so there is no loop.',
-        },
-        {
-          text: "Map each word in a list to the number of times it appears.",
-          answer: "Not a single accumulator: needs a dictionary (DSA-B4.1)",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Map each word to its count" needs one count per word, a dictionary, DSA-B4.1. Accept "not this, needs one counter per word".',
-        },
-        {
-          text: "Make a new list that keeps only those numbers that are even, squared, in one line.",
-          answer: "Not a plain loop: needs a comprehension (DSA-S1.3)",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Keep only those that" in one line is a comprehension, DSA-S1.3: the loop and the condition go inside the brackets. Accept "not this, needs a one-line way to build a list".',
+          why: "Writes `<`, so an outfit that costs exactly the budget is left out.",
+          code: py`
+            def outfits(shirts, skirts, budget):
+                count = 0
+                for shirt in shirts:
+                    for skirt in skirts:
+                        if shirt + skirt < budget:
+                            count += 1
+                return count
+          `,
         },
       ],
     },

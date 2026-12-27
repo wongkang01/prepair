@@ -123,30 +123,35 @@ Per kind:
 - `trace`: one text box per checkpoint; `input` says what it takes (`output`, `value`, `count`, `exception`, `exception-line` or free `text`).
   Send `{ kind: "trace", checkpoints: string[] }`, with "" for unanswered.
   An empty `output` answer means "prints nothing".
-  A `value` is compared as Python prints it, and also taken as people write it in words: `count = 2`, `i = 3, count = 2`, `5 and 3`, `4, then 7`, a bare word for a string on its own (`elif`; inside brackets a string needs its quotes, so `[d, r]` is not `['d', 'r']`), a set or dict without its braces (`ana, raj`, `A 0, B 5`), `yes` and `no` for True and False, `three` or `once` for a number, `module` for `<module>`, `empty` for an empty container and `inf` for infinity.
-  Backticks, a leading `the` or `only`, `line` or `index` before a number, a final full stop and an explanation after a colon do not count.
+  A `value` is compared as Python prints it, and also taken as people write it in words: `count = 2`, `i = 3, count = 2`, `5 and 3`, `4, then 7`, a bare word for a string (`elif`, `[d, r]` for `['d', 'r']`), a sequence split by `->`, `;` or spaces, a set or dict without its braces (`ana, raj`, `A 0, B 5`), `yes` and `no` for True and False, `three` or `once` for a number, `module` for `<module>`, `empty` for an empty container and `inf` for infinity.
+  Backticks, a leading `the`, `only` or `both`, a trailing `branch` or `class`, a number's unit or working (`28 comparisons`, `7 + 6 = 13`), a final full stop and an explanation after the value do not count.
+  A hedge or a second number (`about 28`, `3 or 4`) makes the answer wrong.
   A check's `accept` values are right too.
   A wrong value gets one plain reason (not a value, a list for a tuple, an int for a float), and the result gives the recorded value as Python prints it (`recordedValue`) beside the recorded prose.
   `exception-line` checks the line too, as in `IndexError, line 4`; exception names ignore case and spacing (`index error`) and may come with a message or `raises` in front.
-  A `count` may say `times` (`3 times`), and `never` or `none` is 0.
-  An `output` that writes commas where `print` puts spaces between values (`1, 10, 2.5, second`) is right, with a note giving the exact output; every value must still be as printed.
+  A `count` is read the same way (`3 times`, `28 comparisons`), and `never` or `none` is 0.
+  An `output` that writes commas where `print` puts spaces between values (`1, 10, 2.5, second`) is right, with a note giving the exact output; so is a printed list, tuple, set or dict typed without its spaces or with `"` for `'`.
+  Every value, bracket and line must still be as printed.
 - `predict`: the outcome (`prints` with stdout, or `raises` with the exception and what printed first, or null for unanswered), then one answer per follow-up.
   A follow-up with `asks: "outcome"` comes with its `edit`: show the changed program and take an outcome.
-  One with `asks: "edit"` takes `{ kind: "edit", line, replacement, file? }`, which the engine runs; it may replace one line, or as many as the recorded change has.
+  One with `asks: "edit"` takes `{ kind: "edit", line, replacement, file? }`, which the engine runs; it replaces one line with at most `lines` lines, three more than the recorded change.
   The replacement's shared indentation is replaced by the old line's (`src/drill-host/edit.ts`, which the pane uses too), so it may be typed bare or as the listing shows it.
 - `code`: an editor seeded with `starter`; send `{ kind: "code", program }`.
+  A name in `forbidden` counts only as the built-in, method or module: a variable of the player's own may share it.
   The result's `code.tests` says per hidden test whether it passed, what it printed and the error, and for a wrong value what the solution returned, never its input or expected value.
-- `trigger`: pick one of `options` per statement.
-  When `words` is true, also ask for the deciding words: a short phrase from the statement, not the whole statement.
+- `trigger`: pick one of `options` per statement; a statement's `accept` lists other options that are right too.
+  When `words` is true, also ask for the deciding words: any clue in the statement that points to the answer, in any wording, but not the whole statement.
+  The phrases the content quotes are right at once, without regard to plurals, small words such as `with` or `as`, or `O(...)` around a bound; the judge marks every other wording.
 - `table`: one cell per column per row; `choice` columns are pickers.
   Send `{ kind: "table", rows: Record<columnId, string>[] }`.
   An `exact` cell may leave out what its column's label says (`3` for `ACK 3` under "ACK sent", `75 s` for 75 under "TTL left (s)"), and any way of writing no value (`-`, `nothing`, `no ACK`) matches a recorded `None`.
   A number may carry the unit or noun its row asks for (`560 MB` for "How many MB ...") and a scale word (`60k`), and `and` may stand for the last comma of a list; a unit the row does not name (`560 GB`) stays wrong.
-- Deciding words match without regard to plurals, small words such as `with` or `as`, or `O(...)` around a bound.
+  Numbers are compared by value (`2.50` is 2.5, `30M` is 30,000,000), a status code may carry its phrase (`204 No Content`), and a hedge or a second number is wrong.
+  The judge sees the row's other cells, so it marks the reason for the choice the player made.
 - `multipleChoice`: `options` come in a new random order on every `getDrills`; send the chosen option's text.
 - `form` and `written`: free text, marked by the judge.
 
-Judged parts (free text, judged cells and checkpoints, deciding words with no quoted phrase) go to the player's Claude Code in one request per attempt; a view with such a part has `judged: true`, and the pane does not submit it while Claude Code is not ready.
+Judged parts (free text, judged cells and checkpoints, deciding words other than a quoted phrase) go to the player's Claude Code in one request per attempt; a view with such a part has `judged: true`, and the pane does not submit it while Claude Code is not ready.
 When Claude Code is not ready, or does not answer within 60 s, those parts come back `unmarked`, `complete` is false, and they count on neither side of the score.
 An unmarked part carries no recorded answer, and the reveal leaves out what the judge marks against, so a player cannot copy it and submit it once the judge is back.
 A partial answer marked against a list of points (written exercises, forms) earns the share of the points it covers.
@@ -183,12 +188,12 @@ The rules are in `src/shared/ladder.ts`, with every number a named constant at t
 
 - A game is two attempts in the ladder log: its start (id `gameId`), with its parts, and its end (`${gameId}:end`), with every part's score.
   The fold scores the end, so the server and every computer agree, and the same game finished on two computers counts once.
-- `src/drill-host/game.ts` picks a game's items from existing content with a seeded generator: traces and predicts, trigger drills (and multiple choice in system design), one coding problem with hidden tests (a structured response in system design), and an oral defence of the coding answer.
+- `src/drill-host/game.ts` picks a game's items from existing content with a seeded generator: traces and predicts, trigger and scenario drills (trigger drills and multiple choice in system design), one coding problem with hidden tests (a structured response in system design), and an oral defence of the coding answer.
   Promotion and defence games hold fixed counts (`GAMES`) and take part of their trace and trigger items from the tiers below.
-  A placement probe runs for its tier's time (`PLACEMENT_MINUTES`: 10 minutes at Bronze, 15 at Silver, 20 at Gold, 25 at Platinum, 30 at Diamond and Master) and has no fixed counts: it holds one coding item, then as many trace and trigger items of its tier as fit.
-  `itemSeconds` estimates each item's time from its size (lines of code to read or write, answers to give), and a probe's items fill at most `PLACEMENT_FILL` (80%) of its time; the estimate is a rule of thumb, not a measurement.
+  A placement probe runs for its tier's time (`PLACEMENT_MINUTES`: 12 minutes at Bronze, 15 at Silver, 20 at Gold, 25 at Platinum, 30 at Diamond and Master) and has no fixed counts: it holds one coding item and as many trace and trigger items of its tier as fit, the first trigger item chosen before the rest so that a long one has room.
+  `itemSeconds` estimates each item's time from its size (lines of code to read or write, without those a starter gives, and answers to give), and a probe's items fill at most `PLACEMENT_FILL` (80%) of its time; the estimate is a rule of thumb, not a measurement.
   Every probe has a trace, a trigger and a coding item, the coding item takes at most half the time, and the same seed always draws the same items.
-  Views carry no `ref`, subconcept or pattern; part titles are "Trace 2", "Triggers 1", "Problem", "Oral defence".
+  Views carry no `ref`, subconcept or pattern; part titles are "Trace 2", "Scenarios 1", "Problem", "Oral defence".
 - Answers wait in `game.json` beside the active log and are all marked when the game ends, with one judge request for every judged part (`src/drill-host/batch.ts`).
   A game is timed from its start; quitting keeps it, reopening resumes it while time remains, and one whose time ran out is scored on what was answered as soon as the app (or another computer of the account) opens.
   An expired game that never got its end is scored as nothing when the next attempt arrives, so leaving cannot dodge a result.
@@ -200,10 +205,11 @@ The rules are in `src/shared/ladder.ts`, with every number a named constant at t
   A retake is not on offer while placement is, in system design before it opens, or during a game; an app older than 0.2.3 skips the choice in a synced log, so it shows the rank from before the retake until it updates.
   A probe the old rule would refuse (any other attempt in the track cleared `placementNext`, which logs from before 0.2.1 still fold by) is preceded by a "play" choice, so those logs fold to exactly the ranks they did.
   While placement is on offer in a track, its promotion game and rank defence wait; the weekly drop does not.
-- A finished placement probe can be reviewed from its result (`getGameReview`): each part's answer, marks and correct answers, a failed hidden test's call and expected value, and the subconcept to practise.
+- A finished game (placement, promotion or defence) can be reviewed from its result (`getGameReview`): each part's answer, marks and correct answers, a failed hidden test's call and expected value, and the subconcept to practise.
   Parts never reached show their correct answers too, and score 0.
   The review is kept with the result in `game-review.json` until the player continues, and an app update drops it.
-  Promotion and defence games have no review, so their answers stay unrevealed.
+  A failed reimplementation or spaced review shows the failed tests' calls and expected values in the same way.
+- A recall match's result opens a review of the player's answers, question by question: right, partly right or wrong, what was missing, and the right answer, all from the judge's verdict.
 - Each track has a weekly clock from its last ranked work (RR earned, or a ranked game ended).
   A week without ranked work drops one subtier, worked out from timestamps when the state is read and recorded by the fold with the next attempt, so nothing is written at the moment of the drop.
   The rank defence opens two days before a drop: a pass restarts the week, a fail drops a subtier at once.

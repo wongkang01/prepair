@@ -158,14 +158,21 @@ export default {
           },
         },
         {
-          question: "Which `for` clause on line 3 is the outer loop?",
+          question: "Which loop variable on line 3 belongs to the outer loop, `s` or `c`?",
           answer:
-            "`for s in sizes`, the first one. Every colour for `'S'` comes before any colour for `'M'`.",
+            "`s`: `for s in sizes` is the first clause. Every colour for `'S'` comes before any colour for `'M'`.",
           check: {
             kind: "value",
             expr: "skus[1]",
             expected: "'S-tan'",
-            accept: ["'for s in sizes'", "'s in sizes'", "'sizes'", "'first'", "'first one'"],
+            accept: [
+              "'s'",
+              "'for s in sizes'",
+              "'s in sizes'",
+              "'sizes'",
+              "'first'",
+              "'first one'",
+            ],
             at: { line: 4 },
           },
         },
@@ -603,74 +610,261 @@ export default {
       ],
     },
     {
-      id: "which-built-in",
-      type: "trigger",
-      title: "Pick the tool",
-      subskills: ["comprehensions", "enumerate-zip", "sort-key", "reducers"],
+      id: "recipe-and-stock",
+      type: "scenario",
+      title: "A recipe and a stock check",
+      subskills: ["enumerate-zip", "reducers"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Name the comprehension or built-in that replaces the loop it describes, or what it needs instead, and give the words that decided it.",
+        "Write the two functions.",
+        "`numbered_steps(steps)`: a cookbook prints the steps of a recipe with their numbers. `steps` is a list of strings. Return a list with one line per step, in the same order: the step's number, counting from 1, then a full stop, a space and the step, as in `1. mix`. The same step can come up more than once. No steps gives `[]`.",
+        "`can_ship(stock, wanted)`: a shop checks an order before packing it. The two lists have the same length, and each position stands for one product: `stock` says how many the shop has, `wanted` how many the customer ordered. Return `True` when there is enough of every product, and `False` otherwise. Having exactly the number ordered is enough. Two empty lists give `True`.",
       ],
-      statements: [
+      starter: py`
+        def numbered_steps(steps):
+            pass
+
+
+        def can_ship(stock, wanted):
+            pass
+      `,
+      tests: [
+        { call: "numbered_steps(['mix', 'bake'])", expected: "['1. mix', '2. bake']" },
         {
-          text: "A shop stores prices in pence. Transform every element of the price list into pounds for the website.",
-          answer: "A list comprehension",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Transform every element" is the expression part of a comprehension, with no filter: `[p / 100 for p in prices]`.',
+          call: "numbered_steps(['stir', 'wait', 'stir'])",
+          expected: "['1. stir', '2. wait', '3. stir']",
+        },
+        { call: "numbered_steps([])", expected: "[]" },
+        { call: "can_ship([5, 2, 9], [1, 2, 3])", expected: "True" },
+        { call: "can_ship([9, 1], [2, 4])", expected: "False" },
+        { call: "can_ship([1, 9], [2, 4])", expected: "False" },
+        { call: "can_ship([3, 0], [3, 0])", expected: "True" },
+        { call: "can_ship([], [])", expected: "True" },
+      ],
+      reference: py`
+        def numbered_steps(steps):
+            return [str(n) + ". " + step for n, step in enumerate(steps, 1)]
+
+
+        def can_ship(stock, wanted):
+            return all(have >= need for have, need in zip(stock, wanted))
+      `,
+      alsoAccepted: [
+        py`
+          def numbered_steps(steps):
+              lines = []
+              n = 1
+              for step in steps:
+                  lines.append(str(n) + ". " + step)
+                  n = n + 1
+              return lines
+
+
+          def can_ship(stock, wanted):
+              for i in range(len(wanted)):
+                  if stock[i] < wanted[i]:
+                      return False
+              return True
+        `,
+        py`
+          def numbered_steps(steps):
+              return [f"{i + 1}. {steps[i]}" for i in range(len(steps))]
+
+
+          def can_ship(stock, wanted):
+              return not any(need > have for have, need in zip(stock, wanted))
+        `,
+      ],
+      wrong: [
+        {
+          why: "Looks up each step's position with `index`, which finds the first copy, so the second `stir` is numbered 1 again.",
+          code: py`
+            def numbered_steps(steps):
+                return [str(steps.index(step) + 1) + ". " + step for step in steps]
+
+
+            def can_ship(stock, wanted):
+                return all(have >= need for have, need in zip(stock, wanted))
+          `,
         },
         {
-          text: "From the sign-up sheet, keep only those that gave an email address.",
-          answer: "A comprehension with an `if` filter",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Keep only those that" is the `if` clause after the `for`.',
+          why: "Compares the two totals, so plenty of one product hides a shortage of another.",
+          code: py`
+            def numbered_steps(steps):
+                return [str(n) + ". " + step for n, step in enumerate(steps, 1)]
+
+
+            def can_ship(stock, wanted):
+                return sum(stock) >= sum(wanted)
+          `,
         },
         {
-          text: "The library wants its books listed sorted by year, and by title within the same year.",
-          answer: "`sorted` with a tuple key",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Sorted by" one field, then another on a tie, is a key that returns `(year, title)`.',
+          why: "Compares the lists with `>=`, which is settled by the first position where they differ and never looks at the rest.",
+          code: py`
+            def numbered_steps(steps):
+                return [str(n) + ". " + step for n, step in enumerate(steps, 1)]
+
+
+            def can_ship(stock, wanted):
+                return stock >= wanted
+          `,
         },
         {
-          text: "Print each step of a recipe with its index, starting from 1.",
-          answer: "`enumerate` with a start of 1",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"With its index" is `enumerate(steps, 1)`, with no counter to keep by hand.',
+          why: "Uses `any`, so one product in stock is enough to ship, and an empty order gives False.",
+          code: py`
+            def numbered_steps(steps):
+                return [str(n) + ". " + step for n, step in enumerate(steps, 1)]
+
+
+            def can_ship(stock, wanted):
+                return any(have >= need for have, need in zip(stock, wanted))
+          `,
         },
         {
-          text: "Pair up each runner in one list with the finishing time at the same position in a second list.",
-          answer: "`zip`",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Pair up" items at the same position in two lists is `zip(runners, times)`.',
+          why: "Counts from 0, so the first step is numbered 0.",
+          code: py`
+            def numbered_steps(steps):
+                return [str(n) + ". " + step for n, step in enumerate(steps)]
+
+
+            def can_ship(stock, wanted):
+                return all(have >= need for have, need in zip(stock, wanted))
+          `,
+        },
+      ],
+    },
+    {
+      id: "contacts-and-books",
+      type: "scenario",
+      title: "Contacts and a bookshelf",
+      subskills: ["comprehensions", "sort-key"],
+      prompt: [
+        "Write the two functions.",
+        '`address_book(rows)`: a club keeps its sign-up sheet as a list of `(name, email)` tuples. The email is `""` when the person gave none. Return a dictionary from name to email that leaves out every row with no email. When a name has several rows with an email, the last of them counts. An empty list gives `{}`.',
+        "`by_year(books)`: a library shelves its books oldest first. `books` is a list of `(title, year)` tuples. Return a new list of the same tuples, the lowest year first. Books from the same year stay in the order they were given. The caller's list must not change. An empty list gives `[]`.",
+      ],
+      starter: py`
+        def address_book(rows):
+            pass
+
+
+        def by_year(books):
+            pass
+      `,
+      tests: [
+        {
+          call: "address_book([('ana', 'ana@x.org'), ('ben', ''), ('cy', 'cy@x.org')])",
+          expected: "{'ana': 'ana@x.org', 'cy': 'cy@x.org'}",
         },
         {
-          text: "A courier wants to count the parcels, but keep only those that weigh more than 20 kg.",
-          answer: "`sum` over a generator expression",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Keep only those that" with a count is `sum(1 for w in weights if w > 20)`; no list is needed.',
+          call: "address_book([('ana', 'old@x.org'), ('ana', 'new@x.org'), ('ana', '')])",
+          expected: "{'ana': 'new@x.org'}",
+        },
+        { call: "address_book([('ben', '')])", expected: "{}" },
+        { call: "address_book([])", expected: "{}" },
+        {
+          call: "by_year([('Reef', 2001), ('Atlas', 2010), ('Maps', 1987)])",
+          expected: "[('Maps', 1987), ('Reef', 2001), ('Atlas', 2010)]",
         },
         {
-          text: "At the door, each arriving guest's name is checked: have I seen this before tonight?",
-          answer: "A set (DSA-B4.1)",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Have I seen this before" is a membership test against a set that grows, DSA-B4.1, not a one-expression replacement for a loop.',
+          call: "by_year([('Zebra', 2001), ('Apple', 2001), ('Moss', 1999)])",
+          expected: "[('Moss', 1999), ('Zebra', 2001), ('Apple', 2001)]",
+        },
+        { call: "by_year([])", expected: "[]" },
+        {
+          setup: "shelf = [('Reef', 2001), ('Maps', 1987)]\nout = by_year(shelf)",
+          call: "shelf",
+          expected: "[('Reef', 2001), ('Maps', 1987)]",
+        },
+      ],
+      reference: py`
+        def address_book(rows):
+            return {name: email for name, email in rows if email != ""}
+
+
+        def by_year(books):
+            return sorted(books, key=lambda book: book[1])
+      `,
+      alsoAccepted: [
+        py`
+          def address_book(rows):
+              book = {}
+              for name, email in rows:
+                  if email:
+                      book[name] = email
+              return book
+
+
+          def by_year(books):
+              out = list(books)
+              out.sort(key=lambda book: book[1])
+              return out
+        `,
+        py`
+          def address_book(rows):
+              return dict([row for row in rows if row[1]])
+
+
+          def by_year(books):
+              years = sorted({year for title, year in books})
+              return [book for year in years for book in books if book[1] == year]
+        `,
+      ],
+      wrong: [
+        {
+          why: "Chooses a value for every row instead of leaving rows out, so people with no email are kept with None.",
+          code: py`
+            def address_book(rows):
+                return {name: email if email else None for name, email in rows}
+
+
+            def by_year(books):
+                return sorted(books, key=lambda book: book[1])
+          `,
         },
         {
-          text: "Keep asking for a password until the person types one that is long enough.",
-          answer: "A `while` loop (DSA-B1.3)",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Until" means the number of turns is not known in advance, so it stays a `while` loop, DSA-B1.3.',
+          why: "Builds the whole dictionary and then drops the empty emails, so a later empty row wipes out an address given before it.",
+          code: py`
+            def address_book(rows):
+                everyone = {name: email for name, email in rows}
+                return {name: email for name, email in everyone.items() if email}
+
+
+            def by_year(books):
+                return sorted(books, key=lambda book: book[1])
+          `,
         },
         {
-          text: "A help desk must answer tickets first come, first served.",
-          answer: "Not this: needs a queue (DSA-S3.1)",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"First come, first served" is a queue, DSA-S3.1. Accept "not this, needs a line that is served from the front".',
+          why: "Sorts with no key, so the tuples are ordered by title first.",
+          code: py`
+            def address_book(rows):
+                return {name: email for name, email in rows if email}
+
+
+            def by_year(books):
+                return sorted(books)
+          `,
         },
         {
-          text: "From a day of searches, find the most common search term.",
-          answer: "Not this: needs a count per term (DSA-G2.2)",
-          subconcept: "dsa.arrays.frequency-counting",
-          why: '"Most common" needs a dictionary of counts first, DSA-G2.2; `max` with a key only picks the winner at the end. Accept "not this, needs a count for each term".',
+          why: "Breaks a tie by title, so books from the same year lose the order they were given in.",
+          code: py`
+            def address_book(rows):
+                return {name: email for name, email in rows if email}
+
+
+            def by_year(books):
+                return sorted(books, key=lambda book: (book[1], book[0]))
+          `,
+        },
+        {
+          why: "Returns what `sort` returns, which is None, and reorders the caller's list.",
+          code: py`
+            def address_book(rows):
+                return {name: email for name, email in rows if email}
+
+
+            def by_year(books):
+                return books.sort(key=lambda book: book[1])
+          `,
         },
       ],
     },

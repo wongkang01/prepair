@@ -313,7 +313,7 @@ export default {
           check: { kind: "value", expr: "dest", expected: "'JFK'", at: { line: 4 } },
         },
         {
-          question: "What are `hour` and `minute`?",
+          question: "What are `hour` and `minute`? Write each as Python shows it, quotes included.",
           answer:
             "`'07'` and `'15'`. Position -4 is the 0, and the slice stops before -2; `[-2:]` runs from the second-last character to the end.",
           check: {
@@ -737,68 +737,234 @@ export default {
       ],
     },
     {
-      id: "which-sequence",
-      type: "trigger",
-      title: "List, tuple or string method",
-      subskills: ["list-or-tuple", "index-and-slice", "string-methods"],
+      id: "support-desk",
+      type: "scenario",
+      title: "Three jobs for a support desk",
+      subskills: ["string-methods", "index-and-slice"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say whether it needs a list, a tuple, or an index, slice or method on a string, or what it needs instead, and give the words that decided it.",
+        "Write the three functions. Every argument is a string.",
+        "`mail_name(email)`: return the part of an email address before the `@`. Every address has exactly one `@`.",
+        "`last_four(card)`: return the last four digits of a card number, as a string. Card numbers have from 13 to 19 digits and no spaces.",
+        "`asks_refund(message)`: return True if the word `refund` appears anywhere in the message, even as part of a longer word such as `refunded`, and False if not. Messages are all in lower case, and may be empty.",
       ],
-      statements: [
+      starter: py`
+        def mail_name(email):
+            pass
+
+
+        def last_four(card):
+            pass
+
+
+        def asks_refund(message):
+            pass
+      `,
+      tests: [
+        { call: 'mail_name("ana@mail.com")', expected: "'ana'" },
+        { call: 'mail_name("j.okoro@post.example.org")', expected: "'j.okoro'" },
+        { call: 'last_four("4000123412349876")', expected: "'9876'" },
+        { call: 'last_four("4000123410047")', expected: "'0047'" },
+        { call: 'last_four("6200123412341234567")', expected: "'4567'" },
+        { call: 'asks_refund("refund please")', expected: "True" },
+        { call: 'asks_refund("has it been refunded yet?")', expected: "True" },
+        { call: 'asks_refund("where is my parcel")', expected: "False" },
+        { call: 'asks_refund("")', expected: "False" },
+      ],
+      reference: py`
+        def mail_name(email):
+            return email.split("@")[0]
+
+
+        def last_four(card):
+            return card[-4:]
+
+
+        def asks_refund(message):
+            return "refund" in message
+      `,
+      alsoAccepted: [
+        py`
+          def mail_name(email):
+              name, site = email.split("@")
+              return name
+
+
+          def last_four(card):
+              return card[len(card) - 4:]
+
+
+          def asks_refund(message):
+              if "refund" in message:
+                  return True
+              else:
+                  return False
+        `,
+        py`
+          def mail_name(email):
+              name = ""
+              for letter in email:
+                  if letter == "@":
+                      break
+                  name = name + letter
+              return name
+
+
+          def last_four(card):
+              return card[-4] + card[-3] + card[-2] + card[-1]
+
+
+          def asks_refund(message):
+              for i in range(len(message)):
+                  if message[i:i + 6] == "refund":
+                      return True
+              return False
+        `,
+      ],
+      wrong: [
         {
-          text: "A sign-up form checks the character at position 0 of a member code, which must be a capital letter.",
-          answer: "Index the string: `code[0]`",
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Character at position" is one index into a string.',
+          why: "Looks for `refund` among the separate words, so `refunded` is missed.",
+          code: py`
+            def mail_name(email):
+                return email.split("@")[0]
+
+
+            def last_four(card):
+                return card[-4:]
+
+
+            def asks_refund(message):
+                return "refund" in message.split()
+          `,
         },
         {
-          text: "Show the substring of an email address that comes before the @ sign.",
-          answer: 'A string method: `split("@")`, then the first piece',
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Substring" before a marker is a split at that marker. A slice also works once the position of the @ is known.',
+          why: "Slices from position 12, which is right only for a card number of 16 digits.",
+          code: py`
+            def mail_name(email):
+                return email.split("@")[0]
+
+
+            def last_four(card):
+                return card[12:]
+
+
+            def asks_refund(message):
+                return "refund" in message
+          `,
         },
         {
-          text: "A support tool flags any message where the word refund appears as a substring.",
-          answer: '`in` on a string: `"refund" in message`',
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Appears as a substring" is exactly what `in` asks of two strings.',
+          why: "Returns the whole list that `split` gives, not the piece before the `@`.",
+          code: py`
+            def mail_name(email):
+                return email.split("@")
+
+
+            def last_four(card):
+                return card[-4:]
+
+
+            def asks_refund(message):
+                return "refund" in message
+          `,
         },
         {
-          text: "A lobby keeps a collection that grows by one name each time a player joins, in the order they joined.",
-          answer: "A list, with `append`",
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Collection that grows" in order needs a sequence that can change: a list.',
+          why: "Leaves out the colon, so `card[-4]` is one digit, not four.",
+          code: py`
+            def mail_name(email):
+                return email.split("@")[0]
+
+
+            def last_four(card):
+                return card[-4]
+
+
+            def asks_refund(message):
+                return "refund" in message
+          `,
+        },
+      ],
+    },
+    {
+      id: "tree-survey",
+      type: "scenario",
+      title: "Spots in a tree survey",
+      subskills: ["list-or-tuple", "tuple-packing"],
+      prompt: [
+        "A survey records each tree in an orchard as `(row, col, kind)`, where `row` and `col` are whole numbers and `kind` is a string. `trees` is a list of these records.",
+        "Write `tree_spots(trees)`, which returns a list with one spot per tree, in the same order. In each spot, `spot[0]` is the tree's row and `spot[1]` is its column, and there is nothing else. No trees gives an empty list.",
+        'The caller uses each spot as a dictionary key, as in `notes[spot] = "prune"`, so a spot must be a value that Python allows as a key.',
+      ],
+      starter: py`
+        def tree_spots(trees):
+            pass
+      `,
+      tests: [
+        {
+          setup:
+            'notes = {}\nfor spot in tree_spots([(3, 7, "oak"), (0, 2, "elm")]):\n    notes[spot] = "prune"',
+          call: "len(notes)",
+          expected: "2",
         },
         {
-          text: "A calendar stores each date as a fixed record of year, month and day that no other code may alter.",
-          answer: "A tuple",
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Fixed record" whose parts each have one meaning, and which must not change, is a tuple.',
+          call: 'tree_spots([(3, 7, "oak"), (0, 2, "elm"), (1, 1, "oak")])',
+          expected: "[(3, 7), (0, 2), (1, 1)]",
+        },
+        { call: 'tree_spots([(5, 0, "fig")])', expected: "[(5, 0)]" },
+        { call: "tree_spots([])", expected: "[]" },
+      ],
+      reference: py`
+        def tree_spots(trees):
+            spots = []
+            for row, col, kind in trees:
+                spots.append((row, col))
+            return spots
+      `,
+      alsoAccepted: [
+        py`
+          def tree_spots(trees):
+              spots = []
+              for tree in trees:
+                  spots.append(tree[:2])
+              return spots
+        `,
+        py`
+          def tree_spots(trees):
+              spots = []
+              for i in range(len(trees)):
+                  spot = trees[i][0], trees[i][1]
+                  spots = spots + [spot]
+              return spots
+        `,
+      ],
+      wrong: [
+        {
+          why: "Makes each spot a list. A list can change, so Python refuses it as a dictionary key with `TypeError`.",
+          code: py`
+            def tree_spots(trees):
+                spots = []
+                for row, col, kind in trees:
+                    spots.append([row, col])
+                return spots
+          `,
         },
         {
-          text: "A tree survey wants to use as a dictionary key the row and column of each tree it records.",
-          answer: "A tuple `(row, col)`",
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Use as a dictionary key" rules out a list, which can change. A pair of numbers packed in a tuple can be a key.',
+          why: "Extends the list with the two numbers, so the rows and columns run together and no spot is left.",
+          code: py`
+            def tree_spots(trees):
+                spots = []
+                for row, col, kind in trees:
+                    spots.extend((row, col))
+                return spots
+          `,
         },
         {
-          text: "A teacher sorts what she thought was a spare list of marks, and finds it changes the original list as well.",
-          answer: "Not a choice of sequence: needs aliasing (DSA-B2.3)",
-          subconcept: "dsa.sequences.mutability-and-aliasing",
-          why: '"Changes the original" means two names reach one list, DSA-B2.3. Accept "not this, both names share one list".',
-        },
-        {
-          text: "A club wants to look up by name the phone number of any of its 300 members.",
-          answer: "Not a list or a tuple: needs a dictionary (DSA-B4.1)",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Look up by name" maps each name to a number, a dictionary, DSA-B4.1. Accept "not this, needs a way to find a value by its name".',
-        },
-        {
-          text: "For each parcel in today's delivery list, print a shipping label.",
-          answer: "Not a sequence method: a `for` loop (DSA-B1.3)",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"For each" item of a list is a `for` loop, DSA-B1.3. The list is already there; nothing about it changes.',
+          why: "Keeps the whole record, so each spot also holds the kind of tree.",
+          code: py`
+            def tree_spots(trees):
+                spots = []
+                for tree in trees:
+                    spots.append(tree)
+                return spots
+          `,
         },
       ],
     },

@@ -386,15 +386,10 @@ def test_job(job):
             got = eval(test["call"], ns)
     except BaseException as e:
         reset_interpreter()
-        name = type(e).__name__
         result = {
             "outcome": "raised",
             "error": describe(e, ws.root),
-            "exception": {
-                "name": name,
-                "builtinName": name in PRISTINE,
-                "real": type(e) is PRISTINE.get(name),
-            },
+            "exception": {"name": type(e).__name__, "counts": raised_as(type(e))},
         }
     else:
         reset_interpreter()
@@ -407,6 +402,15 @@ def test_job(job):
     result["stdout"] = out.value()
     result["stdoutTruncated"] = out.truncated
     return result
+
+
+def raised_as(kind):
+    """The exception names a test may expect for `kind`: a builtin's own name only, so endless
+    recursion is no RuntimeError; for a player's class, its name and those of the classes it
+    extends. A class of the player's own that takes a builtin's name does not count as it."""
+    if kind is PRISTINE.get(kind.__name__):
+        return [kind.__name__]
+    return [c.__name__ for c in kind.__mro__ if PRISTINE.get(c.__name__, c) is c]
 
 
 def compare_job(job):
@@ -480,22 +484,32 @@ SPELLINGS = {"true": True, "false": False, "none": None, "inf": math.inf, "infin
 
 
 class Spellings(ast.NodeTransformer):
+    """Reads names as constants: SPELLINGS always, any other name as a string when `words`."""
+
+    def __init__(self, words):
+        self.words = words
+
+    def visit_Call(self, node):
+        # The name of the function called is not a value.
+        node.args = [self.visit(a) for a in node.args]
+        return node
+
     def visit_Name(self, node):
         if node.id.lower() in SPELLINGS:
             return ast.copy_location(ast.Constant(SPELLINGS[node.id.lower()]), node)
-        return node
+        return ast.copy_location(ast.Constant(node.id), node) if self.words else node
 
 
-def parse_value(text):
+def parse_value(text, words=False):
     """A typed answer as a Python value: a literal, or one of SAFE_CALLS on literals, such as
-    `set()` or `float("inf")`. `true`, `false`, `none` and `inf` mean the constants. Raises
-    ValueError for anything else, a bare word inside brackets included: `[d, r]` is not
-    `['d', 'r']`."""
+    `set()` or `float("inf")`. `true`, `false`, `none` and `inf` mean the constants, and with
+    `words` any other name is a string: `[d, r]` is `['d', 'r']`. Raises ValueError for
+    anything else."""
     try:
         tree = ast.parse(text.strip(), mode="eval")
     except SyntaxError as e:
         raise ValueError(f"not a Python value: {e.msg}") from None
-    tree = ast.fix_missing_locations(Spellings().visit(tree))
+    tree = ast.fix_missing_locations(Spellings(words).visit(tree))
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             if not (isinstance(node.func, ast.Name) and node.func.id in SAFE_CALLS) or node.keywords:
@@ -525,22 +539,47 @@ NOT_A_VALUE = (
     "Not a Python value. Write it as Python prints it: text in quotes, [ ] for a list, "
     "( ) for a tuple"
 )
-# `count = 2`, `count: 2` or `i is 3`: a name, then its value.
-NAMED = re.compile(r"^([A-Za-z_]\w*)\s*(?:=|:|\bis\b)\s*(\S.*)$", re.S)
+# `count = 2`, `count: 2`, `i is 3` or `cost[8] = 14`: a name, then its value.
+NAMED = re.compile(
+    r"^[A-Za-z_]\w*(?:\.\w+|\[[^\[\]]*\]|\([^()]*\))*\s*(?:=|:|\bis\b)\s*([^\s=].*)$", re.S
+)
 NUMERAL = re.compile(r"[\d._+-]+")
-# Words people put in front of a value: `the elif`, `only x`, `on Mid`, `then 5`.
-LEADING = re.compile(r"^(?:(?:the|a|an|only|just|still|on|in|at|then|and)\s+)+", re.I)
-# A number with what it numbers in front of it: `line 7`, `index 2`.
-NUMBERED = re.compile(r"^(?:line|index|position|post|node|slot|turn)\s+(?=[-+]?\d)", re.I)
+# Words people put around a value: `the elif`, `only x`, `on Mid`, `then 5`, `the Mid class`.
+LEADING = re.compile(r"^(?:(?:the|a|an|only|just|still|on|in|at|then|and|both|class)\s+)+", re.I)
+TRAILING = re.compile(r"\s+(?:branch|class|node|page|frame)$", re.I)
 NUMBER_WORDS = {
     w: n
     for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())
 }
 NUMBER_WORDS.update(once=1, twice=2)
+# A number in a phrase: a numeral, or a number word.
+NUMBER = re.compile(rf"[-+]?\d+(?:\.\d+)?|{'|'.join(NUMBER_WORDS)}", re.I)
+# `8, once per post` or `2 - Mon and Tue`: a number, then a reason of two words or more that
+# holds no other number and does not take it back.
+NUMBER_REASON = re.compile(r"([^,]*?)\s*(?:,|\s-+\s)\s*([a-z]\S*\s+\S.*)", re.I | re.S)
+OTHER_NUMBER = re.compile(
+    rf"\d|\b(?:or|not|then|maybe|{'|'.join(w for w in NUMBER_WORDS if w not in ('one', 'once'))})\b",
+    re.I,
+)
+# How many words may go with it, and what they look like: `calls`, `next-node`, `Alarm's`.
+UNIT_WORDS = 5
+PLAIN_WORD = re.compile(r"[A-Za-z][a-z_]*(?:'s|-[a-z]+)?")
+# Words that leave a number open or make another one of it: `3 or 4`, `less than 4`, `not 4`.
+HEDGES = set(
+    "not never none neither no without except but or to than and plus minus less fewer more most "
+    "least about around roughly approximately nearly almost maybe perhaps between over under above "
+    "below past before after up half hundred thousand million percent".split()
+)
 YES_NO = {"yes": True, "no": False}
+# `No, it returns at index 3` or `yes (same object)`: yes or no, then the reason.
+YES_NO_REASON = re.compile(r"(yes|no|true|false)\s*(?:[,.;:(]|-+\s)(.*)", re.I | re.S)
+TAKEN_BACK = re.compile(r"\b(?:yes|no|true|false|but|unless|maybe)\b", re.I)
 # The module frame in a call stack, which Python names `<module>`.
-MODULE_FRAME = re.compile(r"^(?:module|module frame|module level|top level|__main__)$", re.I)
+MODULE_FRAME = re.compile(
+    r"^(?:module|module level|top level|__main__|main|main\.py|global)$", re.I
+)
 OK = {"ok": True, "valid": True}
+NO_VALUE = {"ok": False, "valid": False, "message": NOT_A_VALUE}
 
 
 def parses(text):
@@ -561,13 +600,13 @@ def is_word(text):
 
 def top_level(text, stop):
     """The indexes of the characters of `text` for which stop(text, i) holds outside quotes and
-    brackets."""
+    brackets. An apostrophe inside a word, as in `Alarm's`, opens no quote."""
     found, depth, quote = [], 0, None
     for i, ch in enumerate(text):
         if quote:
             if ch == quote:
                 quote = None
-        elif ch in "'\"":
+        elif ch in "'\"" and not text[max(i - 1, 0) : i].isalnum():
             quote = ch
         elif ch in "([{":
             depth += 1
@@ -578,15 +617,19 @@ def top_level(text, stop):
     return found
 
 
-def split_top(text):
-    """`text` split at commas, and at the words `and` and `then`, outside quotes and brackets:
-    the way people list values in words, `5 and 3`, `<module>, report, spread` or `4, then 7`."""
-    cuts = top_level(text, lambda t, i: t[i] == ",")
-    pieces = [text[a + 1 : b] for a, b in zip([-1, *cuts], [*cuts, len(text)])]
-    out = []
-    for p in pieces:
-        out += [p] if "'" in p or '"' in p else re.split(r"\s+(?:and|then)\s+", p)
-    return [p.strip() for p in out if p.strip() != ""]
+# What people put between the values of a sequence, besides a space.
+SEPARATOR = re.compile(r"\s*(?:,|;|->|→|\s(?:and|then)\s)\s*")
+
+
+def split_top(text, separator=SEPARATOR):
+    """`text` split at each `separator` outside quotes and brackets, the way people list values:
+    `5 and 3`, `<module>, report, spread`, `4, then 7` or `19 -> 82`."""
+    pieces, end = [], 0
+    for i in top_level(text, separator.match):
+        if i >= end:
+            pieces.append(text[end:i])
+            end = separator.match(text, i).end()
+    return [p.strip() for p in [*pieces, text[end:]] if p.strip() != ""]
 
 
 def plain(text):
@@ -599,19 +642,72 @@ def plain(text):
 
 
 def tidy(text):
-    """plain(text) without a leading `the` or `only`, or `line` or `index` before a number."""
-    return NUMBERED.sub("", LEADING.sub("", plain(text))).strip()
+    """plain(text) without a leading `the`, `only` or `both`, or a trailing `branch` or `class`."""
+    return TRAILING.sub("", LEADING.sub("", plain(text))).strip()
 
 
 def head(text):
-    """`text` up to an explanation after the value: `[1, 1, 1, 1]: a junction ...` or
-    `True because ...`."""
+    """`text` up to an explanation after the value: `[1, 1, 1, 1]: a junction ...`,
+    `True because ...` or `8. The tree has ...`."""
     cuts = top_level(
         text,
         lambda t, i: (t[i] in ":;" and t[i + 1 : i + 2] in (" ", ""))
+        or (t[i] == "." and t[i + 1 : i + 2] == " ")
         or t.startswith(" because ", i),
     )
     return text[: cuts[0]].strip() if cuts else text
+
+
+def lone_number(text):
+    """The number in a phrase that holds exactly one and leaves no doubt about it, else "":
+    `15 calls`, `index 0`, `2 (Mon and Tue)`, `8, once per post`, `7 + 6 = 13`. `no swaps`
+    is 0."""
+    m = NUMBER_REASON.fullmatch(text)
+    if m and not OTHER_NUMBER.search(m.group(2)):
+        text = m.group(1)
+    # Without what is in brackets after a name or at the end: `fib(4) is 3`, `2 (once per call)`.
+    text = re.sub(r"(?<=[A-Za-z_])(?:\([^()]*\)|\[[^\[\]]*\])", "", text.rstrip(" ."))
+    if text.endswith(")") and not re.search(r"\((?:or|maybe|not sure)\b", text, re.I):
+        text = re.sub(r"\s*\([^()]*\)$", "", text)
+    sides = text.split("=")
+    if len(sides) == 2:
+        # The result of some working, on either side of it.
+        working = [bool(re.search(r"[\w)]\s*[-+*/×]", s)) for s in sides]
+        return lone_number(sides[working.index(False)]) if sum(working) == 1 else ""
+    if re.fullmatch(r"no( [a-z]+){1,2}", text, re.I) and not NUMBER.search(text):
+        return "0"
+    words = text.split()
+    at = [i for i, w in enumerate(words) if NUMBER.fullmatch(w)]
+    if len(at) != 1:
+        return ""
+    others = words[: at[0]] + words[at[0] + 1 :]
+    if any(w.lower() in HEDGES or not PLAIN_WORD.fullmatch(w) for w in others):
+        return ""
+    # `2 n` is not 2, and a number somewhere in a long sentence is not its answer.
+    if len(others) > UNIT_WORDS or any(len(w) == 1 and w.lower() != "a" for w in others):
+        return ""
+    return words[at[0]]
+
+
+def lone_brackets(text):
+    """What is in brackets after a word or two that name it: `the cell (0, 2)`, else ""."""
+    m = re.fullmatch(r"((?:[A-Za-z]+\s+){1,3})([(\[{].*)", text, re.S)
+    return m.group(2) if m and not HEDGES.intersection(m.group(1).lower().split()) else ""
+
+
+def yes_or_no(text):
+    """The yes, no, true or false that `text` starts with and then gives a reason for, else ""."""
+    m = YES_NO_REASON.fullmatch(text)
+    return m.group(1) if m and not TAKEN_BACK.search(m.group(2)) else ""
+
+
+def has_string(v):
+    """Whether a value is or holds a string."""
+    if isinstance(v, dict):
+        return any(has_string(x) for x in (*v, *v.values()))
+    if isinstance(v, (list, tuple, set, frozenset)):
+        return any(map(has_string, v))
+    return isinstance(v, str)
 
 
 def word_value(text, expected):
@@ -640,9 +736,10 @@ def mark_strict(text, expected):
         if text.isidentifier():
             return {"ok": False, "valid": True}
     try:
-        typed = parse_value(text)
+        # Inside brackets too a bare word is a string, where the value holds one: `[d, r]`.
+        typed = parse_value(text, words=has_string(expected))
     except ValueError:
-        return {"ok": False, "valid": False, "message": NOT_A_VALUE}
+        return NO_VALUE
     # A list written as the recorded answers write one, without its brackets: `0, 4, 2, 4`.
     if type(expected) is list and type(typed) is tuple and not text.startswith("("):
         typed = list(typed)
@@ -670,17 +767,37 @@ def mark_strict(text, expected):
 def unnamed(text):
     """`text` without a leading `name =`, `name:` or `name is`."""
     m = NAMED.match(text)
-    return m.group(2).strip() if m else text
+    return m.group(1).strip() if m else text
+
+
+def mark_one(text, expected):
+    """`text` read as one value: as it is, without a leading `name =`, as the number, the
+    brackets or the yes or no in a phrase, or as a word from word_value."""
+    forms = [text, unnamed(text)]
+    if type(expected) in (int, float):
+        forms.append(lone_number(text))
+    if type(expected) is bool:
+        forms.append(yes_or_no(text))
+    if type(expected) in (list, tuple, set, dict):
+        forms.append(lone_brackets(text))
+    return best(
+        [
+            OK if word_value(f, expected) else mark_strict(f, expected)
+            for f in dict.fromkeys(forms)
+            if f
+        ]
+    )
+
+
+def best(marks):
+    """The first right mark, else the first for an answer that is a value, else the first."""
+    right = next((m for m in marks if m["ok"]), None)
+    return right or next((m for m in marks if m["valid"]), marks[0])
 
 
 def mark_piece(text, expected):
-    """One value as people write it in words: as it is, without a leading `name =`, without
-    what tidy drops, or as a word from word_value."""
-    tidied = tidy(text)
-    for form in (text, unnamed(text), plain(text), unnamed(plain(text)), tidied, unnamed(tidied)):
-        if form and mark_strict(form, expected)["ok"]:
-            return OK
-    return {"ok": word_value(tidied, expected) or word_value(unnamed(tidied), expected)}
+    """mark_one for one of several values, also without the words tidy drops."""
+    return best([mark_one(f, expected) for f in (text, plain(text), tidy(text)) if f] or [NO_VALUE])
 
 
 def mark_set(pieces, expected):
@@ -722,54 +839,69 @@ def mark_dict(pieces, expected):
 
 def mark_form(text, expected):
     """mark_value for one way of reading the typed text."""
-    strict = mark_strict(text, expected)
-    if strict["ok"]:
-        return strict
-    named = mark_strict(unnamed(text), expected)
-    if named["ok"]:
-        return named
-    if word_value(text, expected) or word_value(unnamed(text), expected):
-        return OK
+    whole = mark_one(text, expected)
+    if whole["ok"] or type(expected) not in (list, tuple, set, frozenset, dict):
+        return whole
     pieces = split_top(text)
-    if len(pieces) > 1 or type(expected) is dict:
-        if type(expected) in (list, tuple) and len(pieces) == len(expected):
-            marks = [mark_piece(p, e) for p, e in zip(pieces, expected)]
-            if all(m["ok"] for m in marks):
-                return OK
-            # `07, 15` for ('07', '15'): the characters are right, the type is not.
-            if all(
-                m["ok"] or (isinstance(e, str) and unnamed(p) == e)
-                for m, p, e in zip(marks, pieces, expected)
-            ):
-                return {
-                    "ok": False,
-                    "valid": True,
-                    "message": "The characters are right, but Python has strings here: write them in quotes",
-                }
-        if type(expected) in (set, frozenset) and mark_set(pieces, expected):
+    if type(expected) in (list, tuple):
+        if len(pieces) != len(expected):
+            # Values with only spaces between them: `(0, 1) (1, 2)`, `yes no yes`.
+            pieces = split_top(text, re.compile(r"\s+"))
+        if len(pieces) < 2 or len(pieces) != len(expected):
+            return whole
+        marks = [mark_piece(p, e) for p, e in zip(pieces, expected)]
+        if all(m["ok"] for m in marks):
             return OK
-        if type(expected) is dict and pieces and mark_dict(pieces, expected):
+        # `07, 15` for ('07', '15'): the characters are right, the type is not.
+        if all(
+            m["ok"] or (isinstance(e, str) and unnamed(p) == e)
+            for m, p, e in zip(marks, pieces, expected)
+        ):
+            return {
+                "ok": False,
+                "valid": True,
+                "message": "The characters are right, but Python has strings here: write them in quotes",
+            }
+    elif type(expected) is dict:
+        if pieces and mark_dict(pieces, expected):
             return OK
-    return strict if strict["valid"] or not named["valid"] else named
+    elif len(pieces) > 1 and mark_set(pieces, expected):
+        return OK
+    return whole
 
 
 def mark_value(typed_text, expected):
     """One typed checkpoint answer against its expected value: {ok, valid, message?}. Besides a
-    Python value it takes the value as people write it in words: `count = 2`, a tuple or list
-    as `i = 3, count = 2`, `5 and 3` or `<module>, report, spread`, a set or dict without its
-    braces, `yes` for True, `three` for 3, wrapped in backticks or after `the`, and followed by
-    an explanation after a colon."""
+    Python value it takes the value as people write it in words: `count = 2`, a number with its
+    unit or working, yes or no with a reason, a tuple or list as `i = 3, count = 2`, `5 and 3`
+    or `<module> -> report`, a set or dict without its braces, a string without its quotes,
+    `three` for 3, wrapped in backticks or after `the`, and followed by an explanation. Every
+    value must still be there, in order and of the right type."""
     text = typed_text.strip()
-    first = None
     forms = (text, plain(text), tidy(text), head(text), plain(head(text)), tidy(head(text)))
-    for form in dict.fromkeys(forms):
-        if form == "":
-            continue
-        marked = mark_form(form, expected)
-        if marked["ok"]:
-            return marked
-        first = first or marked
-    return first or mark_form(text, expected)
+    return best([mark_form(f, expected) for f in dict.fromkeys(forms) if f] or [NO_VALUE])
+
+
+# A call stack may also be written `module > run > lend`.
+STACK_SEPARATOR = re.compile(rf"{SEPARATOR.pattern}|\s*>\s*")
+
+
+def is_stack(v):
+    return type(v) is list and v[:1] == ["<module>"]
+
+
+def mark_stack(typed_text, stacks):
+    """A call stack as people write one: `main.py -> Alarm.report() -> sound`. `stacks` are the
+    lists the check takes. A class in front of a name counts only where one of them has it."""
+    typed = split_top(plain(typed_text).replace("<module>", "module"), STACK_SEPARATOR)
+    names = [re.sub(r"\(.*\)$", "", tidy(p)) for p in typed]
+    if len(names) != len(stacks[0]) or not MODULE_FRAME.match(names[0]):
+        return False
+    for name, frames in zip(names[1:], list(zip(*stacks))[1:]):
+        qualified = any("." in f for f in frames)
+        if name not in frames and (qualified and "." in name or name.split(".")[-1] not in frames):
+            return False
+    return True
 
 
 def mark_accepted(typed_text, value):
@@ -791,10 +923,10 @@ def values_job(job):
         expected, *accept = [eval(e, scope) for e in [item["expected"], *item.get("accept", [])]]
         marks = [mark_value(item["typed"], expected)]
         marks += [mark_accepted(item["typed"], a) for a in accept]
-        out.append(
-            next((m for m in marks if m["ok"]), None)
-            or next((m for m in marks if m["valid"]), marks[0])
-        )
+        stacks = [v for v in (expected, *accept) if is_stack(v)]
+        if stacks and mark_stack(item["typed"], stacks):
+            marks.append(OK)
+        out.append(best(marks))
     return {"results": out}
 
 

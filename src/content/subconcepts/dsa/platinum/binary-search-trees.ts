@@ -202,19 +202,13 @@ export default {
           check: { kind: "runs", line: 22, when: "x == 20", expected: 3 },
         },
         {
-          question: "Which node is 20 attached to, and on which side?",
+          question: "Give the value of the node 20 is attached to, then `left` or `right`.",
           answer: "The left side of 23.",
           check: {
             kind: "value",
-            expr: "root.left.right.left.val",
-            expected: "20",
-            accept: [
-              "(23, 'left')",
-              "('left', 23)",
-              "'left of 23'",
-              "'left child of 23'",
-              "'left side of 23'",
-            ],
+            expr: '(root.left.right.val, "left" if root.left.right.left is not None else "right")',
+            expected: '(23, "left")',
+            accept: ["('left', 23)", "'left of 23'", "'left child of 23'", "'left side of 23'"],
           },
         },
         {
@@ -228,7 +222,8 @@ export default {
           },
         },
         {
-          question: "For a tree of height h, how many comparisons can one search make at most?",
+          question:
+            "For a tree of height h, counted in edges from the root to the deepest node, how many comparisons can one search make at most?",
           answer:
             "h + 1, one per level, because each comparison sends the search into one child and never back. That is O(h) for search and insert alike.",
           check: { kind: "judged" },
@@ -288,7 +283,7 @@ export default {
         },
         {
           question:
-            "For n keys inserted in increasing order, give the height, the cost of one search, and the cost of building the tree.",
+            "For n keys inserted in increasing order, give the height counted in edges, the cost of one search, and the cost of building the tree.",
           answer:
             "The tree is a chain of height n - 1, so a search is O(n). Building it takes 0 + 1 + ... + (n - 1) = n(n - 1) / 2 comparisons, O(n squared).",
           check: { kind: "judged" },
@@ -771,62 +766,154 @@ export default {
       ],
     },
     {
-      id: "skip-or-scan",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["prune", "search-cost"],
+      id: "everyone-behind-me",
+      type: "scenario",
+      title: "The players behind you",
+      subskills: ["prune", "inorder-sorted"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it, and say whether the tree's order lets the walk skip subtrees.",
+        "A game keeps the scores of its players in a binary search tree. The scores are all different.",
+        "Write `scores_below(root, score)`, which shows a player who is behind them. It returns a list of every score in the tree that is lower than `score`, highest first. `score` itself is never in the list, and it may or may not be in the tree. When there is no lower score, or the tree is empty (`None`), return `[]`.",
+        "The real tree is large, so do not read parts of it that cannot matter. A hidden test uses a tree of 63 nodes and a `score` with only three scores below it. It counts how often your code reads a `left` or a `right`, and allows at most 60 reads.",
       ],
-      statements: [
+      starter: withNode(py`
+        def scores_below(root, score):
+            pass
+      `),
+      tests: [
+        { call: "scores_below(None, 10)", expected: "[]" },
         {
-          text: "Member ids are kept in a binary search tree. The door scanner asks whether one id is a member.",
-          answer: "Binary search trees: one path, no full walk",
-          subconcept: "dsa.binary-trees.binary-search-trees",
-          why: '"Binary search tree" with one lookup: each comparison rules out a subtree, O(h).',
+          setup: "t = Node(52, Node(24, Node(13), Node(37)), Node(78, Node(61), Node(90)))",
+          call: "scores_below(t, 61)",
+          expected: "[52, 37, 24, 13]",
         },
         {
-          text: "A leaderboard stored as a binary search tree must be printed with the scores as values in sorted order.",
-          answer: "Binary search trees: inorder walk",
-          subconcept: "dsa.binary-trees.binary-search-trees",
-          why: '"Values in sorted order" from a binary search tree is its inorder list, with no sort needed. Every node is printed, so nothing is skipped.',
+          setup: "t = Node(52, Node(24, Node(13), Node(37)), Node(78, Node(61), Node(90)))",
+          call: "scores_below(t, 40)",
+          expected: "[37, 24, 13]",
         },
         {
-          text: "A binary search tree holds a market's prices. The analyst wants the k-th smallest price above £50.",
-          answer: "Binary search trees: inorder from 50, stop after k",
-          subconcept: "dsa.binary-trees.binary-search-trees",
-          why: '"K-th smallest" in a binary search tree reads the inorder order, and everything left of the path to 50 can be skipped.',
+          setup: "t = Node(52, Node(24, Node(13), Node(37)), Node(78, Node(61), Node(90)))",
+          call: "(scores_below(t, 13), scores_below(t, 200))",
+          expected: "([], [90, 78, 61, 52, 37, 24, 13])",
         },
         {
-          text: "Event dates live in a binary search tree. Count the events within the range of the summer holidays.",
-          answer: "Binary search trees: skip subtrees outside the range",
-          subconcept: "dsa.binary-trees.binary-search-trees",
-          why: '"Within the range": a node outside the range rules out one of its subtrees.',
+          setup: py`
+            reads = [0]
+
+            class Counted(Node):
+                @property
+                def left(self):
+                    reads[0] += 1
+                    return self._left
+
+                @left.setter
+                def left(self, v):
+                    self._left = v
+
+                @property
+                def right(self):
+                    reads[0] += 1
+                    return self._right
+
+                @right.setter
+                def right(self, v):
+                    self._right = v
+
+            def build(lo, hi):
+                if lo > hi:
+                    return None
+                mid = (lo + hi) // 2
+                return Counted(mid, build(lo, mid - 1), build(mid + 1, hi))
+
+            t = build(1, 63)
+            reads[0] = 0
+          `,
+          call: "(scores_below(t, 4), reads[0] <= 60)",
+          expected: "([3, 2, 1], True)",
+        },
+      ],
+      reference: withNode(py`
+        def scores_below(root, score):
+            if root is None:
+                return []
+            if root.val >= score:
+                return scores_below(root.left, score)
+            return scores_below(root.right, score) + [root.val] + scores_below(root.left, score)
+      `),
+      alsoAccepted: [
+        withNode(py`
+          def scores_below(root, score):
+              found = []
+
+              def walk(node):
+                  if node is None:
+                      return
+                  walk(node.left)
+                  if node.val < score:
+                      found.append(node.val)
+                      walk(node.right)
+
+              walk(root)
+              return found[::-1]
+        `),
+        withNode(py`
+          def scores_below(root, score):
+              found = []
+              todo = [root]
+              while todo:
+                  node = todo.pop()
+                  if node is None:
+                      continue
+                  todo.append(node.left)
+                  if node.val < score:
+                      found.append(node.val)
+                      todo.append(node.right)
+              return sorted(found, reverse=True)
+        `),
+      ],
+      wrong: [
+        {
+          why: "Walks the whole tree and filters, which gives the right scores but reads all 126 child links of the counted tree.",
+          code: withNode(py`
+            def scores_below(root, score):
+                if root is None:
+                    return []
+                here = [root.val] if root.val < score else []
+                return scores_below(root.right, score) + here + scores_below(root.left, score)
+          `),
         },
         {
-          text: "Users insert words into a binary search tree in any order they like. Report the height the tree has reached.",
-          answer: "DFS return values: every node is needed",
-          subconcept: "dsa.binary-trees.dfs-return-values",
-          why: '"Height" depends on the shape, not the order of the values, so the walk must visit every node, DSA-P2.2.',
+          why: "Goes left before right, so the scores come out lowest first.",
+          code: withNode(py`
+            def scores_below(root, score):
+                if root is None:
+                    return []
+                if root.val >= score:
+                    return scores_below(root.left, score)
+                return scores_below(root.left, score) + [root.val] + scores_below(root.right, score)
+          `),
         },
         {
-          text: "After a day of inserts, a binary search tree of prices feels slow. Report whether it is still balanced.",
-          answer: "DFS return values: every node is needed",
-          subconcept: "dsa.binary-trees.dfs-return-values",
-          why: '"Balanced" needs both heights at every node, which the ordering rule says nothing about, DSA-P2.2.',
+          why: "Skips the wrong side: below a node that is too high it goes right, where every score is higher still, and loses the low ones on the left.",
+          code: withNode(py`
+            def scores_below(root, score):
+                if root is None:
+                    return []
+                if root.val >= score:
+                    return scores_below(root.right, score)
+                return scores_below(root.right, score) + [root.val] + scores_below(root.left, score)
+          `),
         },
         {
-          text: "For a debugging screen, print a binary search tree level by level.",
-          answer: "Level-order BFS: every node is needed",
-          subconcept: "dsa.binary-trees.level-order-bfs",
-          why: '"Level by level" is a queue over the whole tree, DSA-P2.6.',
-        },
-        {
-          text: "A binary search tree stores stock levels. List each root-to-leaf path whose sum along the path is over 100.",
-          answer: "DFS passing values down: every path is needed",
-          subconcept: "dsa.binary-trees.dfs-passing-values-down",
-          why: '"Root-to-leaf path" and "sum along the path" pass a total down; the ordering rule does not tell you which paths go over 100, DSA-P2.3.',
+          why: "Keeps a score equal to `score`, so the player is listed as behind themselves.",
+          code: withNode(py`
+            def scores_below(root, score):
+                if root is None:
+                    return []
+                if root.val > score:
+                    return scores_below(root.left, score)
+                return scores_below(root.right, score) + [root.val] + scores_below(root.left, score)
+          `),
         },
       ],
     },

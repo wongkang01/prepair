@@ -19,7 +19,7 @@ type ItemCategory = Exclude<GamePartCategory, "defence">;
 
 /**
  * Which part of a game an item can be. DSA: traces and predicts trace, trigger drills name
- * triggers, implement drills and code exercises are coding problems. System design: request and
+ * triggers and scenario drills code them, implement drills and code exercises are coding problems. System design: request and
  * timeline tables trace, trigger drills and multiple choice name triggers, structured questions
  * are the coding part. Written exercises, artefact tables and design questions are not used.
  */
@@ -34,7 +34,7 @@ export function categoryOf(item: ContentItem): ItemCategory | null {
     case "multipleChoice":
       return "trigger";
     case "code":
-      return "coding";
+      return item.scenario ? "trigger" : "coding";
     case "form":
       return item.ref.section === "structured" ? "coding" : null;
     case "written":
@@ -59,10 +59,10 @@ export function candidates(subconcepts: readonly Subconcept[]): Candidate[] {
   );
 }
 
-const codeLines = (program: Program): number =>
+const codeLines = (program: Program): string[] =>
   (typeof program === "string" ? [program] : program.map((file) => file.code))
     .flatMap((code) => code.split("\n"))
-    .filter((line) => line.trim() !== "").length;
+    .filter((line) => line.trim() !== "");
 
 /**
  * Seconds a player at the item's level is expected to spend on it, from its size: the lines of
@@ -72,9 +72,9 @@ const codeLines = (program: Program): number =>
 export function itemSeconds(item: ContentItem): number {
   switch (item.kind) {
     case "trace":
-      return 5 * codeLines(item.program) + 30 * item.checkpoints.length;
+      return 5 * codeLines(item.program).length + 30 * item.checkpoints.length;
     case "predict":
-      return 5 * codeLines(item.program) + 40 * (1 + item.followUps.length);
+      return 5 * codeLines(item.program).length + 40 * (1 + item.followUps.length);
     case "trigger":
       return 20 * item.statements.length;
     case "multipleChoice":
@@ -88,8 +88,12 @@ export function itemSeconds(item: ContentItem): number {
       );
       return row * item.table.rows.length;
     }
-    case "code":
-      return 90 + 25 * codeLines(item.reference);
+    case "code": {
+      // The starter is read; only the reference's other lines are written.
+      const starter = codeLines(item.starter);
+      const written = codeLines(item.reference).filter((line) => !starter.includes(line));
+      return 90 + 5 * starter.length + 25 * written.length;
+    }
     case "form":
       return 60 + 75 * item.form.fields.length;
     case "written":
@@ -104,7 +108,7 @@ export function itemSeconds(item: ContentItem): number {
 export const PLACEMENT_FILL = 0.8;
 /** The most of a placement probe's time its coding item may be estimated to take. */
 const PLACEMENT_CODING_SHARE = 0.5;
-/** A probe's trace and trigger slots after its coding item, repeated while anything fits. */
+/** A probe's slots after its first trigger and its coding item, repeated while anything fits. */
 const PLACEMENT_SLOTS = ["trace", "trigger", "trace"] as const;
 
 /** A small seeded generator (mulberry32), so a game's items follow from its seed alone. */
@@ -160,8 +164,9 @@ export type Plan =
  * the tier has none), and the oral defence is about it.
  *
  * A placement probe draws on the tier alone and is sized to its time (PLACEMENT_MINUTES) by
- * itemSeconds: one coding item of at most PLACEMENT_CODING_SHARE of the time, then trace and
- * trigger items in the order of PLACEMENT_SLOTS, each one that still fits, until one does not.
+ * itemSeconds: a trigger item, so that a scenario drill still has room, one coding item of at most
+ * PLACEMENT_CODING_SHARE of the time, then trace and trigger items in the order of
+ * PLACEMENT_SLOTS, each one that still fits, until one does not.
  * Every probe has a trace, a trigger and a coding item: where none fits, the shortest is taken.
  */
 export function planGame(
@@ -202,7 +207,7 @@ export function planGame(
     return exercises.length > 0 ? exercises : coding;
   };
   /**
-   * A probe's items: one coding item, then whatever trace and trigger items still fit `seconds`.
+   * A probe's items: a trigger item, one coding item, then whatever still fits `seconds`.
    * Until a category has its first item, time for its shortest one is kept back.
    */
   const probe = (seconds: number): Record<ItemCategory, Candidate[]> => {
@@ -236,6 +241,7 @@ export function planGame(
       left -= itemSeconds(item.item);
       return true;
     };
+    add("trigger");
     add("coding", (seconds / PLACEMENT_FILL) * PLACEMENT_CODING_SHARE);
     // Slot after slot until a whole round of them finds nothing that fits.
     for (let slot = 0, misses = 0; misses < PLACEMENT_SLOTS.length; slot++) {
@@ -321,6 +327,20 @@ function answerText(answer: Answer | null): string {
   return JSON.stringify(answer);
 }
 
+/** The subskills an item is graded on; all of its subconcept's when it names none. */
+function testedSubskills({ subconcept, item }: Candidate) {
+  const ids = new Set(itemSubskills(subconcept, item.ref));
+  return subconcept.rubric.subskills.filter((x) => ids.size === 0 || ids.has(x.id));
+}
+
+/**
+ * Questions on the skills a coding part tests, each with a strong answer, for the review of its
+ * oral defence: the defence's own questions are about the player's code, so none has a recorded
+ * answer.
+ */
+export const defenceExamples = (coding: Candidate): { question: string; answer: string }[] =>
+  testedSubskills(coding).map((x) => ({ question: x.opening, answer: x.level4 }));
+
 /**
  * The oral defence of a coding part, as a written item: the subconcept's defence questions, one
  * point each, answered about the player's own solution. With the coding answer (for the judge),
@@ -333,8 +353,6 @@ export function defenceItem(
   codingAnswer?: Answer | null,
 ): ContentItem {
   const s = coding.subconcept;
-  const ids = new Set(itemSubskills(s, coding.item.ref));
-  const subskills = s.rubric.subskills.filter((x) => ids.size === 0 || ids.has(x.id));
   const questions = s.defence.slice(0, 3);
   const asks = [
     `Defend your answer to part ${codingPart + 1} as you would to an interviewer, in writing.`,
@@ -351,7 +369,8 @@ export function defenceItem(
             `The player's answer to it:\n${answerText(codingAnswer)}`,
             ...asks,
             "For context only, what level 4 sounds like on the subskills this item tests:",
-            ...subskills.map((x) => `- ${x.statement} ${x.level4}`),
+            ...testedSubskills(coding).map((x) => `- ${x.statement} ${x.level4}`),
+            "In the feedback, give the right answer to each question the player missed or got wrong, in one sentence each.",
           ],
     kind: "written",
     looksFor: questions.map(
@@ -360,13 +379,13 @@ export function defenceItem(
   };
 }
 
-/** "Trace 2", "Triggers 1", "Problem", "Oral defence": a part's title, with no label. */
+/** "Trace 2", "Scenarios 1", "Problem", "Oral defence": a part's title, with no label. */
 export function partTitle(parts: readonly GamePart[], index: number): string {
   const part = parts[index];
   if (!part) return "";
   const names: Record<GamePartCategory, string> = {
     trace: "Trace",
-    trigger: "Triggers",
+    trigger: "Scenarios",
     coding: "Problem",
     defence: "Oral defence",
   };

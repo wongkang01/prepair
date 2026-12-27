@@ -274,7 +274,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "After line 3, what are `a` and `b`, and are they the same list?",
+          question:
+            "After line 3, what are `a` and `b`, and are they the same list? Give the lists, then yes or no.",
           answer:
             "`a` is `[1, 2, 3]` and `b` is `[1, 2]`. They are different lists: `+` built a new one and only `a` moved to it.",
           check: {
@@ -285,7 +286,8 @@ export default {
           },
         },
         {
-          question: "After line 6, what is `b`, and is `c` still the same list as `b`?",
+          question:
+            "After line 6, what is `b`, and is `c` still the same list as `b`? Give the list, then yes or no.",
           answer:
             "`b` is `[1, 2, 4]`, and `c is b` is True. On a list, `+=` extends the list in place instead of building a new one.",
           check: {
@@ -527,7 +529,8 @@ export default {
           },
         },
         {
-          question: "What are `log` and `view` just after line 6 runs, and are they the same list?",
+          question:
+            "What are `log` and `view` just after line 6 runs, and are they the same list? Give the lists, then yes or no.",
           answer: "Both are `[0, 10]`, but they are now two separate lists.",
           check: {
             kind: "value",
@@ -702,62 +705,168 @@ export default {
       ],
     },
     {
-      id: "is-it-aliasing",
-      type: "trigger",
-      title: "Is this bug aliasing?",
+      id: "basket-and-menus",
+      type: "scenario",
+      title: "Old prices and two menus",
       subskills: ["two-names", "caller-sees"],
       prompt: [
-        "Each statement describes a bug report, shown without a label.",
-        "Say whether the bug is aliasing, or what it is instead, and give the words that decided it.",
+        "Both functions in the starter run without an error, but neither gives the right result. Fix them.",
+        "`apply_offer(basket, off)`: `basket` is a list of prices in pence. Take `off` pence from every price in the caller's own list, and return a list of the prices as they were before the offer, so that it can be undone. No price is lower than `off`.",
+        "`two_menus(dishes, lunch_extra, dinner_extra)`: a cafe serves the same dishes at lunch and at dinner, and adds one extra dish to the end of each menu. Return the two menus as `(lunch, dinner)`, each a list. `dishes` must stay as it was.",
       ],
-      statements: [
+      starter: py`
+        def apply_offer(basket, off):
+            before = basket
+            for i in range(len(basket)):
+                basket[i] = basket[i] - off
+            return before
+
+
+        def two_menus(dishes, lunch_extra, dinner_extra):
+            lunch = dishes
+            dinner = dishes
+            lunch.append(lunch_extra)
+            dinner.append(dinner_extra)
+            return lunch, dinner
+      `,
+      tests: [
         {
-          text: "A shop keeps a copy of the basket before applying offers, so it can undo them. After the offers run, the saved copy has the offers in it too.",
-          answer: "Aliasing: the saved basket is the same list",
-          subconcept: "dsa.sequences.mutability-and-aliasing",
-          why: '"A copy of" that changes along with the original means it was never a copy: `saved = basket` added a name. `basket[:]` would have copied it.',
+          setup: "b = [100, 250]\nold = apply_offer(b, 10)",
+          call: "(old, b)",
+          expected: "([100, 250], [90, 240])",
+        },
+        { setup: "b = []\nold = apply_offer(b, 5)", call: "(old, b)", expected: "([], [])" },
+        {
+          call: 'two_menus(["soup", "pie"], "salad", "curry")',
+          expected: "(['soup', 'pie', 'salad'], ['soup', 'pie', 'curry'])",
         },
         {
-          text: "A helper that should only print a summary of a to-do list leaves the list modified inside the function: the two items it showed last are gone afterwards.",
-          answer: "Aliasing through a parameter",
-          subconcept: "dsa.sequences.mutability-and-aliasing",
-          why: '"Modified inside the function" and seen outside it means the parameter reached the caller\'s list and the helper mutated it, for example with `pop`.',
+          setup: 'd = ["soup"]\ntwo_menus(d, "salad", "curry")',
+          call: "d",
+          expected: "['soup']",
+        },
+        { call: 'two_menus([], "tart", "stew")', expected: "(['tart'], ['stew'])" },
+      ],
+      reference: py`
+        def apply_offer(basket, off):
+            before = basket[:]
+            for i in range(len(basket)):
+                basket[i] = basket[i] - off
+            return before
+
+
+        def two_menus(dishes, lunch_extra, dinner_extra):
+            return dishes + [lunch_extra], dishes + [dinner_extra]
+      `,
+      alsoAccepted: [
+        py`
+          def apply_offer(basket, off):
+              before = list(basket)
+              for i in range(len(basket)):
+                  basket[i] = basket[i] - off
+              return before
+
+
+          def two_menus(dishes, lunch_extra, dinner_extra):
+              lunch = dishes[:]
+              dinner = dishes[:]
+              lunch.append(lunch_extra)
+              dinner.append(dinner_extra)
+              return lunch, dinner
+        `,
+        py`
+          def apply_offer(basket, off):
+              before = []
+              for i in range(len(basket)):
+                  before.append(basket[i])
+                  basket[i] = basket[i] - off
+              return before
+
+
+          def two_menus(dishes, lunch_extra, dinner_extra):
+              lunch = []
+              dinner = []
+              for dish in dishes:
+                  lunch.append(dish)
+                  dinner.append(dish)
+              lunch.append(lunch_extra)
+              dinner.append(dinner_extra)
+              return lunch, dinner
+        `,
+      ],
+      wrong: [
+        {
+          why: "Lowers the prices in a copy, so the old prices come back but the caller's basket never gets the offer.",
+          code: py`
+            def apply_offer(basket, off):
+                before = basket
+                basket = basket[:]
+                for i in range(len(basket)):
+                    basket[i] = basket[i] - off
+                return before
+
+
+            def two_menus(dishes, lunch_extra, dinner_extra):
+                lunch = dishes[:]
+                dinner = dishes[:]
+                lunch.append(lunch_extra)
+                dinner.append(dinner_extra)
+                return lunch, dinner
+          `,
         },
         {
-          text: "A function that adds tax gives back the right totals, but every report run after it shows taxed prices too: it changes the original prices list.",
-          answer: "Aliasing through a parameter",
-          subconcept: "dsa.sequences.mutability-and-aliasing",
-          why: '"Changes the original" after a call means the function wrote into the list it was given instead of building a new one.',
+          why: "Copies the basket after the loop, when the old prices are already gone.",
+          code: py`
+            def apply_offer(basket, off):
+                for i in range(len(basket)):
+                    basket[i] = basket[i] - off
+                before = basket[:]
+                return before
+
+
+            def two_menus(dishes, lunch_extra, dinner_extra):
+                lunch = dishes[:]
+                dinner = dishes[:]
+                lunch.append(lunch_extra)
+                dinner.append(dinner_extra)
+                return lunch, dinner
+          `,
         },
         {
-          text: "In a game, putting a sword in the chest also puts it in the player's bag. The tester asks whether the chest and the bag are the same object.",
-          answer: "Aliasing: two names, one list",
-          subconcept: "dsa.sequences.mutability-and-aliasing",
-          why: '"Same object" is the question `chest is bag` answers. A change through one name showing through the other means it is True.',
+          why: "Makes one copy and gives it two names, so both menus end with both extra dishes.",
+          code: py`
+            def apply_offer(basket, off):
+                before = basket[:]
+                for i in range(len(basket)):
+                    basket[i] = basket[i] - off
+                return before
+
+
+            def two_menus(dishes, lunch_extra, dinner_extra):
+                lunch = dishes[:]
+                dinner = lunch
+                lunch.append(lunch_extra)
+                dinner.append(dinner_extra)
+                return lunch, dinner
+          `,
         },
         {
-          text: "Code that should replace the character at position 0 of a username crashes with a TypeError.",
-          answer: "Not aliasing: a string cannot change (DSA-B2.2)",
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Character at position" of a string cannot be assigned, DSA-B2.2: build a new string instead. No second name is involved.',
-        },
-        {
-          text: "A tennis club's phone book should look up by name any member's number. Asking for someone who never joined stops the whole program.",
-          answer: "Not aliasing: a missing key needs `get` (DSA-B4.1)",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Look up by name" is a dictionary, DSA-B4.1, and `book[name]` raises `KeyError` for a name that is not a key. No second name shares a list. Accept "not this, the name is not in the phone book".',
-        },
-        {
-          text: "A helper prints the right total on screen, but when the caller stores what it returns, the name holds None.",
-          answer: "Not this: needs `return` instead of `print` (DSA-B3.1)",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Prints" against "returns" is DSA-B3.1: the value was shown but never handed back. Accept "not this, the function does not hand its answer back".',
-        },
-        {
-          text: "A weekly sales total works for some inputs, but whenever Sunday had sales the total comes out short by exactly Sunday's amount.",
-          answer: "Not this: needs the loop's last turn traced (DSA-B3.2)",
-          subconcept: "dsa.functions.reading-errors",
-          why: '"Works for some inputs" and a missing last day point to an off-by-one loop bound, DSA-B3.2. No list is shared. Accept "not this, the loop stops one too early".',
+          why: "Copies the dishes for lunch only, so the two menus are right but `dishes` gains the dinner dish.",
+          code: py`
+            def apply_offer(basket, off):
+                before = basket[:]
+                for i in range(len(basket)):
+                    basket[i] = basket[i] - off
+                return before
+
+
+            def two_menus(dishes, lunch_extra, dinner_extra):
+                lunch = dishes[:]
+                dinner = dishes
+                lunch.append(lunch_extra)
+                dinner.append(dinner_extra)
+                return lunch, dinner
+          `,
         },
       ],
     },
@@ -1215,7 +1324,6 @@ export default {
         "`sort` mutates the list in place; it does not rebind `b`, so every name that refers to the list sees the new order.",
         "A copy first, `b = a[:]` or `b = list(a)`, then `b.sort()`, leaves `a` alone.",
         "`sorted(a)` builds a new sorted list and leaves `a` alone (DSA-S1.3); accept it as one of the two ways.",
-        "Contrast with rebinding: `b = b + [x]` would have moved only `b`.",
       ],
     },
   ],

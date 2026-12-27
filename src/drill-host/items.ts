@@ -43,6 +43,8 @@ export type ContentItem =
     })
   | (Base & {
       kind: "code";
+      /** A scenario drill: games use it like a trigger drill, not as their coding problem. */
+      scenario: boolean;
       starter: Program;
       forbidden: string[];
       tests: HiddenTest[];
@@ -52,7 +54,13 @@ export type ContentItem =
     })
   | (Base & {
       kind: "trigger";
-      statements: { text: string; answer: string; subconcept: string; why: string }[];
+      statements: {
+        text: string;
+        answer: string;
+        accept?: string[] | undefined;
+        subconcept: string;
+        why: string;
+      }[];
     })
   | (Base & {
       kind: "table";
@@ -64,10 +72,8 @@ export type ContentItem =
   | (Base & {
       kind: "form";
       form: z.output<typeof FormSchema>;
-      /** What the judge looks for: the structured question's list, or a design form's rubric. */
+      /** What the judge looks for. Shown after submission. */
       looksFor: string[];
-      /** Released after submission: structured questions' looksFor is shown, a rubric is not. */
-      revealLooksFor: boolean;
       link: { title: string; url: string } | null;
     })
   | (Base & { kind: "written"; looksFor: string[] });
@@ -79,6 +85,14 @@ export type ContentItem =
  */
 function followUpAsks(question: string): FollowUpView["asks"] {
   return /\bwhat\b[^?]*\?|\bgive the (new )?output\b/i.test(question) ? "outcome" : "edit";
+}
+
+/**
+ * How many lines a follow-up's edit may put in place of one: three more than the recorded change,
+ * so that another way of writing it fits, but not another program.
+ */
+export function editLines(recorded: string): number {
+  return recorded.split("\n").length + 3;
 }
 
 function withAsks<F extends { question: string }>(followUps: F[]) {
@@ -108,8 +122,9 @@ export function contentItems(s: Subconcept): ContentItem[] {
       if (d.type === "trace") items.push({ ...base, kind: "trace", ...d });
       else if (d.type === "predict") {
         items.push({ ...base, kind: "predict", ...d, followUps: withAsks(d.followUps) });
-      } else if (d.type === "implement") items.push({ ...base, kind: "code", ...d });
-      else items.push({ ...base, kind: "trigger", statements: d.statements });
+      } else if (d.type === "implement" || d.type === "scenario") {
+        items.push({ ...base, kind: "code", scenario: d.type === "scenario", ...d });
+      } else items.push({ ...base, kind: "trigger", statements: d.statements });
     }
     for (const e of s.exercises) {
       const base = {
@@ -120,7 +135,7 @@ export function contentItems(s: Subconcept): ContentItem[] {
       if (e.kind === "trace") items.push({ ...base, ...e, kind: "trace" });
       else if (e.kind === "predict") {
         items.push({ ...base, ...e, kind: "predict", followUps: withAsks(e.followUps) });
-      } else if (e.kind === "code") items.push({ ...base, ...e, kind: "code" });
+      } else if (e.kind === "code") items.push({ ...base, ...e, kind: "code", scenario: false });
       else items.push({ ...base, kind: "written", looksFor: e.judgeLooksFor });
     }
     return items;
@@ -132,15 +147,15 @@ export function contentItems(s: Subconcept): ContentItem[] {
       prompt: d.prompt,
     };
     if (d.type === "trigger") items.push({ ...base, kind: "trigger", statements: d.statements });
-    else if (d.type === "implement") {
+    else {
       items.push({
         ...base,
         kind: "table",
         drill: d.type,
-        table: d.answer,
+        table: d.type === "implement" ? d.answer : d.table,
         markingNotes: d.markingNotes,
       });
-    } else items.push({ ...base, kind: "table", drill: d.type, table: d.table, markingNotes: [] });
+    }
   }
   const q = s.questions;
   const subskills = new Map(s.rubric.subskills.map((x) => [x.id, x]));
@@ -164,28 +179,19 @@ export function contentItems(s: Subconcept): ContentItem[] {
       kind: "form",
       form,
       looksFor: x.judgeLooksFor,
-      revealLooksFor: true,
       link: null,
     });
   }
   for (const x of q.design) {
     const form = forms.get(x.form);
     if (!form) continue;
-    // A design question has no list of its own: the judge marks each field on its subskills.
-    const looksFor = form.fields.flatMap((f) =>
-      f.subskills.flatMap((id) => {
-        const sk = subskills.get(id);
-        return sk ? [`${f.label}: ${sk.statement} A full answer sounds like: ${sk.level4}`] : [];
-      }),
-    );
     items.push({
       ref: { section: "design", id: x.id },
       title: x.id,
       prompt: [x.prompt],
       kind: "form",
       form,
-      looksFor,
-      revealLooksFor: false,
+      looksFor: x.judgeLooksFor,
       link: { title: x.link.title, url: x.link.url },
     });
   }
@@ -217,9 +223,7 @@ export function isJudged(item: ContentItem): boolean {
     case "trace":
       return item.checkpoints.some((c) => c.check.kind === "judged");
     case "trigger":
-      return (
-        asksForWords(item.prompt) && item.statements.some((st) => decidingPhrases(st).length === 0)
-      );
+      return asksForWords(item.prompt);
     case "table":
       return item.table.columns.some((c) => c.marking === "judged");
     case "form":
@@ -231,8 +235,9 @@ export function isJudged(item: ContentItem): boolean {
 }
 
 /**
- * The deciding words a trigger statement records: the phrases its `why` quotes that appear in
- * the statement itself, such as "seen before". Empty when the why quotes none of the text.
+ * The deciding words a trigger statement records, which are right without asking the judge: the
+ * phrases its `why` quotes that appear in the statement itself, such as "seen before". Empty when
+ * the why quotes none of the text.
  */
 export function decidingPhrases(statement: { text: string; why: string }): string[] {
   const text = statement.text.toLowerCase();
@@ -281,7 +286,7 @@ export function publicView(
                   question: f.question,
                   edit: { file: f.file ?? "main.py", line: f.line, replacement: f.replacement },
                 }
-              : { asks: "edit", question: f.question },
+              : { asks: "edit", question: f.question, lines: editLines(f.replacement) },
         ),
       };
     case "code":

@@ -247,19 +247,28 @@ export default {
           },
         },
         {
-          question: "When line 13 reads `self.fare` on `ana`'s first tap, where is `fare` found?",
+          question:
+            "When line 13 reads `self.fare` on `ana`'s first tap, is `fare` found on `ana` itself or on the class?",
           answer: "On the class `TravelCard`. No card has a `fare` attribute of its own.",
           check: {
             kind: "value",
             expr: "'fare' in vars(self)",
             expected: "False",
-            accept: ["'TravelCard'", "'class'", "'class TravelCard'", "'TravelCard class'"],
+            accept: [
+              "'TravelCard'",
+              "'class'",
+              "'class TravelCard'",
+              "'TravelCard class'",
+              "'class attribute'",
+              "'class variable'",
+              "'TravelCard.fare'",
+            ],
             at: { line: 13, when: "self.owner == 'ana'", hit: 1 },
           },
         },
         {
           question:
-            "What is the call stack when line 15 runs for `ben`, outermost first? Count the module as one.",
+            "What is the call stack when line 15 runs for `ben`, outermost first? Give the function names, separated by commas, starting with `module`.",
           answer:
             "The module, then `let_through` (with `self` as the gate), then `tap` (with `self` as `ben`).",
           check: {
@@ -277,7 +286,12 @@ export default {
             kind: "value",
             expr: "(self.owner, other.owner)",
             expected: "('ana', 'ben')",
-            accept: ["('__eq__', 'ana')", "('TravelCard.__eq__', 'ana')"],
+            accept: [
+              "('__eq__', 'ana')",
+              "('TravelCard.__eq__', 'ana')",
+              "('__eq__()', 'ana')",
+              "('TravelCard.__eq__()', 'ana')",
+            ],
             at: { line: 23 },
           },
         },
@@ -500,7 +514,7 @@ export default {
         },
         {
           question:
-            "What is the call stack the first time line 13 runs, outermost first? Count the module as one.",
+            "What is the call stack the first time line 13 runs, outermost first? Give the function names, separated by commas, starting with `module`.",
           answer: "The module, then `step`, then `note`.",
           check: {
             kind: "value",
@@ -1133,116 +1147,410 @@ export default {
       ],
     },
     {
-      id: "class-or-instance",
-      type: "trigger",
-      title: "Class attribute or instance attribute",
+      id: "library-loan",
+      type: "scenario",
+      title: "How long a loan lasts",
       subskills: ["class-vs-instance", "init-and-self"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say whether the value belongs on each instance or on the class, or what is needed instead, and give the words that decided it.",
+        "A library lends every book for the same number of days, and sometimes changes that number. Write the class `Loan`.",
+        "`Loan(day)` records a book borrowed on day number `day`, a whole number.",
+        "`loan.due()` returns the day number the book is due back: the day it was borrowed plus the number of days the library allows now. The library allows 21 days to begin with. It changes that with a line such as `Loan.days = 14`, and from then on `due()` uses the new number for every loan, including loans made before the change.",
+        "`loan.notes` is a list that starts empty. Staff add to it with lines such as `loan.notes.append('torn cover')`, and a note on one loan must not show up on any other.",
       ],
-      statements: [
+      starter: py`
+        class Loan:
+            def __init__(self, day):
+                pass
+
+            def due(self):
+                pass
+      `,
+      tests: [
+        { call: "Loan(100).due()", expected: "121" },
+        { setup: "a = Loan(3)\nb = Loan(40)", call: "(a.due(), b.due())", expected: "(24, 61)" },
+        { setup: "a = Loan(3)\nLoan.days = 14", call: "a.due()", expected: "17" },
         {
-          text: "In a savings app, each account has its own balance and its own list of payments.",
-          answer: "Instance attributes, set in `__init__`",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Each account has its own" means one value per object, so `self.balance` and `self.payments` are set in `__init__`.',
+          setup: "a = Loan(3)\nLoan.days = 14\nb = Loan(5)\nLoan.days = 30",
+          call: "(a.due(), b.due())",
+          expected: "(33, 35)",
+        },
+        { call: "Loan(1).notes", expected: "[]" },
+        {
+          setup: "a = Loan(3)\nb = Loan(4)\na.notes.append('torn cover')\nc = Loan(5)",
+          call: "(a.notes, b.notes, c.notes)",
+          expected: "(['torn cover'], [], [])",
+        },
+      ],
+      reference: py`
+        class Loan:
+            days = 21
+
+            def __init__(self, day):
+                self.day = day
+                self.notes = []
+
+            def due(self):
+                return self.day + self.days
+      `,
+      alsoAccepted: [
+        py`
+          class Loan:
+              def __init__(self, day):
+                  self.borrowed = day
+                  self.notes = list()
+
+              def due(self):
+                  return self.borrowed + Loan.days
+
+
+          Loan.days = 21
+        `,
+        py`
+          class Loan:
+              days = 21
+              notes = []
+
+              def __init__(self, day):
+                  self.start = day
+                  self.notes = []
+
+              def due(self):
+                  total = self.start
+                  total += Loan.days
+                  return total
+        `,
+      ],
+      wrong: [
+        {
+          why: "Gives every loan its own `days` in `__init__`, so a change made on `Loan` never reaches any loan.",
+          code: py`
+            class Loan:
+                def __init__(self, day):
+                    self.day = day
+                    self.days = 21
+                    self.notes = []
+
+                def due(self):
+                    return self.day + self.days
+          `,
         },
         {
-          text: "A library lends every book for the same number of days, shared by all instances of a loan, and a change to it must reach every loan at once.",
-          answer: "A class attribute",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Shared by all instances" is one value on the class, read through any loan.',
+          why: "Works out the due day once, when the loan is made, so loans made before a change keep the old one.",
+          code: py`
+            class Loan:
+                days = 21
+
+                def __init__(self, day):
+                    self.due_day = day + Loan.days
+                    self.notes = []
+
+                def due(self):
+                    return self.due_day
+          `,
         },
         {
-          text: "A game wants one running count of the enemies created so far, shared by all instances of `Enemy`.",
-          answer: "A class attribute, updated through the class name",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Shared by all instances" again. It must be changed as `Enemy.created += 1`, because `self.created += 1` would make a new attribute on one enemy.',
+          why: "Makes the list in the class body, so every loan shares one list of notes.",
+          code: py`
+            class Loan:
+                days = 21
+                notes = []
+
+                def __init__(self, day):
+                    self.day = day
+
+                def due(self):
+                    return self.day + self.days
+          `,
         },
         {
-          text: "Each pizza order has its own list of toppings, and adding olives to one order must not add them to any other.",
-          answer: "An instance attribute, a new list made in `__init__`",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Each order has its own" list. A list in the class body would be one list that every order appends to.',
-        },
-        {
-          text: "One thing must always be true of a pill organiser: no day's box ever holds more than four pills, whoever fills it.",
-          answer: "Not this: needs a check on every change to a box (DSA-S2.3)",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Must always be true" is an invariant that every change must keep, DSA-S2.3. Accept "not this, needs the count checked every time a box changes".',
-        },
-        {
-          text: "A sports car is a kind of car: it does everything a car does and also has a launch mode.",
-          answer: "Not this: needs inheritance (DSA-S2.4)",
-          subconcept: "dsa.object-oriented-programming.inheritance-and-overriding",
-          why: '"Is a kind of" is inheritance, DSA-S2.4. Accept "not this, needs one class built on another".',
-        },
-        {
-          text: "A helper that collects tags has a default argument for its list, and tags from earlier calls keep turning up in later ones.",
-          answer: "A mutable default argument (DSA-S1.1)",
-          subconcept: "dsa.python-in-depth.memory-model-and-call-frames",
-          why: '"Default argument" with values that pile up across calls is the one default list made when the function was defined, DSA-S1.1.',
+          why: "Stores the day on the class, so the last loan made changes the day of every earlier one.",
+          code: py`
+            class Loan:
+                days = 21
+                day = 0
+
+                def __init__(self, day):
+                    Loan.day = day
+                    self.notes = []
+
+                def due(self):
+                    return Loan.day + Loan.days
+          `,
         },
       ],
     },
     {
-      id: "which-special-method",
-      type: "trigger",
-      title: "Which special method",
-      subskills: ["repr-and-eq", "lt-and-sort", "eq-and-hash"],
+      id: "app-versions",
+      type: "scenario",
+      title: "A list of app versions",
+      subskills: ["repr-and-eq", "lt-and-sort"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Name the special method the class needs, or what is needed instead, and the words that decided it.",
+        "An app store keeps the versions of an app as `Version` objects. `Version(1, 10)` has `major` 1 and `minor` 10, both whole numbers. The starter stores them. Add what the class needs for these two things to work.",
+        "A version shows as its two numbers with a dot between them, both on its own and inside a list. `print(Version(1, 10))` shows `1.10`, and `print([Version(1, 10), Version(2, 0)])` shows `[1.10, 2.0]`.",
+        "`sorted(versions)` gives the oldest version first. The version with the lower `major` is older. When the majors are equal, the one with the lower `minor` is older, so 1.2 is older than 1.10.",
       ],
-      statements: [
+      starter: py`
+        class Version:
+            def __init__(self, major, minor):
+                self.major = major
+                self.minor = minor
+      `,
+      tests: [
+        { call: "str(Version(1, 10))", expected: "'1.10'" },
+        { call: "str([Version(1, 10), Version(2, 0)])", expected: "'[1.10, 2.0]'" },
         {
-          text: "When a test fails, the log shows an `Order` as an unreadable address. Print the object nicely, as the order number and its state.",
-          answer: "`__repr__`",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Print the object nicely" is `__repr__`, which lists, dicts, logs and `print` all fall back on.',
+          call: "[(v.major, v.minor) for v in sorted([Version(2, 0), Version(1, 10), Version(1, 2)])]",
+          expected: "[(1, 2), (1, 10), (2, 0)]",
         },
         {
-          text: "Compare two objects of the `Colour` class: two colours made from the same red, green and blue values must count as equal.",
-          answer: "`__eq__`",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Compare two objects" by their values replaces the default identity test with `__eq__`.',
+          call: "[(v.major, v.minor) for v in sorted([Version(10, 1), Version(9, 1200), Version(9, 3)])]",
+          expected: "[(9, 3), (9, 1200), (10, 1)]",
         },
         {
-          text: "Sort these objects: `sorted(versions)` must give version 1.2 before 1.10 and 1.10 before 2.0.",
-          answer: "`__lt__`",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Sort these objects" with plain `sorted` needs `<` between two versions, which is `__lt__`.',
+          call: "str(sorted([Version(0, 9), Version(3, 1), Version(0, 2)]))",
+          expected: "'[0.2, 0.9, 3.1]'",
+        },
+      ],
+      reference: py`
+        class Version:
+            def __init__(self, major, minor):
+                self.major = major
+                self.minor = minor
+
+            def __repr__(self):
+                return str(self.major) + "." + str(self.minor)
+
+            def __lt__(self, other):
+                return (self.major, self.minor) < (other.major, other.minor)
+      `,
+      alsoAccepted: [
+        py`
+          class Version:
+              def __init__(self, major, minor):
+                  self.major = major
+                  self.minor = minor
+
+              def __str__(self):
+                  return f"{self.major}.{self.minor}"
+
+              def __repr__(self):
+                  return str(self)
+
+              def __lt__(self, other):
+                  if self.major == other.major:
+                      return self.minor < other.minor
+                  return self.major < other.major
+        `,
+        py`
+          class Version:
+              def __init__(self, major, minor):
+                  self.major = major
+                  self.minor = minor
+
+              def __repr__(self):
+                  return f"{self.major}.{self.minor}"
+
+              def __gt__(self, other):
+                  return self.major > other.major or (
+                      self.major == other.major and self.minor > other.minor
+                  )
+        `,
+      ],
+      wrong: [
+        {
+          why: "Defines `__str__` only, so a version inside a list still shows as an address.",
+          code: py`
+            class Version:
+                def __init__(self, major, minor):
+                    self.major = major
+                    self.minor = minor
+
+                def __str__(self):
+                    return str(self.major) + "." + str(self.minor)
+
+                def __lt__(self, other):
+                    return (self.major, self.minor) < (other.major, other.minor)
+          `,
         },
         {
-          text: "Compare two objects of the `Isbn` class by their digits, and keep a set of the ISBNs already shelved so that a book is never shelved twice.",
-          answer: "`__eq__` and a matching `__hash__`",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Compare two objects" plus a set: `__eq__` alone makes the class unhashable, so `__hash__` must use the same digits.',
+          why: "Compares the versions as text, and as text `1.10` comes before `1.2`.",
+          code: py`
+            class Version:
+                def __init__(self, major, minor):
+                    self.major = major
+                    self.minor = minor
+
+                def __repr__(self):
+                    return str(self.major) + "." + str(self.minor)
+
+                def __lt__(self, other):
+                    return str(self) < str(other)
+          `,
         },
         {
-          text: "For one report only, show the race results sorted by finishing time.",
-          answer: "`sorted` with a `key` (DSA-S1.3)",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Sorted by" one field, for one report, is a key function, DSA-S1.3. The class needs no fixed order.',
+          why: "Compares only the major numbers, so versions with the same major stay in the order they were given.",
+          code: py`
+            class Version:
+                def __init__(self, major, minor):
+                    self.major = major
+                    self.minor = minor
+
+                def __repr__(self):
+                    return str(self.major) + "." + str(self.minor)
+
+                def __lt__(self, other):
+                    return self.major < other.major
+          `,
         },
         {
-          text: "Look up by name the `Player` object for each username typed into a chat.",
-          answer: "A dictionary from name to object (DSA-B4.1)",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Look up by name" is a dictionary keyed by the name string, DSA-B4.1. No special method is needed.',
+          why: "Calls a version older when either number is lower, so 3.1 can come before 0.9.",
+          code: py`
+            class Version:
+                def __init__(self, major, minor):
+                    self.major = major
+                    self.minor = minor
+
+                def __repr__(self):
+                    return str(self.major) + "." + str(self.minor)
+
+                def __lt__(self, other):
+                    return self.major < other.major or self.minor < other.minor
+          `,
         },
         {
-          text: "A receipt's total should be read-only once the receipt is printed.",
-          answer: "Not this: needs a property with no setter (DSA-S2.3)",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Read-only" is a property with a getter and no setter, DSA-S2.3. Accept "not this, needs a way to stop the value being assigned".',
+          why: "Defines `__eq__` instead of an order, so `sorted` has no `<` to use and raises TypeError.",
+          code: py`
+            class Version:
+                def __init__(self, major, minor):
+                    self.major = major
+                    self.minor = minor
+
+                def __repr__(self):
+                    return str(self.major) + "." + str(self.minor)
+
+                def __eq__(self, other):
+                    return (self.major, self.minor) == (other.major, other.minor)
+          `,
+        },
+      ],
+    },
+    {
+      id: "forum-usernames",
+      type: "scenario",
+      title: "Usernames on a forum",
+      subskills: ["repr-and-eq", "eq-and-hash"],
+      prompt: [
+        "People on a forum type their usernames in any mix of capitals, and `Ana`, `ana` and `ANA` are the same person. The starter stores the text in `Username`. Add what the class needs for these things to work.",
+        "`a == b` is `True` for two usernames that differ only in capitals, and `False` for any other two. A username is only ever compared with another username.",
+        "A set of usernames holds each person once, and a dictionary with usernames as keys finds a person's entry however the name was typed.",
+        "`text` still gives the name exactly as it was typed.",
+      ],
+      starter: py`
+        class Username:
+            def __init__(self, text):
+                self.text = text
+      `,
+      tests: [
+        { call: "Username('Ana') == Username('ana')", expected: "True" },
+        { call: "Username('Ana') == Username('Ana')", expected: "True" },
+        { call: "Username('Ana') == Username('Anna')", expected: "False" },
+        {
+          call: "len({Username('Ana'), Username('ANA'), Username('ben'), Username('ana')})",
+          expected: "2",
         },
         {
-          text: "Making a `Fraction` with a denominator of 0 should fail with a clear message.",
-          answer: "Not this: needs an exception (DSA-S3.2)",
-          subconcept: "dsa.abstract-data-types.exceptions",
-          why: '"Should fail with" a message is raising an exception, DSA-S3.2. Accept "not this, needs a way to stop with an error".',
+          setup: "posts = {Username('Ben'): 7}",
+          call: "(posts[Username('bEN')], Username('bo') in posts)",
+          expected: "(7, False)",
+        },
+        { call: "Username('AnA').text", expected: "'AnA'" },
+      ],
+      reference: py`
+        class Username:
+            def __init__(self, text):
+                self.text = text
+
+            def __eq__(self, other):
+                return self.text.lower() == other.text.lower()
+
+            def __hash__(self):
+                return hash(self.text.lower())
+      `,
+      alsoAccepted: [
+        py`
+          class Username:
+              def __init__(self, text):
+                  self.text = text
+                  self.key = text.upper()
+
+              def __eq__(self, other):
+                  return isinstance(other, Username) and self.key == other.key
+
+              def __hash__(self):
+                  return hash(self.key)
+        `,
+        py`
+          class Username:
+              def __init__(self, text):
+                  self.text = text
+
+              def __eq__(self, other):
+                  return self.text.lower() == other.text.lower()
+
+              def __hash__(self):
+                  return len(self.text)
+        `,
+      ],
+      wrong: [
+        {
+          why: "Defines `__eq__` alone, which leaves the class with no hash, so a username cannot go in a set.",
+          code: py`
+            class Username:
+                def __init__(self, text):
+                    self.text = text
+
+                def __eq__(self, other):
+                    return self.text.lower() == other.text.lower()
+          `,
+        },
+        {
+          why: "Hashes the text as typed, so two equal usernames have different hashes and a set keeps both.",
+          code: py`
+            class Username:
+                def __init__(self, text):
+                    self.text = text
+
+                def __eq__(self, other):
+                    return self.text.lower() == other.text.lower()
+
+                def __hash__(self):
+                    return hash(self.text)
+          `,
+        },
+        {
+          why: "Lowers the text when it is stored, so the name as it was typed is lost.",
+          code: py`
+            class Username:
+                def __init__(self, text):
+                    self.text = text.lower()
+
+                def __eq__(self, other):
+                    return self.text == other.text
+
+                def __hash__(self):
+                    return hash(self.text)
+          `,
+        },
+        {
+          why: "Defines `__hash__` alone, so `==` still asks whether the two are the same object.",
+          code: py`
+            class Username:
+                def __init__(self, text):
+                    self.text = text
+
+                def __hash__(self):
+                    return hash(self.text.lower())
+          `,
         },
       ],
     },

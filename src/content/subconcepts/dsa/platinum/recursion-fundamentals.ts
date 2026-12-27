@@ -442,7 +442,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 2 so that both calls return.",
+          question: "Change line 2 so that the program prints `3`, then `4`.",
           line: 2,
           replacement: "if n <= 0:",
           expected: { kind: "prints", stdout: "3\n4\n" },
@@ -613,68 +613,137 @@ export default {
       ],
     },
     {
-      id: "smaller-subproblem",
-      type: "trigger",
-      title: "Nine unlabelled statements",
+      id: "workshop-plans",
+      type: "scenario",
+      title: "What the workshop has to buy",
       subskills: ["base-and-recursive", "leap-of-faith"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Decide whether it has a natural smaller version of itself. Name the pattern and the words that decided it.",
+        "A workshop keeps a dictionary `plans`. Each key is the name of a thing it builds, and the value is a dictionary of that thing's parts, from the part's name to how many are needed (1 or more). A part can have a plan of its own, whose parts can have plans too, through any number of levels. A name that is not a key of `plans` is a piece bought from a shop. Nothing is ever a part of itself, at any level.",
+        "Write `pieces_to_buy(plans, name)`, which returns how many bought pieces go into one `name`. If `name` is not a key of `plans`, it is itself one bought piece, so return 1. A plan with no parts, `{}`, needs 0.",
+        "For example, a table needs 4 legs and 1 top, and each leg needs 2 screws and 1 pole. Only the table and the leg have plans. One table takes 13 bought pieces: 8 screws, 4 poles and 1 top.",
       ],
-      statements: [
+      starter: py`
+        def pieces_to_buy(plans, name):
+            pass
+      `,
+      tests: [
         {
-          text: "A folder holds files and other folders, nested to any depth. Report the total size of everything inside one folder.",
-          answer: "Recursion",
-          subconcept: "dsa.recursion.recursion-fundamentals",
-          why: '"Nested to any depth": the size of a folder is its own files plus the size of each folder inside it, the same question on a smaller folder. The base case is a folder with no folders inside.',
+          setup: 'plans = {"table": {"leg": 4, "top": 1}, "leg": {"screw": 2, "pole": 1}}',
+          call: 'pieces_to_buy(plans, "table")',
+          expected: "13",
         },
         {
-          text: "Each term of a sequence is twice the term before it plus 3, and the first term is 1. Give the n-th term.",
-          answer: "Recursion",
-          subconcept: "dsa.recursion.recursion-fundamentals",
-          why: '"N-th term" defined from the term before: term(n) calls term(n - 1), with term 1 as the base case. A loop does it in O(1) space.',
+          call: 'pieces_to_buy({}, "nail")',
+          expected: "1",
         },
         {
-          text: "A ruler pattern is defined in terms of itself: the pattern for size n is the pattern for size n - 1, a mark of height n, then the pattern for size n - 1 again. Draw the pattern for a given size.",
-          answer: "Recursion",
-          subconcept: "dsa.recursion.recursion-fundamentals",
-          why: '"Defined in terms of itself", with two smaller calls per call and size 0 as the empty base case.',
+          setup: 'plans = {"table": {"leg": 4, "top": 1}, "leg": {"screw": 2, "pole": 1}}',
+          call: '(pieces_to_buy(plans, "leg"), pieces_to_buy(plans, "pole"))',
+          expected: "(3, 1)",
         },
         {
-          text: "In a knockout bracket, each half is a smaller version of the same problem, and the winners of the two halves meet in the final. Given every match result, name the champion.",
-          answer: "Recursion",
-          subconcept: "dsa.recursion.recursion-fundamentals",
-          why: "Each half is a smaller version of the same problem, and a bracket of one team is the base case.",
+          call: '(pieces_to_buy({"gap": {}}, "gap"), pieces_to_buy({"wall": {"gap": 3, "brick": 5}, "gap": {}}, "wall"))',
+          expected: "(0, 5)",
         },
         {
-          text: "Add up the prices in a flat list of shopping items to get the total.",
-          answer: "Loop with an accumulator",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Total" over a flat list is one loop, DSA-B1.3. A recursive version works but adds a frame per item for nothing.',
+          setup:
+            'plans = {"train": {"coach": 3, "engine": 1}, "coach": {"bogie": 2}, "bogie": {"axle": 2, "frame": 1}, "axle": {"wheel": 2, "rod": 1}}',
+          call: 'pieces_to_buy(plans, "train")',
+          expected: "43",
         },
         {
-          text: "A code editor underlines any line whose matching brackets are wrong: an opener left open, or closed by the wrong kind.",
-          answer: "Stack matching",
-          subconcept: "dsa.stacks.stack-matching",
-          why: '"Matching brackets" is a scan with a stack of the openers still waiting, DSA-G5.1.',
+          setup: py`
+            plans = {"kit": {"box": 2, "lid": 1}, "box": {"hinge": 2, "side": 4}, "lid": {"hinge": 1, "top": 1}, "hinge": {"screw": 3, "plate": 2}}
+          `,
+          call: 'pieces_to_buy(plans, "kit")',
+          expected: "34",
+        },
+      ],
+      reference: py`
+        def pieces_to_buy(plans, name):
+            if name not in plans:
+                return 1
+            total = 0
+            for part, count in plans[name].items():
+                total += count * pieces_to_buy(plans, part)
+            return total
+      `,
+      alsoAccepted: [
+        py`
+          def pieces_to_buy(plans, name):
+              todo = [(name, 1)]
+              total = 0
+              while todo:
+                  thing, count = todo.pop()
+                  if thing in plans:
+                      for part in plans[thing]:
+                          todo.append((part, count * plans[thing][part]))
+                  else:
+                      total += count
+              return total
+        `,
+        py`
+          def pieces_to_buy(plans, name):
+              pile = [name]
+              bought = 0
+              while pile:
+                  thing = pile.pop()
+                  if thing not in plans:
+                      bought += 1
+                      continue
+                  for part, count in plans[thing].items():
+                      pile += [part] * count
+              return bought
+        `,
+      ],
+      wrong: [
+        {
+          why: "Adds up the parts of one plan only, so a leg counts as one piece although it has a plan.",
+          code: py`
+            def pieces_to_buy(plans, name):
+                if name not in plans:
+                    return 1
+                return sum(plans[name].values())
+          `,
         },
         {
-          text: "A teaching robot must sort without the built-in sort function, ordering a list of exam marks in O(n log n) time.",
-          answer: "Divide-and-conquer sorting",
-          subconcept: "dsa.recursion.divide-and-conquer-sorting",
-          why: '"Sort without the built-in" in O(n log n) is merge sort or quicksort, DSA-P1.2: recursion with two calls and a combining or splitting step.',
+          why: "Writes one loop per level, two in all, so a train that goes four levels down is counted wrong.",
+          code: py`
+            def pieces_to_buy(plans, name):
+                if name not in plans:
+                    return 1
+                total = 0
+                for part, count in plans[name].items():
+                    if part in plans:
+                        total += count * sum(plans[part].values())
+                    else:
+                        total += count
+                return total
+          `,
         },
         {
-          text: "List all subsets of a pizza shop's six toppings.",
-          answer: "Backtracking",
-          subconcept: "dsa.backtracking.subsets-and-combinations",
-          why: '"All subsets" lists every answer, DSA-M2.1: recursion with a choose and un-choose step around each call.',
+          why: "Combines wrongly: it adds the pieces for one of each part and ignores how many are needed.",
+          code: py`
+            def pieces_to_buy(plans, name):
+                if name not in plans:
+                    return 1
+                total = 0
+                for part in plans[name]:
+                    total += pieces_to_buy(plans, part)
+                return total
+          `,
         },
         {
-          text: "A board game piece moves 1, 2 or 3 squares a turn. Give the number of ways to reach square 30 from square 0.",
-          answer: "One-dimensional DP",
-          subconcept: "dsa.dynamic-programming.one-dimensional-dp",
-          why: '"Number of ways to reach" depends on smaller answers, but the same squares come up again and again, so the answers go in a table, DSA-D10.1.',
+          why: "Returns 0 when there is no plan, so nothing is ever counted.",
+          code: py`
+            def pieces_to_buy(plans, name):
+                if name not in plans:
+                    return 0
+                total = 0
+                for part, count in plans[name].items():
+                    total += count * pieces_to_buy(plans, part)
+                return total
+          `,
         },
       ],
     },

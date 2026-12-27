@@ -72,7 +72,7 @@ The checker enforces the ones marked (checked); the rest are on you.
    Right: "The service recovered, then fell over again 200 ms later, twice."
 8. **Only what came before.**
    Programs, starters and exercises use only syntax and ideas from subconcepts at or before yours in the map, unless the prompt glosses them in one sentence.
-   In Bronze and Silver, word a distractor from a later subconcept as "Not this: needs X (code)", or lead with the drill's own answer when the later subconcept refines it, and accept the plain-words version.
+   In Bronze and Silver, word a distractor from a later subconcept as "Not this: needs X (code)", or lead with the drill's own answer when the later subconcept refines it.
    Wrong: a Bronze 1 trace that indexes `nums[i]` with no word of explanation.
    Right: the prompt adds "`nums[i]` is the item at position `i`, counting from 0."
 9. **Two questions per subskill (checked), on the named wrong ideas.**
@@ -243,7 +243,7 @@ When you add an id to `buildsOn`, add your id to that file's `followedBy`.
 | `title` | A label for lists, one to four words, at most 32 characters. |
 | `statement` | The outline's subskill, word for word, including any text after a colon. Checked. |
 | `opening` | The examiner's opening question, in quotes, on a variant whose literals appear nowhere else in the file. |
-| `level4` | What a level 4 answer sounds like when spoken, in quotes. Level 4 means: applies it to a variant not seen before, states complexity and one edge case unasked, and justifies the choice against an alternative. |
+| `level4` | What a level 4 answer sounds like when spoken, in quotes. One strong answer to `opening`, with the reason. The judge treats it as an example, not a checklist: a correct answer that gives everything the opening asks is level 4 without the cost, edge case or alternative named here. When the opening limits the answer ("in one sentence"), so does `level4`. |
 | `belowLevel4` | The usual sign the player is below level 4. |
 | `followUps` | Optional. `{ when, ask }`: a narrower question for a specific wrong answer. |
 
@@ -324,6 +324,7 @@ When `expected` records something else, either change `expr` to give what the qu
 The marker already takes the usual variations (`yes` for True, `x and rate`, `the elif`, a set without braces, `line 7`), so `accept` is for a different form of the answer, not a different spelling.
 Nothing runs an `accept` entry, so each must follow from `expected` and the question; the checker only confirms it is a value that differs from `expected` and the entries before it.
 Never accept the mistake the item teaches: no list where the item is about a list against a tuple, and no order-free answer where the order is the point.
+If a question can be answered with a phrase, say which form it wants: a line number, a class name, "the value, then the index".
 When a question asks for something no value can hold, such as "why", reword it to ask for the value the check reads, and keep the reason in `answer`.
 
 Compare values, not text: `expected: "{4, 7, 1}"` passes when the set is `{1, 4, 7}`.
@@ -355,6 +356,8 @@ Output that prints a set of strings changes from run to run, and the checker rej
 
 - `expected` is `{ kind: "prints", stdout }` or `{ kind: "raises", exception, stdout }`, where `stdout` is what printed before the exception.
 - Give only the exception's type: message wording differs between Python versions.
+- Name the output an edit must give, unless only one output fits the question.
+  When the recorded change is two lines, say "one line with one or two lines".
 - A follow-up replaces one line of `file` (default `main.py`), keeping its indentation, and the checker runs the changed program.
   The line must exist in that file.
   `replacement` may hold several lines joined by `\n`, such as `"a = b\nb = a + b"`; each gets the old line's indentation.
@@ -438,13 +441,42 @@ forbidden: ["len", "sum"],
 - Statements are written for prepair and carry no pattern label.
 - In Bronze and Silver the answer is often a building block rather than a pattern, such as an operator, `for` against `while`, or a branch shape.
   That is fine: the distractors are then statements whose answer belongs to a neighbouring subconcept.
-  A distractor from a later subconcept is answered as "Not this: needs X (code)", such as `"Not an operator: needs a loop (DSA-B1.3)"`, and its `why` says the plain-words answer is accepted.
+  A distractor from a later subconcept is answered as "Not this: needs X (code)", such as `"Not an operator: needs a loop (DSA-B1.3)"`.
   When the later subconcept is a refinement of the drill's own answer, lead with that answer instead, such as `"A stack, with a pairing check (stack matching, DSA-G5.1)"`.
+- Two options of one drill must never both answer a statement.
+  When one label is another plus detail, or a shorter wording of it, use one label for both statements and put the detail in `why`.
+  When two different labels really are both right, list the second in the statement's `accept`: `accept: ["Frequency counting"]`.
+  An entry must be another option of the drill.
+- The player types the words that decided it, and any clue in the statement that points to the answer is right, in any wording.
+  The words `why` quotes from the statement are right without asking the judge, so quote the statement exactly.
+- When the skill is writing the code, such as choosing between branch shapes, write a scenario drill instead.
 - Each statement describes a requirement or symptom, never the cause or the fix, and uses a trigger phrase from the outline of the subconcept it is tagged with.
 - Each statement tells its own story.
   The checker compares every trigger statement with every other, in your file and in all the others, by their runs of three words, and rejects a pair that shares at least half of them.
   That catches a statement pasted or lightly edited from another, even with its sentences swapped.
   It does not catch one reworded, or built on the same template with new nouns, such as "keep asking for a PIN" and "keep asking for a password"; avoiding those is on you.
+
+### Scenario (DSA)
+
+```ts
+{
+  id: "share-the-flour",
+  type: "scenario",
+  title: "Sharing things out",
+  subskills: ["operators"],
+  prompt: ["Write the two functions. ...", "`flour_each(grams, people)`: a baker splits a bag evenly between people. Return the grams each one gets."],
+  // Then as an implement drill: starter, tests, reference, alsoAccepted, wrong.
+}
+```
+
+- A scenario drill has an implement drill's body and rules, and takes the place of a trigger drill where the player should use a building block, not name it.
+  Games and placement probes put it in their trigger slot, so it stays small: about one to three short functions, estimated by `itemSeconds` at 300 seconds at most (checked), and about 200 in Bronze.
+- The prompt describes the need, the inputs and what to return, exactly enough that one reading gives one right result for every hidden test.
+  It never names the building block, pattern or operator to use, and neither do the title, the function names or the starter.
+- State every boundary, empty input, type and tie the tests check.
+- The starter gives the signatures, so nothing is lost for a name.
+- A `wrong` solution uses the building block a player would confuse with the right one, and its `why` says what goes wrong.
+- When no test can tell the right building block from another that gives the same results, that other one is a right answer; list it in `alsoAccepted`.
 
 ### System design trace, predict and implement
 
@@ -474,6 +506,9 @@ These are answer tables.
 - `exact` matching ignores case, spacing, thousands commas and a final full stop (`normaliseExact` in `schema.ts`), so `"27,000"` already accepts `"27000"`.
   The app also takes a unit the row or label names (`560 MB`), a scale word (`60k`) and `and` for the last comma of a list, so `accept` is for answers that differ in substance, such as `"150 or 130"` for `"130 or 150"`.
   `accept` lists genuinely different answers allowed in an `exact` or `choice` column, as `{ status: ["404"] }`; the checker rejects one that already matches.
+- In a `choice` column no option is another option with a qualification, such as `Yes` and `Yes, at a cost`, and each row says what its answer depends on.
+- A validation error accepts 400 and 422, and a successful update or delete accepts 200 and 204, unless the row says which one the API uses.
+- Name the rows of a sequence by stage, not by number, so a player who splits the steps differently is still marked against the right row.
 - Put every premise an answer depends on in the drill prompt or the row: stickiness, retries, time budgets, pool sizes, tie-breaking.
 - `exact` and `choice` cells are right or wrong.
   When a weaker answer deserves part of the credit, give it through the `judged` column beside it, and say how in `markingNotes`.
@@ -484,7 +519,12 @@ These are answer tables.
   It cannot find a computed number in a `judged` cell that has no calc, so that part is on you.
   A minus sign counts only at the start of a cell or after a space or bracket: `10-20 ms` holds 10 and 20.
 - A trace follows one request or sequence of events; put the starting state in `prompt`.
-- `implement` has `answer` (the reference answer as a table) and `markingNotes` instead of `table`.
+- `implement` has `answer` (the reference answer as a table) instead of `table`.
+- `markingNotes` tells the judge, and then the player, what else is accepted, such as "Any hold from 15 to 45 minutes".
+  Write one wherever the player chooses a number or an example.
+  Notes reach only `judged` columns, so give a second right option of a `choice` column in `accept`.
+
+A judged answer is marked on what its question asks for, so ask "Why?" when the reason is the skill, and keep `answer` to what was asked.
 
 ## Exercises (DSA)
 
@@ -708,7 +748,9 @@ questions: {
   A design question uses six: requirements, core entities, API, components and the calls between them, data flow as numbered steps, and deep dives.
   Other structured prompts get one form per shape of answer, shared by the prompts with that shape.
 - `structured`: one item per prompt in the outline's "Structured-response questions", with `form` and `judgeLooksFor`, the points the judge needs to see.
-- `design`: one item per link in the outline's "Design questions", with a `prompt` written for prepair, the `link` and its `form`.
+  Each point answers a request in the prompt or in a field's `asks`; the judge counts the points, so one nobody asked for costs a complete answer its full mark.
+  Where the player chooses the example, the failure or the fix, the point says what any good choice has, with yours after "such as".
+- `design`: one item per link in the outline's "Design questions", with a `prompt` written for prepair, the `link`, its `form`, and a `judgeLooksFor` of five to seven points for that product, answering what the form's fields ask.
   The link opens only after the answer is submitted.
 
 ## Done means

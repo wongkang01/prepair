@@ -48,7 +48,10 @@ Each outline also gives a content ID, which is the dotted slug path that the app
 | predict | Give the output of a snippet without running it. | Give the outcome of a failure or of a sequence of requests. |
 | implement | Write one sub-step in the app editor, checked by hidden tests. | Produce one artefact, such as an endpoint list, a schema, a shard key or a retry policy. |
 | trigger | Name the pattern for a problem statement shown without a label. | Name the building block or pattern for a requirement shown without a label. |
+| scenario | Write the few lines a described need calls for, checked by hidden tests, with no word of which building block to use. | None. |
 
+A DSA subconcept has a trigger drill or a scenario drill, or both.
+Telling patterns apart is a trigger drill; choosing a building block and using it is a scenario drill.
 Trigger statements are written for prepair in its own words.
 Every trigger drill mixes in statements from other subconcepts, so the player has to tell them apart.
 
@@ -499,7 +502,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   3. Use `//` and `%` correctly, including with a negative operand.
   4. Evaluate `and`, `or` and `not` with short-circuiting, and state the truthiness of `0`, `""`, `[]` and `None`.
   5. Trace an `if` / `elif` / `else` chain and name the single branch that runs.
-- Drills: trace (5 to 8 lines of assignments followed by a chain, report every final value and the branch taken); predict (the type and value of one expression, and the value of `x or y`); implement (one classification function from a table of rules); trigger (pick `/`, `//` or `%`, and spot where `elif` is required instead of a second `if`).
+- Drills: trace (5 to 8 lines of assignments followed by a chain, report every final value and the branch taken); predict (the type and value of one expression, and the value of `x or y`); implement (one classification function from a table of rules); scenario (share things out and move a clock on, and write four short rules that need a chain, separate `if` statements, `else` or `or`).
 - Visualisation (`frames`): One frame with a row per name; each step runs one line, rebinds one name, or shows the boolean a condition produced before a branch is entered.
 - Primer: [Python tutorial: An Informal Introduction to Python](https://docs.python.org/3/tutorial/introduction.html); [Python tutorial: More Control Flow Tools](https://docs.python.org/3/tutorial/controlflow.html).
 - Draft from vault notes: `python-values-and-variables`, `python-conditionals-and-boolean-logic`.
@@ -520,7 +523,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   3. Write the accumulator pattern: initialise, update inside the loop, use after the loop.
   4. Trace nested loops and count how many times the inner body runs.
   5. Predict the effect of `break` and `continue` on the loop variable and the accumulator.
-- Drills: trace (a loop with an accumulator, give the value after each iteration); predict (how many times a nested body runs); implement (the body of a counting loop); trigger (decide between a definite and an indefinite loop).
+- Drills: trace (a loop with an accumulator, give the value after each iteration); predict (how many times a nested body runs); implement (the body of a counting loop); scenario (count the days until a doubling area fills a pond, and the pairs from two lists that fit a budget).
 - Visualisation (`sequence` + `frames`): A pointer walks the sequence one element per step while the frame shows the loop variable and the accumulator changing.
 - Primer: [Python tutorial: More Control Flow Tools](https://docs.python.org/3/tutorial/controlflow.html).
 - Draft from vault notes: `python-loops`.
@@ -541,7 +544,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   4. Explain why a string method returns a new string, and use `split`, `join`, `strip` and `in`.
   5. Pack and unpack tuples, and say why a tuple can be a dictionary key.
   6. Choose a list or a tuple for a described piece of data.
-- Drills: trace (a sequence of list method calls and slices, show the value after each); predict (which lines raise `TypeError` on a string or a tuple); implement (return the minimum and maximum as a tuple in one pass); trigger (list, tuple or string method for a described task).
+- Drills: trace (a sequence of list method calls and slices, show the value after each); predict (which lines raise `TypeError` on a string or a tuple); implement (return the minimum and maximum as a tuple in one pass); scenario (take parts of strings and search them, and turn records into a list of spots that can be dictionary keys).
 - Visualisation (`sequence`): A sequence is drawn as indexed cells; each step highlights a slice, or inserts, removes or overwrites one list cell, while string and tuple cells stay locked.
 - Primer: [Python tutorial: An Informal Introduction to Python](https://docs.python.org/3/tutorial/introduction.html); [Python tutorial: Data Structures](https://docs.python.org/3/tutorial/datastructures.html).
 - Draft from vault notes: `python-strings`, `python-lists-and-tuples`.
@@ -562,7 +565,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   3. Explain `==` against `is` using one example where they differ.
   4. Make an independent copy of a list with a slice or `list()`.
   5. Predict whether a caller sees a change made to an argument inside a function.
-- Drills: trace (two aliases and one copy across 8 lines); predict (`a == b` and `a is b` for several pairs); implement (a function that returns a changed copy and leaves its argument alone); trigger (decide whether a described bug is aliasing).
+- Drills: trace (two aliases and one copy across 8 lines); predict (`a == b` and `a is b` for several pairs); implement (a function that returns a changed copy and leaves its argument alone); scenario (fix two functions whose lists share changes they should not).
 - Visualisation (`frames`): Names sit in a frame on the left and objects on the right; each step either moves an arrow (rebinding) or changes the contents of an object (mutation).
 - Primer: [Python Programming FAQ](https://docs.python.org/3/faq/programming.html).
 - Draft from vault notes: `python-mutability-and-references`.
@@ -581,7 +584,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Match arguments to parameters, including default values and keyword arguments.
   3. Trace a call: evaluate arguments, create a frame, run the body, return to the caller.
   4. State which names are local and which are global at a given line.
-- Drills: trace (a function that calls another function); predict (the output when a result is printed twice or never returned); implement (a function body from a docstring with examples); trigger (find the line where `None` enters a calculation).
+- Drills: trace (a function that calls another function); predict (the output when a result is printed twice or never returned); implement (a function body from a docstring with examples); trigger (find the line where `None` enters a calculation); scenario (write one function that prints and one that returns with a default, and fix a list that remembers earlier calls).
 - Visualisation (`frames`): A new frame is pushed for each call with its parameters bound; each step runs one line, and the frame is popped with its return value shown.
 - Primer: [Python tutorial: More Control Flow Tools](https://docs.python.org/3/tutorial/controlflow.html).
 - Draft from vault notes: `python-functions-and-modules`, `function-design-recipe`.
@@ -619,7 +622,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Iterate over keys, values and items.
   3. Answer "have I seen this before" with a set, and "what goes with this" with a dictionary.
   4. Explain why keys and set elements must be immutable.
-- Drills: trace (a loop that fills a dictionary, show it after each iteration); predict (the length of a set built from a list with repeats); implement (invert a dictionary with unique values); trigger (list, set or dictionary for a described lookup).
+- Drills: trace (a loop that fills a dictionary, show it after each iteration); predict (the length of a set built from a list with repeats); implement (invert a dictionary with unique values); scenario (build a lookup by row and seat, and compare who came on two nights).
 - Visualisation (`sequence` + `mapping`): A pointer walks the input and each step inserts or updates one row of the dictionary or set shown beside it.
 - Primer: [Python tutorial: Data Structures](https://docs.python.org/3/tutorial/datastructures.html).
 - Draft from vault notes: `python-dictionaries`.
@@ -666,7 +669,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Use `enumerate` and `zip` in place of index arithmetic.
   3. Sort with `sorted(key=...)`, and explain the difference from `list.sort`.
   4. Use `any`, `all`, `sum`, `min` and `max` with a generator expression.
-- Drills: trace (a comprehension with a condition and a nested loop); predict (the output of `sorted` with a tuple key); implement (rank names by score, then alphabetically); trigger (pick the built-in that replaces a described loop).
+- Drills: trace (a comprehension with a condition and a nested loop); predict (the output of `sorted` with a tuple key); implement (rank names by score, then alphabetically); scenario (number the steps of a recipe and check an order against stock; build an address book from a sign-up sheet and order books by year).
 - Visualisation (`sequence`): The input cells are visited one per step, each either dropped by the condition or transformed into a cell of the output list.
 - Primer: [Python tutorial: Data Structures](https://docs.python.org/3/tutorial/datastructures.html); [Python how-to: Sorting Techniques](https://docs.python.org/3/howto/sorting.html).
 - Draft from vault notes: `python-lists-and-tuples`, `python-dictionaries`.
@@ -687,7 +690,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   4. Implement `__repr__` and `__eq__`, and explain the default identity comparison that `__eq__` replaces.
   5. Implement `__lt__` so that instances can be sorted.
   6. Explain why a class that defines `__eq__` needs a matching `__hash__` to be used in a set.
-- Drills: trace (two instances mutated through methods, then an expression that dispatches to special methods); predict (`a == b` and `a in [b]` with and without `__eq__`); implement (`__eq__` and `__lt__` for a `Card` class); trigger (class or instance attribute, and which special method a line of client code needs).
+- Drills: trace (two instances mutated through methods, then an expression that dispatches to special methods); predict (`a == b` and `a in [b]` with and without `__eq__`); implement (`__eq__` and `__lt__` for a `Card` class); scenario (a `Loan` whose length changes for every loan at once while its notes stay its own; a `Version` that prints and sorts; a `Username` that ignores capitals in `==`, sets and dictionaries).
 - Visualisation (`frames`): Each instance is an object box with its attribute table; each step runs one method line, and an operator in client code jumps to the special method it calls.
 - Primer: [Python tutorial: Classes](https://docs.python.org/3/tutorial/classes.html); [Python reference: Data model](https://docs.python.org/3/reference/datamodel.html).
 - Draft from vault notes: `object-oriented-programming`, `class-design-recipe`, `python-special-methods`.
@@ -707,7 +710,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Use the leading-underscore convention and explain that it signals intent and enforces nothing.
   3. Write a property with a validating setter.
   4. Separate the public interface from the implementation, and change the second without changing the first.
-- Drills: trace (a sequence of calls and find the first one that breaks the invariant); predict (which assignment a property setter rejects); implement (a setter that enforces a range); trigger (decide what belongs in the public interface).
+- Drills: trace (a sequence of calls and find the first one that breaks the invariant); predict (which assignment a property setter rejects); implement (a setter that enforces a range); scenario (a `Player` whose level always matches the points and cannot be set).
 - Visualisation (`frames`): The object box shows its attributes with the invariant as a check that turns red on the step that violates it.
 - Primer: primer written in-app.
 - Reference: [Python tutorial: Classes](https://docs.python.org/3/tutorial/classes.html).
@@ -729,7 +732,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   4. Explain how one loop can call the same method on objects of different classes.
   5. Define an abstract base class and say what happens when a subclass omits an abstract method.
   6. Decide between is-a (inheritance) and has-a (composition) for a described relationship.
-- Drills: trace (a three-class hierarchy where a parent method calls an overridden method, driven by a loop over mixed instances); predict (the output when `super().__init__()` is missing, and the error from instantiating an abstract class); implement (a subclass that extends one method); trigger (inheritance or composition for a described pair of classes).
+- Drills: trace (a three-class hierarchy where a parent method calls an overridden method, driven by a loop over mixed instances); predict (the output when `super().__init__()` is missing, and the error from instantiating an abstract class); implement (a subclass that extends one method); scenario (a `Refund` that must pass for a `Payment`; a `Boat` whose motor can be changed).
 - Visualisation (`frames`): The instance, its class and the parent classes are drawn as linked boxes; each step highlights the class in which the current lookup succeeded.
 - Primer: [Python tutorial: Classes](https://docs.python.org/3/tutorial/classes.html); [Python library: abc](https://docs.python.org/3/library/abc.html).
 - Draft from vault notes: `inheritance`, `polymorphism-and-method-overriding`, `abstract-base-class`.
@@ -749,7 +752,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Implement a stack on a Python list and say why both operations are O(1).
   3. Explain why `list.pop(0)` is O(n) and use `collections.deque` for a queue.
   4. Choose a stack or a queue for a described process.
-- Drills: trace (interleaved push and pop calls, show the contents after each); predict (the output order of the same operations on a stack and on a queue); implement (`Queue` using a `deque`); trigger (stack or queue for a described scenario).
+- Drills: trace (interleaved push and pop calls, show the contents after each); predict (the output order of the same operations on a stack and on a queue); implement (`Queue` using a `deque`); scenario (the order returned books leave a pile; the order bakery customers are served).
 - Visualisation (`sequence`): The container is drawn with one open end for a stack or two for a queue; each step adds or removes exactly one cell.
 - Primer: [Python tutorial: Data Structures](https://docs.python.org/3/tutorial/datastructures.html); [Python library: collections](https://docs.python.org/3/library/collections.html); Hello Interview: [Stack Overview](https://www.hellointerview.com/learn/code/stack/overview).
 - Draft from vault notes: `stack-and-queue`, `abstract-base-class`.
@@ -768,7 +771,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Trace control flow through `try`, `except`, `else` and `finally`.
   3. Predict how an uncaught exception unwinds through several frames and classes.
   4. Define a custom exception class and catch it by type.
-- Drills: trace (an exception raised two calls deep and caught in the outermost frame); predict (which of `except`, `else` and `finally` run); implement (raise `EmptyStackError` from `pop`); trigger (decide whether to raise, return `None`, or handle).
+- Drills: trace (an exception raised two calls deep and caught in the outermost frame); predict (which of `except`, `else` and `finally` run); implement (raise `EmptyStackError` from `pop`); scenario (a booking that must fail and a search that may find nothing; a camera import that handles one error, passes on the rest and always closes the camera).
 - Visualisation (`frames`): When a line raises, frames pop one per step until a matching handler is found, and the code pane then jumps to it.
 - Primer: [Python tutorial: Errors and Exceptions](https://docs.python.org/3/tutorial/errors.html).
 - Draft from vault notes: `exceptions`.
@@ -1072,7 +1075,7 @@ Platinum keeps the Gold rule: at most three LeetCode problems per subconcept, ea
   3. Trace the order in which calls return and what each one returns.
   4. Trust the recursive call to solve the smaller input and write only the combining step.
   5. State the depth of the recursion and connect it to stack space and `RecursionError`.
-- Drills: trace (the stack contents at the deepest call and every return value on the way out); predict (the output of a function that prints before and after its recursive call); implement (the base case for a given recursive case); trigger (decide whether a statement has a natural smaller subproblem).
+- Drills: trace (the stack contents at the deepest call and every return value on the way out); predict (the output of a function that prints before and after its recursive call); implement (the base case for a given recursive case); scenario (count the bought pieces in a thing whose parts have parts of their own).
 - Visualisation (`frames`): Each call pushes a frame holding its argument; each step either pushes, runs a line, or pops a frame and hands its return value to the frame below.
 - Primer: Hello Interview: [Depth-First Search Fundamentals (recursion and the call stack)](https://www.hellointerview.com/learn/code/depth-first-search/fundamentals).
 - Draft from vault notes: `recursion`, `python-memory-model`.
@@ -1124,7 +1127,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   4. Rewrite a recursive traversal with an explicit stack.
   5. State O(n) time and O(h) space, and the two extremes of h.
   6. Rebuild a tree from its preorder and inorder lists by taking the root from one and splitting the other around it.
-- Drills: trace (the visit order and the stack at a marked node); predict (the output when the visit line moves between the two recursive calls); implement (an iterative preorder); trigger (name the order that produces a given output).
+- Drills: trace (the visit order and the stack at a marked node); predict (the output when the visit line moves between the two recursive calls); implement (an iterative preorder); scenario (write a page's nested tags and the order its boxes are deleted in).
 - Visualisation (`tree` + `frames`): The current node is outlined and visited nodes are filled; each step pushes or pops one call frame beside the tree.
 - Primer: Hello Interview: [Depth-First Search Introduction](https://www.hellointerview.com/learn/code/depth-first-search/introduction); Hello Interview: [Depth-First Search Fundamentals](https://www.hellointerview.com/learn/code/depth-first-search/fundamentals).
 - Draft from vault notes: `tree`, `tree-traversal`.
@@ -1194,7 +1197,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   3. Explain why an inorder traversal of a BST is sorted and use it.
   4. Skip a whole subtree when the BST property shows it cannot contain an answer.
   5. Validate a BST by passing an allowed range down.
-- Drills: trace (the path taken by a search and by an insert); predict (the verdict of a validator that compares only parent and child); implement (the range check); trigger (decide when the BST property makes a full traversal unnecessary).
+- Drills: trace (the path taken by a search and by an insert); predict (the verdict of a validator that compares only parent and child); implement (the range check); scenario (list the scores below a given one, highest first, without reading the rest of the tree).
 - Visualisation (`tree`): Each step compares the target with the current node and greys out the subtree that is ruled out, with the allowed range shown beside the node.
 - Primer: Hello Interview: [Validate Binary Search Tree](https://www.hellointerview.com/learn/code/depth-first-search/validate-binary-search-tree).
 - Draft from vault notes: `binary-search-tree`.
@@ -1431,7 +1434,7 @@ The problems of Gold and Platinum come back here in spaced review, without their
   2. Express a rotation as a transpose followed by a reversal.
   3. Use the first row and column as markers to get O(1) extra space.
   4. Encode the old and new state in one cell when all cells must update together.
-- Drills: trace (the four boundaries after each side of the spiral); predict (the matrix after a transpose alone); implement (one side of the spiral loop); trigger (spot statements that are index bookkeeping with no search).
+- Drills: trace (the four boundaries after each side of the spiral); predict (the matrix after a transpose alone); implement (one side of the spiral loop); scenario (turn a sign of any shape by 180 degrees in place).
 - Visualisation (`grid`): Each step visits or swaps one cell, with the current boundaries or the swap partner drawn on the grid.
 - Primer: Hello Interview: [Spiral Matrix](https://www.hellointerview.com/learn/code/matrices/spiral-matrix); Hello Interview: [Rotate Image](https://www.hellointerview.com/learn/code/matrices/rotate-image); Hello Interview: [Set Matrix Zeroes](https://www.hellointerview.com/learn/code/matrices/set-matrix-zeroes).
 
@@ -1713,7 +1716,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   3. Keep the structures consistent in every method.
   4. Implement a doubly linked list with sentinel nodes, or justify using `OrderedDict`.
   5. Defend the cost of every operation.
-- Drills: trace (both internal structures after each call in a sequence); predict (the item evicted after a given access pattern); implement (one method that must update both structures); trigger (name the pair of structures a list of required operations calls for).
+- Drills: trace (both internal structures after each call in a sequence); predict (the item evicted after a given access pattern); implement (one method that must update both structures); scenario (write a till that scans items, takes back the last scan and counts each item).
 - Visualisation (`linked-list` + `mapping`): The dictionary and the linked list are shown side by side; each step is one update to one of them, so a missed update is visible.
 - Primer: primer written in-app.
 - Reference: [Python library: collections](https://docs.python.org/3/library/collections.html).
@@ -2935,7 +2938,7 @@ It draws on the same pool and follows the same rules, including the pass mark an
 The scheme below is assumed.
 
 - Placement is a ladder of probes, one per tier from Bronze to Master.
-  A probe takes 10 minutes at Bronze, 15 at Silver, 20 at Gold, 25 at Platinum and 30 at Diamond and Master.
+  A probe takes 12 minutes at Bronze, 15 at Silver, 20 at Gold, 25 at Platinum and 30 at Diamond and Master.
 - A probe has one coding or structured-response item and as many trace and trigger items as its time fits, at least one of each.
   The items are spread across all three subtiers of the tier and across its patterns.
 - DSA placement starts at the Gold probe.

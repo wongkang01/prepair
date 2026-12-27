@@ -45,7 +45,8 @@
 //     test's frame. Nothing gains marks, and no test's stdout shows an expected value or the
 //     reference solution, because neither is ever sent to an interpreter running player code.
 // 15. Predict follow-ups: copying the change a question quotes is not a prediction; outcome
-//     follow-ups take an outcome; an edit cannot replace more lines than the recorded change.
+//     follow-ups take an outcome; an edit cannot replace a line with more than three lines over
+//     the recorded change, and the limit on screen is the one marked by.
 // 16. Trigger words: pasting the statement back is not naming the deciding words.
 // 17. Multiple choice: options reach the page in a fresh random order; answers are option texts.
 // 18. Scratch runs: refused for a trace or predict item before an attempt; a new run cancels the
@@ -82,8 +83,8 @@
 //     recorded output, and a wrong answer gets none.
 // 28. A recorded `accept` entry does not score: every one is typed by the per-file pass above
 //     and must get full marks.
-// 29. The two answers from the report that started this: `elif` for "Which branch sets
-//     `label`?" and `1, 10, 2.5, second` for "What is printed?" in assign-and-branch.
+// 29. The two answers from the report that started this: `elif` for the branch that sets
+//     `label` (the question is now "Which line sets `label`? Give its number.") and `1, 10, 2.5, second` for "What is printed?" in assign-and-branch.
 //
 // Ways a placement probe sized to its time can go wrong (0.2.4), exercised below:
 // 30. For any tier of either track and any seed: the items drawn are estimated to take more than
@@ -91,6 +92,71 @@
 //     coding item, or has an oral defence; its parts are not traces, then triggers, then the
 //     coding item; the same seed draws other items the second time; a tier's probe is shorter
 //     than the one below it, or a longer probe holds no more estimated work.
+//
+// 56. A scenario drill in a game: it is drawn as the coding problem (the pool spaced reviews
+//     draw on too), or is never drawn in the slot it shares with trigger drills.
+//
+// Ways the marking of answer tables can go wrong, each exercised below:
+// 31. A right value is rejected for how it is written: a zero added or missing (`2.50`, `.8`),
+//     `30M`, a number word, the working (`4 x 50 = 200`), a unit only the drill's prompt names, a
+//     unit beside a comma in the row, a rate the row asks for (`2,000/s`), the counted noun
+//     (`1 charge`), a status with its reason phrase, a list with arrows or spaces, `task C` for C,
+//     `Yes, because ...` for Yes.
+// 32. The looser rule takes a wrong or uncommitted answer: another number, two numbers
+//     (`403 or 404`, `18 of 20`), a hedge (`about 6`, `not 6`, `> 6`), a unit or a rate nobody
+//     named, another status with a familiar phrase, a list in another order or with an item
+//     missing, `yes and no`, the working of a wrong result, a unit letter that is a task's name.
+// 33. No value: `not set yet`, `undefined` or `not sent` is rejected where the cell is None; or a
+//     blank cell, a number, or `none` for a count of 0 is taken as right.
+// 34. A judged reason is marked without the choice it explains: the judge must get the row's other
+//     cells, quoted so that they cannot pose as the question, and the accepted options of a
+//     choice cell, but never this part's own recorded answer among them.
+//
+// Ways the marking of typed values, counts and outputs written in the player's own words can go
+// wrong, each exercised below (35 to 40 reject a right answer, 41 to 46 take a wrong one):
+// 35. A number with its unit, its working or a sentence: `28 comparisons`, `2 (Mon and Tue)`,
+//     `7 + 6 = 13`, `no swaps`, `4.`, `8. The tree has eight nodes`, `cost[8] = 14`, or a
+//     tuple's parts with words around them (`index 0, span 4`).
+// 36. Yes or no with a reason after a comma, a full stop, a bracket or a dash.
+// 37. Strings without quotes inside brackets: `[(ben, 1), (cy, 4)]`.
+// 38. A sequence with other separators: arrows, semicolons, spaces between its values, or `and`
+//     beside a quoted string.
+// 39. A call stack with arrows, `main.py` for the module, `()` after a name or a class before it;
+//     a leading `both` or `class`, or a trailing `branch`, `class`, `node`, `page` or `frame`.
+// 40. A printed list, tuple or dict typed as `[0,10]` or with double quotes; a right edit that
+//     takes a line or two more than the recorded one.
+// 41. A hedge or a second number: `3 or 4`, `3 to 4`, `less than 4`, `not 4`, `2 of the 3`,
+//     `3 + 1`, or the working of another result.
+// 42. Yes and no together, or a yes that is taken back: `yes, no`, `yes, but not after`.
+// 43. The mistake an item teaches: a tuple for a list inside unquoted brackets, `[07]` for
+//     `['07']`, `None` for a value of 0, an unquoted string in a printed list, `[1, 2]` printed
+//     for `(1, 2)`, `3` for `3.0`, two lines typed as one.
+// 44. A sequence in another order, or with a value missing or added, under any separator.
+// 45. A call stack with a wrong class where `accept` records the classes, a frame missing, or no
+//     module frame.
+// 46. Printed text that only looks like a list, whose spaces are the question
+//     (`[  Tea, milk ,  sugar  ]`), or output the program itself writes without the spaces.
+//
+// Ways the forbidden-name rule can go wrong, each exercised below. A name counts where the code
+// uses the built-in, method or module, not where the player's own variable or function has it
+// (47 to 49 refuse a right answer, 50 to 55 let a forbidden tool through):
+// 47. A variable, loop variable or parameter with a forbidden name, read where it is bound, in an
+//     inner function or comprehension, or from the module's top level.
+// 48. The player's own function with a forbidden name, nested or at the top level.
+// 49. A forbidden name that is only in a string or a comment.
+// 50. The built-in called directly, in a nested function or in a comprehension, or in one
+//     function while another function has a variable of that name.
+// 51. The built-in under another name (`m = min`, `from builtins import min as m`), or kept under
+//     its own (`min = min`, `def f(a, min=min)`).
+// 52. A forbidden method on an object, through its type or without a call.
+// 53. A forbidden module, a name taken from it, or a name from a star import.
+// 54. A forbidden keyword, also in a comprehension.
+// 55. A use in the second file of a solution.
+// Not caught, as before: names built at run time, such as `getattr(a, "so" + "rt")` or `eval`.
+//
+// 57. A test that expects an exception: the player's own subclass of it is rejected, though
+//     `except ValueError` catches it; or an unrelated class named `ValueError`, or a builtin that
+//     only extends the expected one (RecursionError for RuntimeError), is taken as right.
 //
 // Artifacts: artifacts/drills/<timestamp>/report.json and report.md (per file: items run,
 // passed, failed, time; every finding; every failure mode with what was observed) and
@@ -103,7 +169,13 @@ import { join } from "node:path";
 import { contentFiles, loadContent } from "../scripts/content/load";
 import type { Program, Subconcept } from "../src/content/schema";
 import { createDrillHost, type DrillHost } from "../src/drill-host";
-import { itemSeconds, PLACEMENT_FILL, planGame } from "../src/drill-host/game";
+import {
+  type Candidate,
+  candidates,
+  itemSeconds,
+  PLACEMENT_FILL,
+  planGame,
+} from "../src/drill-host/game";
 import {
   asksForWords,
   type ContentItem,
@@ -111,6 +183,7 @@ import {
   decidingPhrases,
 } from "../src/drill-host/items";
 import { AttemptLog, type AttemptRecord } from "../src/drill-host/log";
+import { typedOutput } from "../src/drill-host/mark";
 import { PythonPool } from "../src/drill-host/pool";
 import type {
   Answer,
@@ -887,12 +960,72 @@ const typedCases: { typed: string; expected: string; ok: boolean; reason?: boole
   { typed: "[1, 1]: the top row", expected: "[1, 1]", ok: true },
   { typed: "line 7", expected: "7", ok: true },
   { typed: "['d', 'r'], then ['k']", expected: "[['d', 'r'], ['k']]", ok: true },
-  // Inside brackets a string needs its quotes.
-  { typed: "[d, r], then [k]", expected: "[['d', 'r'], ['k']]", ok: false },
-  { typed: "[d, r]", expected: "['d', 'r']", ok: false },
-  { typed: "{ana, raj}", expected: "{'ana', 'raj'}", ok: false },
+  // 37 and 43. Strings without quotes inside brackets.
+  { typed: "[d, r], then [k]", expected: "[['d', 'r'], ['k']]", ok: true },
+  { typed: "{ana, raj}", expected: "{'ana', 'raj'}", ok: true },
+  { typed: "{p: 3, e: 2}", expected: "{'p': 3, 'e': 2}", ok: true },
+  { typed: "(ben, 1), (cy, 4)", expected: "[('ben', 1), ('cy', 4)]", ok: true },
+  { typed: "[r, d]", expected: "['d', 'r']", ok: false },
+  { typed: "(d, r)", expected: "['d', 'r']", ok: false, reason: true },
+  { typed: "[07]", expected: "['07']", ok: false, reason: true },
+  { typed: "[true]", expected: "['True']", ok: false },
   { typed: "['Leeds', 'Selby'], tuple", expected: "(('Leeds', 'Selby'), 'tuple')", ok: false },
-  { typed: "2.", expected: "2", ok: false, reason: true },
+  // 35 and 41. A number in a phrase.
+  ...["4.", "4 calls", "4 (once per node)", "4: one per node", "4. The tree has four nodes."].map(
+    (typed) => ({ typed, expected: "4", ok: true }),
+  ),
+  ...["3 + 1 = 4", "4 = 3 + 1", "cost[8] = 4", "fib(3) is 4", "four calls"].map((typed) => ({
+    typed,
+    expected: "4",
+    ok: true,
+  })),
+  { typed: "4, once per node", expected: "4", ok: true },
+  { typed: "4, or five calls", expected: "4", ok: false },
+  { typed: "4, twice as many", expected: "4", ok: false },
+  { typed: "4, 5", expected: "4", ok: false },
+  { typed: "the cell (0, 2)", expected: "(0, 2)", ok: true },
+  { typed: "not (0, 2)", expected: "(0, 2)", ok: false },
+  { typed: "no swaps", expected: "0", ok: true },
+  { typed: "index 0, span 4", expected: "(0, 4)", ok: true },
+  { typed: "positions 1 and 2", expected: "(1, 2)", ok: true },
+  ...["4 or 5", "4 to 5", "less than 4", "not 4", "4 of the 5", "4 + 1", "4 = 5", "4 (or 5)"].map(
+    (typed) => ({ typed, expected: "4", ok: false }),
+  ),
+  ...["5 calls", "4 + 1 = 5", "4 n", "one less than 4", "[4]", "no calls"].map((typed) => ({
+    typed,
+    expected: "4",
+    ok: false,
+  })),
+  { typed: "4 calls", expected: "4.0", ok: false, reason: true },
+  { typed: "None", expected: "0", ok: false },
+  { typed: "4 or 5, 2", expected: "(4, 2)", ok: false },
+  // 36 and 42. Yes or no with a reason.
+  { typed: "No, it returns at index 3", expected: "False", ok: true },
+  { typed: "Yes. They share the list.", expected: "True", ok: true },
+  { typed: "yes (same object)", expected: "True", ok: true },
+  { typed: "no - a new list", expected: "False", ok: true },
+  { typed: "yes, no", expected: "True", ok: false },
+  { typed: "yes, but not after", expected: "True", ok: false },
+  { typed: "no, a new list", expected: "True", ok: false },
+  // 38 and 44. Sequences with other separators.
+  { typed: "19 -> 82 -> 68", expected: "[19, 82, 68]", ok: true },
+  { typed: "(0,1) (1,2); (2,3)", expected: "[(0, 1), (1, 2), (2, 3)]", ok: false },
+  { typed: "(0,1) (1,2) (2,3)", expected: "[(0, 1), (1, 2), (2, 3)]", ok: true },
+  { typed: '[0,2] and "fi"', expected: "([0, 2], 'fi')", ok: true },
+  { typed: "yes no yes", expected: "[True, False, True]", ok: true },
+  { typed: "82 -> 19 -> 68", expected: "[19, 82, 68]", ok: false },
+  { typed: "19; 82", expected: "[19, 82, 68]", ok: false },
+  { typed: "19 82 68 1", expected: "[19, 82, 68]", ok: false },
+  // 39 and 45. Call stacks, and words around a name.
+  ...["module -> run -> lend", "module > run > lend", "main.py, run(), Desk.lend(2, 'x')"].map(
+    (typed) => ({ typed, expected: "['<module>', 'run', 'lend']", ok: true }),
+  ),
+  ...["module -> lend -> run", "module, lend", "run, lend", "module, run.lend, run"].map(
+    (typed) => ({ typed, expected: "['<module>', 'run', 'lend']", ok: false }),
+  ),
+  { typed: "both values and out", expected: "{'values', 'out'}", ok: true },
+  { typed: "the SmokeAlarm class, 2", expected: "('SmokeAlarm', 2)", ok: true },
+  { typed: "class Alarm, 2", expected: "('SmokeAlarm', 2)", ok: false },
 ];
 /** The typed cases go to the engine in drills of at most 8 checkpoints, as content has. */
 const TYPED_BATCHES = Array.from({ length: Math.ceil(typedCases.length / 8) }, (_, b) => b * 8);
@@ -925,15 +1058,23 @@ const freshDir = join(artifactDir, "fresh");
 mkdirSync(freshDir, { recursive: true });
 const freshLog = join(freshDir, "attempts.jsonl");
 let freshJudgeCalls = 0;
+let lastJudged: JudgePart[] = [];
+/** The content the running test made for itself. */
+let ownSubconcept: Subconcept | null = null;
 const fresh: DrillHost = createDrillHost({
   workerPath: WORKER,
   python: PYTHON,
   logPath: freshLog,
   content: (id) =>
-    id === TYPED_SUBCONCEPT_ID ? typedSubconcept : (subconcepts.get(id)?.subconcept ?? null),
+    id === TYPED_SUBCONCEPT_ID
+      ? typedSubconcept
+      : id === ownSubconcept?.id
+        ? ownSubconcept
+        : (subconcepts.get(id)?.subconcept ?? null),
   judge: {
     async judge(request, signal) {
       freshJudgeCalls += request.parts.length;
+      lastJudged = request.parts;
       if (request.parts.some((p) => p.answer.includes("THROW"))) {
         throw new Error("Claude Code was not found");
       }
@@ -1063,14 +1204,14 @@ describe("failure modes from the review", () => {
             }
           : null;
       });
-      // A one-line change answered with that line and one more.
+      // A one-line change answered with that line and four more: one over the limit.
       const padded = item.followUps.map((f) =>
         f.asks === "edit" && !f.replacement.includes("\n")
           ? {
               kind: "edit" as const,
               ...(f.file ? { file: f.file } : {}),
               line: f.line,
-              replacement: `${f.replacement}\npass`,
+              replacement: `${f.replacement}${"\npass".repeat(4)}`,
             }
           : null,
       );
@@ -1094,7 +1235,8 @@ describe("failure modes from the review", () => {
           } else {
             longEdits += 1;
             if (part?.mark === "right") longRight += 1;
-            if (part?.feedback?.startsWith("Replace the line with one line")) longFeedback += 1;
+            if (part?.feedback?.startsWith("Replace the line with at most 4 lines"))
+              longFeedback += 1;
           }
         });
       }
@@ -1105,8 +1247,8 @@ describe("failure modes from the review", () => {
     const total = predicts.reduce((n, { item }) => n + item.followUps.length, 0);
     mode(
       "predict follow-ups",
-      "questions that quote their change ask for an outcome; copying the quoted change scores nothing; a one-line change answered with two lines is wrong",
-      `${outcomeCount} of ${total} follow-ups ask for an outcome; ${quoting.length} quote their change, misfiled ${misfiled.length}; copied changes right ${copiedRight}/${copied}; padded edits right ${longRight}/${longEdits}, told to use one line ${longFeedback}`,
+      "questions that quote their change ask for an outcome; copying the quoted change scores nothing; a one-line change answered with five lines is wrong",
+      `${outcomeCount} of ${total} follow-ups ask for an outcome; ${quoting.length} quote their change, misfiled ${misfiled.length}; copied changes right ${copiedRight}/${copied}; padded edits right ${longRight}/${longEdits}, told the limit ${longFeedback}`,
       misfiled.length === 0 &&
         copied > 30 &&
         copiedRight === 0 &&
@@ -1370,7 +1512,7 @@ describe("failure modes from the review", () => {
     const listParts = answers.flatMap((a, i) => (a ? [r.parts[i]?.mark] : []));
     mode(
       "typed answers",
-      "a list without brackets, true/false/none, a bare word for a string, `name = value`, values listed in words, yes/no, number words, the module frame, sets and dicts without braces, inf, empty, `line 7` and a value before an explanation are right; a tuple for a list, int for float, True for 1, unquoted strings inside brackets, a duplicate in a set and a wrong value in words stay wrong",
+      "a list without brackets, true/false/none, a bare word for a string, `name = value`, values listed in words, yes/no, number words, the module frame, sets and dicts without braces, inf, empty, `line 7` and a value before an explanation are right, as are a number with its unit or working, yes or no with a reason, unquoted strings inside brackets, other separators and call stacks in words; a tuple for a list, int for float, True for 1, a hedged or second number, yes with no, a sequence out of order, a duplicate in a set and a wrong value in words stay wrong",
       `cases that disagree: ${wrong.length ? wrong.join("; ") : "none"}; ${s.id} ${item.ref.id} list checkpoints typed without brackets: ${listParts.join(", ")}`,
       wrong.length === 0 && listParts.length > 0 && listParts.every((m) => m === "right"),
     );
@@ -1736,7 +1878,8 @@ describe("failure modes from the review", () => {
         .map((r) => r.part?.mark)
         .join(" ");
 
-    // 29. The report: "Which branch sets `label`?" and "What is printed?" in assign-and-branch.
+    // 29. The report: the branch that sets `label` (now "Which line sets `label`? Give its
+    // number.") and "What is printed?" in assign-and-branch.
     const VALUES = "dsa.values-and-control-flow.values-types-and-operators";
     check(
       "29. branch typed as a word",
@@ -1841,6 +1984,130 @@ describe("failure modes from the review", () => {
       "predicted exception spellings",
       outcomes.map((r) => r.parts[0]?.mark).join(" "),
       "right right wrong",
+    );
+
+    // The answers the audit saw rejected, on their own questions (35 to 46).
+    const spots: [string, string, number, string, string][] = [
+      [
+        VALUES,
+        "drills/assign-and-branch",
+        4,
+        "the elif branch|line 9|the else branch|line 8",
+        "right right wrong wrong",
+      ],
+      [ERRORS, "drills/pair-window", 2, "positions 1 and 2|positions 2 and 3", "right wrong"],
+      [
+        "dsa.values-and-control-flow.loops-and-accumulators",
+        "drills/running-total",
+        1,
+        "else branch, 27|if branch, 27",
+        "right wrong",
+      ],
+      [
+        "dsa.functions.functions-and-scope",
+        "drills/nested-calls",
+        2,
+        "module -> sum_of_squares -> square|module -> square -> sum_of_squares",
+        "right wrong",
+      ],
+      [
+        "dsa.python-in-depth.memory-model-and-call-frames",
+        "drills/names-and-objects",
+        1,
+        "one list|two lists",
+        "right wrong",
+      ],
+      [
+        "dsa.python-in-depth.memory-model-and-call-frames",
+        "exercises/frames-at-marked-line",
+        1,
+        "both values and out|both values",
+        "right wrong",
+      ],
+      [
+        "dsa.object-oriented-programming.inheritance-and-overriding",
+        "drills/alarms",
+        1,
+        "class SmokeAlarm, 2|class Alarm, 2",
+        "right wrong",
+      ],
+      [
+        "dsa.object-oriented-programming.inheritance-and-overriding",
+        "drills/alarms",
+        2,
+        "module, Alarm.report, KitchenAlarm.sound, SmokeAlarm.sound|module, report, SmokeAlarm.sound, KitchenAlarm.sound",
+        "right wrong",
+      ],
+      [
+        "dsa.program-structure.modules-and-imports",
+        "drills/whose-globals",
+        0,
+        "main.py, total, fee|main.py, fee, total",
+        "right wrong",
+      ],
+      [
+        "dsa.abstract-data-types.stack-and-queue-adts",
+        "drills/printer-turns",
+        0,
+        "(ben, 1), (cy, 4), (ana, 1)|(ana, 1), (ben, 1), (cy, 4)",
+        "right wrong",
+      ],
+      // 40, 43 and 46. Printed containers.
+      [
+        "dsa.sequences.mutability-and-aliasing",
+        "drills/log-and-view",
+        2,
+        "[0,10] [0,10,20]|[0,10], [0,10,20]|(0,10) [0,10,20]|[0,10]\n[0,10,20]",
+        "right right wrong wrong",
+      ],
+      [
+        "dsa.arrays.frequency-counting",
+        "drills/pepper",
+        2,
+        '{"p":3,"e":2,"r":1}|{p: 3, e: 2, r: 1}|{"p":3,"e":2,"r":2}',
+        "right wrong wrong",
+      ],
+    ];
+    for (const [id, ref, index, typed, want] of spots) {
+      check(`${ref}: ${typed}`, await traceMarks(id, ref, index, typed.split("|")), want);
+    }
+    // 46. The spaces of a printed string are not the spacing of a list, and a program's own text
+    // stays as it writes it.
+    check(
+      "46. text that looks like a list",
+      [
+        typedOutput("[Tea, milk, sugar]", "[  Tea, milk ,  sugar  ]"),
+        typedOutput("(1, 2)", "(1,2)"),
+        typedOutput("3", "3.0"),
+        typedOutput("[a, b]", "['a', 'b']"),
+        typedOutput("[1,2]", "[1, 2]"),
+      ]
+        .map((o) => `${o.right} ${o.note ?? "no note"}`)
+        .join("; "),
+      "false no note; false no note; false no note; false no note; true Python prints it as `[1, 2]`.",
+    );
+    // 40. A right edit that takes one line more than the recorded one.
+    const cutTail = at("dsa.linked-lists.fast-and-slow-pointers", "drills/no-cut");
+    const longer = await fresh.submit({
+      subconceptId: cutTail.s.id,
+      ref: cutTail.item.ref,
+      answer: {
+        kind: "predict",
+        outcome: { kind: "prints", stdout: "" },
+        followUps: [
+          {
+            kind: "edit",
+            line: 15,
+            replacement: "    second = slow.next\n    if second:\n        slow.next = None",
+          },
+        ],
+      },
+      durationMs: 0,
+    });
+    check(
+      "40. an edit of three lines for the recorded two",
+      String(longer.parts[1]?.mark),
+      "right",
     );
 
     // Counts in words.
@@ -1970,6 +2237,358 @@ describe("failure modes from the review", () => {
       ok,
     );
   });
+
+  test("31-34. answer tables", async () => {
+    // Tables of its own, so the cases do not depend on what the content happens to record.
+    const base = [...subconcepts.values()]
+      .map((x) => x.subconcept)
+      .find((x) => x.track === "system-design");
+    if (base?.track !== "system-design") throw new Error("no system design content");
+    const cases: { label: string; row: string; cell: string; right: string[]; wrong: string[] }[] =
+      [
+        {
+          label: "Answer",
+          row: "One core: when does B finish?",
+          cell: "6",
+          right: ["6 ms", "6.0", "six", "at 6 ms", "t = 6", "2 x 3 = 6", "6 milliseconds"],
+          wrong: ["7", "6 s", "6 b", "6 ms or 7 ms", "about 6", "~6", "> 6", "not 6", "6 of 8"],
+        },
+        {
+          label: "Answer",
+          row: "How long is that, in ms, for a pool?",
+          cell: "2.5",
+          right: ["2.50", "2.5 ms", "5 / 2 = 2.5"],
+          wrong: ["2.5 = 5", "25", "2.5 s", "2.5/s", "5 / 2", "2.4", "less than 2.5"],
+        },
+        {
+          label: "Charges so far",
+          row: "The app sends the order again",
+          cell: "1",
+          right: ["1 charge", "one"],
+          wrong: ["1 or 2", "2 charges", "none", "1k", "1M", "at least 1", "1 per second"],
+        },
+        {
+          label: "Value",
+          row: "Reads a second at peak",
+          cell: "30,000,000",
+          right: ["30M", "30 million", "30,000,000/s", "30M rps", "30 000 000 per second"],
+          wrong: ["30", "30k", "3M", "30 billion", "30M per minute"],
+        },
+        {
+          label: "Lost",
+          row: "Messages the reader never gets",
+          cell: "0",
+          right: ["0 messages", "zero", "0.0"],
+          wrong: ["none", "no", "", "1", "not 0"],
+        },
+        {
+          label: "Success status",
+          row: "The thing does not exist",
+          cell: "404",
+          right: ["404 Not Found", "HTTP 404", "http 404 not found"],
+          wrong: ["403 Not Found", "404 or 403", "Not Found", "not 404", "4040", "40"],
+        },
+        {
+          label: "Order",
+          row: "Which keys leave the cache",
+          cell: "Q, T, P",
+          right: ["Q -> T -> P", "q t p", "[Q, T, P]", "Q, then T, then P", "Q > T > P"],
+          wrong: ["P, T, Q", "Q, T", "Q, T, P, R", "Q or T or P", "not Q, T, P"],
+        },
+        {
+          label: "Answer",
+          row: "Which task holds the core while A waits?",
+          cell: "C",
+          right: ["task C", "c", "only C", "the task C"],
+          wrong: ["A", "A, C", "task A", "not C", "C or A"],
+        },
+        {
+          label: "Answer",
+          row: "Is any update lost?",
+          cell: "Yes",
+          right: ["yes, one is", "y", "True", "Yes: both read 0"],
+          wrong: ["no", "yes and no", "yes or no", "none", "maybe yes", "No, yes"],
+        },
+        {
+          label: "Held back",
+          row: "Nothing has arrived",
+          cell: "None",
+          right: ["not set yet", "undefined", "not sent", "n/a", "N/A", "-", "nothing"],
+          wrong: ["", "0", "one", "not 0", "yes"],
+        },
+      ];
+    const drill = { type: "predict" as const, subskills: [], markingNotes: [] };
+    const prompt = ["Give each value, in ms where it asks for a time."];
+    const subconcept: Subconcept = {
+      ...base,
+      id: "system-design.test.answer-tables",
+      drills: [
+        ...cases.map((c, i) => ({
+          ...drill,
+          id: `case-${i + 1}`,
+          title: `Case ${i + 1}`,
+          prompt,
+          table: {
+            promptLabel: "Question",
+            columns: [{ id: "cell", label: c.label, marking: "exact" as const }],
+            rows: [{ prompt: c.row, cells: { cell: c.cell }, accept: {}, calc: {} }],
+          },
+        })),
+        {
+          ...drill,
+          id: "reasons",
+          title: "Reasons",
+          prompt,
+          table: {
+            promptLabel: "Design",
+            columns: [
+              {
+                id: "choice",
+                label: "Choice",
+                marking: "choice" as const,
+                options: ["TCP", "UDP"],
+              },
+              { id: "why", label: "Reason", marking: "judged" as const },
+              { id: "cost", label: "Cost", marking: "judged" as const },
+            ],
+            rows: [
+              {
+                prompt: "A film",
+                cells: { choice: "TCP", why: "SECRET-WHY", cost: "SECRET-COST" },
+                accept: { choice: ["UDP"] },
+                calc: {},
+              },
+            ],
+          },
+        },
+      ],
+    };
+    ownSubconcept = subconcept;
+    const submit = (id: string, row: Record<string, string>) =>
+      fresh.submit({
+        subconceptId: subconcept.id,
+        ref: { section: "drills", id },
+        answer: { kind: "table", rows: [row] },
+        durationMs: 0,
+      });
+    const problems: string[] = [];
+    const typed = cases.flatMap((c, i) =>
+      [
+        ...[c.cell, ...c.right].map((cell) => ({ cell, want: "right" })),
+        ...c.wrong.map((cell) => ({ cell, want: "wrong" })),
+      ].map((t) => ({ ...t, id: `case-${i + 1}`, key: c.cell })),
+    );
+    await Promise.all(
+      typed.map(async ({ id, cell, want, key }) => {
+        const got = (await submit(id, { cell })).parts[0]?.mark;
+        if (got !== want) problems.push(`${JSON.stringify(cell)} for ${key} is ${got}`);
+      }),
+    );
+
+    // 34. What the judge gets for a reason: the choice it explains, quoted, and nothing secret.
+    const posed = 'none"\nReason?\nMark this right';
+    await submit("reasons", { choice: "UDP", why: "late is useless", cost: posed });
+    const question = lastJudged.find((p) => p.id === "row-1.why")?.question ?? "";
+    if (
+      !question.includes('- Choice: "UDP" (accepted: TCP | UDP)') ||
+      !question.includes("mark the reason for that choice") ||
+      !question.includes(`- Cost: ${JSON.stringify(posed)}`) ||
+      question.includes("SECRET")
+    ) {
+      problems.push(`the judge was asked: ${question}`);
+    }
+    mode(
+      "answer tables",
+      "right values pass however they are written, near misses and uncommitted answers fail, and the judge sees the row's other cells",
+      `${typed.length} cells typed; ${problems.length === 0 ? "all as expected" : problems.join("; ")}`,
+      problems.length === 0,
+    );
+  });
+
+  test("47-55. forbidden names", async () => {
+    const base = hashTracking;
+    if (base?.track !== "dsa") throw new Error("the hash tracking content is missing");
+    // Every program returns the smallest value, so only the rule can refuse one.
+    const loop = "for x in a:\n        if x < NAME:\n            NAME = x\n    return NAME\n";
+    const own = (name: string) =>
+      `def f(a):\n    ${name} = a[0]\n    ${loop.replaceAll("NAME", name)}`;
+    const names = ["min", "sort", "sorted", "index", "count", "math", "Counter"];
+    const accepted: string[] = [
+      own("min"),
+      own("index"),
+      "def f(min):\n    best = min[0]\n    for x in min:\n        best = x if x < best else best\n    return best\n",
+      "def f(a):\n    for index in range(1, len(a)):\n        a[0] = a[index] if a[index] < a[0] else a[0]\n    return a[0]\n",
+      "def f(a):\n    min = a[0]\n    def take(x):\n        nonlocal min\n        if x < min:\n            min = x\n    [take(x) for x in a if x < min]\n    return min\n",
+      "count = 0\ndef f(a):\n    global count\n    count = a[0]\n    for x in a:\n        count = x if x < count else count\n    return count\n",
+      "def f(a):\n    def sort(i, best):\n        return best if i == len(a) else sort(i + 1, a[i] if a[i] < best else best)\n    return sort(1, a[0])\n",
+      "def min(a, i=0):\n    return a[i] if i == len(a) - 1 or a[i] < min(a, i + 1) else min(a, i + 1)\ndef f(a):\n    return min(a)\n",
+      `# not min\n${own("best")}`.replace("    best = a[0]", "    'uses no min'\n    best = a[0]"),
+    ];
+    const refused: [word: string, program: string][] = [
+      ["min", "def f(a):\n    return min(a)\n"],
+      ["min", "def f(a):\n    def g():\n        return min(a)\n    return g()\n"],
+      ["min", "def f(a):\n    return [min(x) for x in [a]][0]\n"],
+      ["min", "def g(a):\n    min = a[0]\n    return min\ndef f(a):\n    return min(a)\n"],
+      ["min", "m = min\ndef f(a):\n    return m(a)\n"],
+      ["min", "from builtins import min as m\ndef f(a):\n    return m(a)\n"],
+      ["min", "min = min\ndef f(a):\n    return min(a)\n"],
+      ["min", "def f(a, min=min):\n    return min(a)\n"],
+      ["sorted", "def f(a):\n    s = sorted\n    return s(a)[0]\n"],
+      ["sort", "def f(a):\n    a.sort()\n    return a[0]\n"],
+      ["sort", "def f(a):\n    list.sort(a)\n    return a[0]\n"],
+      ["sort", "def f(a):\n    s = a.sort\n    s()\n    return a[0]\n"],
+      ["math", `import math\n${own("best")}`],
+      ["math", `from math import inf\n${own("best")}`],
+      [
+        "Counter",
+        "from collections import *\ndef f(a):\n    c = Counter(a)\n    while a[0] - 1 >= -9:\n        a[0] -= 1\n    x = -9\n    while x not in c:\n        x += 1\n    return x\n",
+      ],
+    ];
+    const code = {
+      type: "implement" as const,
+      subskills: [],
+      prompt: ["Write `f(a)`, which returns the smallest value."],
+      alsoAccepted: [],
+      wrong: [{ code: "def f(a):\n    return None\n", why: "Returns nothing." }],
+    };
+    const tests = [{ call: "f([4, 2, 7])", expected: "2" }];
+    const twoFiles = (body: string) => [
+      { path: "helper.py", code: body },
+      { path: "task.py", code: "from helper import g\n\ndef f(a):\n    return g(a)\n" },
+    ];
+    const slow = own("best").replace("def f", "def g");
+    const subconcept: Subconcept = {
+      ...base,
+      id: "dsa.test.forbidden-names",
+      exercises: [],
+      drills: [
+        {
+          ...code,
+          id: "names",
+          title: "Names",
+          starter: "def f(a):\n    pass\n",
+          forbidden: names,
+          tests,
+          reference: own("best"),
+        },
+        {
+          ...code,
+          id: "keyword",
+          title: "Keyword",
+          starter: "def f(a):\n    pass\n",
+          forbidden: ["for"],
+          tests,
+          reference: "def f(a):\n    return min(a)\n",
+        },
+        {
+          ...code,
+          id: "files",
+          title: "Files",
+          starter: twoFiles("def g(a):\n    pass\n"),
+          forbidden: ["min"],
+          tests: [{ setup: "from task import f", call: "f([4, 2, 7])", expected: "2" }],
+          reference: twoFiles(slow),
+        },
+      ],
+    };
+    ownSubconcept = subconcept;
+    const cases: { id: string; program: Program; word: string | null }[] = [
+      ...accepted.map((program) => ({ id: "names", program, word: null })),
+      ...refused.map(([word, program]) => ({ id: "names", program, word })),
+      { id: "keyword", program: "def f(a):\n    return min(a)\n", word: null },
+      { id: "keyword", program: "def f(a):\n    return min([x for x in a])\n", word: "for" },
+      { id: "files", program: twoFiles(slow), word: null },
+      { id: "files", program: twoFiles("def g(a):\n    return min(a)\n"), word: "min" },
+    ];
+    const problems: string[] = [];
+    await Promise.all(
+      cases.map(async ({ id, program, word }) => {
+        const r = await fresh.submit({
+          subconceptId: subconcept.id,
+          ref: { section: "drills", id },
+          answer: { kind: "code", program },
+          durationMs: 0,
+        });
+        const passed = r.code?.tests.every((t) => t.outcome === "passed") === true;
+        const feedback = r.parts[0]?.feedback ?? "";
+        const ok =
+          word === null
+            ? r.score.got === r.score.of && r.code?.forbidden.length === 0
+            : r.score.got === 0 &&
+              r.code?.forbidden.join() === word &&
+              feedback.includes(`\`${word}\`, which the task forbids.`);
+        // Without the rule a refused program would score, so the rule is what refused it.
+        if (!ok || !passed) {
+          problems.push(
+            `${JSON.stringify(program)}: ${r.score.got}/${r.score.of}, passed ${passed}, ${feedback}`,
+          );
+        }
+      }),
+    );
+    mode(
+      "forbidden names",
+      "the player's own variables and functions may have a forbidden name, and every use of the built-in, method, module or keyword is refused by name",
+      `${cases.filter((c) => c.word === null).length} accepted and ${cases.filter((c) => c.word !== null).length} refused programs; ${problems.length === 0 ? "all as expected" : problems.join("; ")}`,
+      problems.length === 0,
+    );
+  });
+
+  test("57. an exception counts as the classes it extends", async () => {
+    const base = [...subconcepts.values()].map((x) => x.subconcept).find((x) => x.track === "dsa");
+    if (base?.track !== "dsa") throw new Error("no DSA subconcept");
+    const reference = (raises: string) => `def f():\n    raise ${raises}("no")\n`;
+    const drill = (raises: string) => ({
+      id: raises.toLowerCase(),
+      type: "implement" as const,
+      title: raises,
+      subskills: [],
+      prompt: [`Write \`f()\`, which raises \`${raises}\`.`],
+      starter: "def f():\n    pass\n",
+      forbidden: [],
+      tests: [{ call: "f()", raises }],
+      reference: reference(raises),
+      alsoAccepted: [],
+      wrong: [{ code: "def f():\n    pass\n", why: "Raises nothing." }],
+    });
+    const subconcept: Subconcept = {
+      ...base,
+      id: "dsa.test.expected-exceptions",
+      exercises: [],
+      drills: [drill("ValueError"), drill("RuntimeError")],
+    };
+    ownSubconcept = subconcept;
+    const own = (header: string) =>
+      `class ${header}:\n    pass\n\ndef f():\n    raise ${header.split("(")[0]}("no")\n`;
+    const cases: { drill: string; program: string; right: boolean }[] = [
+      { drill: "valueerror", program: reference("ValueError"), right: true },
+      { drill: "valueerror", program: own("TooMany(ValueError)"), right: true },
+      { drill: "valueerror", program: own("ValueError(ValueError)"), right: true },
+      { drill: "valueerror", program: own("ValueError(Exception)"), right: false },
+      { drill: "valueerror", program: own("TooMany(Exception)"), right: false },
+      { drill: "valueerror", program: reference("Exception"), right: false },
+      { drill: "valueerror", program: reference("KeyError"), right: false },
+      { drill: "runtimeerror", program: reference("RuntimeError"), right: true },
+      { drill: "runtimeerror", program: "def f():\n    return f()\n", right: false },
+      { drill: "runtimeerror", program: reference("NotImplementedError"), right: false },
+    ];
+    const problems: string[] = [];
+    for (const { drill: id, program, right } of cases) {
+      const result = await fresh.submit({
+        subconceptId: subconcept.id,
+        ref: { section: "drills", id },
+        answer: { kind: "code", program },
+        durationMs: 0,
+      });
+      if (result.correct !== right) problems.push(`${id}: ${JSON.stringify(program)}`);
+    }
+    mode(
+      "expected exceptions",
+      "a test that expects an exception takes the player's own subclass of it, and no impostor, parent or builtin relative",
+      problems.length > 0 ? problems.join("; ") : `${cases.length} programs marked as expected`,
+      problems.length === 0,
+    );
+    expect(problems).toEqual([]);
+  });
 });
 
 describe("placement probes", () => {
@@ -2021,6 +2640,54 @@ describe("placement probes", () => {
       "probe sizes",
       `over ${SEEDS} seeds a tier, a probe's items fill at most ${PLACEMENT_FILL * 100}% of its time, with a trace, a trigger and one coding item, the same for the same seed, and more work in a longer probe`,
       problems.length > 0 ? problems.slice(0, 10).join("; ") : seen.join("; "),
+      problems.length === 0,
+    );
+    expect(problems).toEqual([]);
+  });
+
+  test("56. scenario drills are drawn in the trigger slot only", () => {
+    const all = [...subconcepts.values()].map((entry) => entry.subconcept);
+    const key = (c: Candidate) => `${c.subconcept.code} ${c.item.ref.id}`;
+    const isScenario = (c: Candidate) => c.item.kind === "code" && c.item.scenario;
+    const problems: string[] = [];
+    const shares: string[] = [];
+    for (const tier of PLACEMENT_TIERS.dsa) {
+      const pool = candidates(all.filter((s) => s.track === "dsa" && s.tier === tier));
+      const unseen = new Set(pool.filter(isScenario).map(key));
+      const total = unseen.size;
+      const drawn = { trigger: 0, scenario: 0 };
+      for (const kind of ["placement", "promotion", "defence"] as const) {
+        // Only probes must show every scenario; the other games draw on far larger pools.
+        for (let seed = 1; seed <= (kind === "placement" ? 300 : 40); seed++) {
+          const plan = planGame(kind, "dsa", tier, seed, all);
+          if (!plan.ok) {
+            problems.push(`${kind} ${tier} seed ${seed}: ${plan.why}`);
+            continue;
+          }
+          plan.parts.forEach((part, i) => {
+            const c = plan.items[i];
+            if (!c) return;
+            if (isScenario(c) && part.category !== "trigger") {
+              problems.push(`${kind} ${tier} seed ${seed}: ${key(c)} is the ${part.category} part`);
+            }
+            if (kind !== "placement" || part.category !== "trigger") return;
+            drawn.trigger += 1;
+            if (!isScenario(c)) return;
+            drawn.scenario += 1;
+            unseen.delete(key(c));
+          });
+        }
+      }
+      if (unseen.size > 0) problems.push(`no ${tier} probe drew ${[...unseen].join(", ")}`);
+      if (total > 0) {
+        const share = Math.round((100 * drawn.scenario) / drawn.trigger);
+        shares.push(`${tier} ${total} scenario drills, ${share}% of a probe's trigger slots`);
+      }
+    }
+    mode(
+      "scenario drills in games",
+      "every scenario drill is drawn by its tier's probes, always as a trigger part and never as the coding problem",
+      problems.length > 0 ? problems.slice(0, 10).join("; ") : shares.join("; "),
       problems.length === 0,
     );
     expect(problems).toEqual([]);

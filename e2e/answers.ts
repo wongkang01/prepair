@@ -209,7 +209,7 @@ export function wrongAnswers(
           answer: {
             kind: "trigger",
             statements: item.statements.map((st) => ({
-              choice: options.find((o) => o !== st.answer) ?? "",
+              choice: options.find((o) => o !== st.answer && !st.accept?.includes(o)) ?? "",
               words: "xylophone quartz",
             })),
           },

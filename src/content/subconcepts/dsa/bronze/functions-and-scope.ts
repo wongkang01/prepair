@@ -174,7 +174,7 @@ export default {
         },
         {
           question:
-            "The second time line 2 runs, which calls are active, outermost first? Count the module as one.",
+            "The second time line 2 runs, which calls are active, outermost first? Give the function names, separated by commas, starting with `module`.",
           answer: "The module, `sum_of_squares` and `square`: three frames.",
           check: {
             kind: "value",
@@ -185,7 +185,7 @@ export default {
         },
         {
           question:
-            "When the second call of `square` starts, does its frame still hold `result` from the first call?",
+            "When the second call of `square` starts, does its frame still hold `result` from the first call? Why?",
           answer:
             "No. Each call gets a new, empty frame. The first frame, with its `result` of 9, was removed when that call returned.",
           check: { kind: "judged" },
@@ -240,9 +240,8 @@ export default {
             "No. Both `note` calls returned before `combine` started, so only the module and `combine` are active.",
           check: {
             kind: "value",
-            expr: "call_stack()",
-            expected: "['<module>', 'combine']",
-            accept: ["False"],
+            expr: "'note' in call_stack()",
+            expected: "False",
             at: { line: 6 },
           },
         },
@@ -650,7 +649,7 @@ export default {
           text: "A helper `def half(n): print(n / 2)` prints 4.5, as hoped. The next line, `total = half(9) + 1`, crashes with a TypeError that mentions `NoneType`.",
           answer: "`half(9)`: it prints, then returns `None`",
           subconcept: "dsa.functions.functions-and-scope",
-          why: '"Prints" is not "returns". The call gives back `None`, and `None + 1` fails.',
+          why: '"Prints" is not the same as returning. The call gives back `None`, and `None + 1` fails.',
         },
         {
           text: "`ranked = scores.sort()` runs without complaint. The next line, `print(ranked[0])`, expects `ranked` to hold what `sort` returns, and crashes because it is `None`.",
@@ -686,67 +685,261 @@ export default {
           text: "A price lookup crashes with a `KeyError` for a product that was added this morning.",
           answer: "Not `None`: needs the error read first (DSA-B3.2)",
           subconcept: "dsa.functions.reading-errors",
-          why: '"Crashes with" a named error calls for reading the traceback, DSA-B3.2. Accept "not this, needs the error message read".',
+          why: '"Crashes with" a named error calls for reading the traceback, DSA-B3.2.',
         },
       ],
     },
     {
-      id: "return-print-or-scope",
-      type: "trigger",
-      title: "Eight unlabelled requirements",
-      subskills: ["return-or-print", "arguments", "local-or-global"],
+      id: "waiting-room",
+      type: "scenario",
+      title: "A clinic's waiting room",
+      subskills: ["return-or-print", "arguments"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say what the function needs, or what is needed instead, and the words that decided it.",
+        "Write the two functions. You may change what is inside the brackets of a `def` line, but keep the names and their order.",
+        "`show_queue(names)`: the screen in the waiting room shows the people waiting, one name per line, in the order of the list. An empty list shows nothing at all. The code that calls it needs nothing back, so a call gives `None`.",
+        "`minutes_to_wait(ahead, each)`: someone has `ahead` people in front of them, and each of those takes `each` minutes. The calling code adds the wait to the time now, as in `now + minutes_to_wait(3, 15)`, and shows nothing itself, so nothing may appear on the screen. Most calls leave out `each`, as in `minutes_to_wait(3)`, and then it is 10 minutes. Both are whole numbers of 0 or more.",
       ],
-      statements: [
+      starter: py`
+        def show_queue(names):
+            pass
+
+
+        def minutes_to_wait(ahead, each):
+            pass
+      `,
+      tests: [
         {
-          text: "A helper returns the delivery charge for an order, and the caller adds it to the basket total.",
-          answer: "`return` the charge",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Returns" a value that the caller uses in a calculation, so printing it would not do.',
+          setup:
+            'import io, contextlib\nbuf = io.StringIO()\nwith contextlib.redirect_stdout(buf):\n    got = show_queue(["Ana", "Raj", "Lee"])',
+          call: "(got, buf.getvalue().splitlines())",
+          expected: "(None, ['Ana', 'Raj', 'Lee'])",
         },
         {
-          text: "A function prints one line per item of a receipt for the customer to read. The caller needs nothing back.",
-          answer: "`print` inside the function; it returns `None`, and that is fine",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Prints" for a person, and nothing is used afterwards, so no `return` is needed.',
+          setup:
+            "import io, contextlib\nbuf = io.StringIO()\nwith contextlib.redirect_stdout(buf):\n    got = show_queue([])",
+          call: "(got, buf.getvalue())",
+          expected: "(None, '')",
+        },
+        { call: "540 + minutes_to_wait(3, 15)", expected: "585" },
+        { call: "minutes_to_wait(4)", expected: "40" },
+        { call: "minutes_to_wait(0)", expected: "0" },
+        { call: "minutes_to_wait(5, 0)", expected: "0" },
+        { call: "minutes_to_wait(2, each=20)", expected: "40" },
+        {
+          setup:
+            "import io, contextlib\nbuf = io.StringIO()\nwith contextlib.redirect_stdout(buf):\n    got = minutes_to_wait(2, 7)",
+          call: "(got, buf.getvalue())",
+          expected: "(14, '')",
+        },
+      ],
+      reference: py`
+        def show_queue(names):
+            for name in names:
+                print(name)
+
+
+        def minutes_to_wait(ahead, each=10):
+            return ahead * each
+      `,
+      alsoAccepted: [
+        py`
+          def show_queue(names):
+              i = 0
+              while i < len(names):
+                  print(names[i])
+                  i += 1
+              return None
+
+
+          def minutes_to_wait(ahead, each=10):
+              total = 0
+              for _ in range(ahead):
+                  total += each
+              return total
+        `,
+        py`
+          def show_queue(names):
+              if len(names) > 0:
+                  print("\n".join(names))
+
+
+          def minutes_to_wait(ahead, each=None):
+              if each is None:
+                  each = 10
+              wait = ahead * each
+              return wait
+        `,
+      ],
+      wrong: [
+        {
+          why: "Prints the wait instead of returning it, so `540 + minutes_to_wait(3, 15)` adds a number to `None`.",
+          code: py`
+            def show_queue(names):
+                for name in names:
+                    print(name)
+
+
+            def minutes_to_wait(ahead, each=10):
+                print(ahead * each)
+          `,
         },
         {
-          text: "A function takes two arguments, a width and a height, and nine callers in ten pass a height of 1.",
-          answer: "A default value: `height=1`",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Takes two arguments", one of which is nearly always the same, is what a default is for.',
+          why: "Returns the names instead of printing them, so the screen stays empty.",
+          code: py`
+            def show_queue(names):
+                return names
+
+
+            def minutes_to_wait(ahead, each=10):
+                return ahead * each
+          `,
         },
         {
-          text: "A tally defined inside a function goes back to 0 on every call, and code outside the function cannot read it.",
-          answer: "A local name: it lives in the call's frame",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Defined inside" a function means local: a new frame each call, gone when the call returns.',
+          why: "Leaves `each` without a value of its own, so `minutes_to_wait(4)` raises TypeError.",
+          code: py`
+            def show_queue(names):
+                for name in names:
+                    print(name)
+
+
+            def minutes_to_wait(ahead, each):
+                return ahead * each
+          `,
         },
         {
-          text: "A function returns a different answer for the same argument after the program changes a setting defined outside every function.",
-          answer: "A global read when the line runs; pass the setting in as an argument",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Returns" a different answer: a name the function only reads is looked up in the global frame at the moment of the call.',
+          why: "Sets `each = 10` inside the body, which replaces the value the caller passed.",
+          code: py`
+            def show_queue(names):
+                for name in names:
+                    print(name)
+
+
+            def minutes_to_wait(ahead, each=10):
+                each = 10
+                return ahead * each
+          `,
+        },
+      ],
+    },
+    {
+      id: "late-trains",
+      type: "scenario",
+      title: "The late trains board",
+      subskills: ["local-or-global"],
+      prompt: [
+        "A station lists its late trains. `trains` is a list of `(name, minutes)` tuples, and a train is late when it is more than 5 minutes behind.",
+        "`late_trains(trains)` should return a list of the names of the late trains in `trains`, in order. The first call of the day is right, but later calls also show trains from earlier calls.",
+        "Fix the code so that each call answers only for the trains it is given. The station keeps the list from every call, so a later call must not change a list that was returned before.",
+      ],
+      starter: py`
+        late = []
+
+
+        def late_trains(trains):
+            for name, minutes in trains:
+                if minutes > 5:
+                    late.append(name)
+            return late
+      `,
+      tests: [
+        {
+          call: 'late_trains([("Leeds", 12), ("York", 5), ("Hull", 6)])',
+          expected: "['Leeds', 'Hull']",
         },
         {
-          text: "Count how many readings in a list are above 30.",
-          answer: "A loop with a counting accumulator (DSA-B1.3)",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Count how many" is a loop and a count that starts at 0, DSA-B1.3, whether or not it sits in a function.',
+          setup: 'late_trains([("Leeds", 12)])',
+          call: 'late_trains([("Bath", 9)])',
+          expected: "['Bath']",
         },
         {
-          text: "A function with a default argument of `[]` keeps the items from earlier calls, though each call should start empty.",
-          answer: "Not this: needs the memory model (DSA-S1.1)",
-          subconcept: "dsa.python-in-depth.memory-model-and-call-frames",
-          why: 'A "default argument" that remembers is one list shared by every call, DSA-S1.1. Accept "not this, needs how a default value is stored".',
+          setup: 'first = late_trains([("Leeds", 12)])\nsecond = late_trains([("Bath", 9)])',
+          call: "(first, second)",
+          expected: "(['Leeds'], ['Bath'])",
+        },
+        { setup: 'late_trains([("Leeds", 12)])', call: "late_trains([])", expected: "[]" },
+      ],
+      reference: py`
+        def late_trains(trains):
+            late = []
+            for name, minutes in trains:
+                if minutes > 5:
+                    late.append(name)
+            return late
+      `,
+      alsoAccepted: [
+        py`
+          late = []
+
+
+          def late_trains(trains):
+              found = []
+              for name, minutes in trains:
+                  if minutes > 5:
+                      found.append(name)
+              return found
+        `,
+        py`
+          def late_trains(trains):
+              names = []
+              for train in trains:
+                  if train[1] > 5:
+                      names = names + [train[0]]
+              return names
+        `,
+      ],
+      wrong: [
+        {
+          why: "Empties the one shared list at the start of each call, so the list returned by an earlier call changes too.",
+          code: py`
+            late = []
+
+
+            def late_trains(trains):
+                while len(late) > 0:
+                    late.pop()
+                for name, minutes in trains:
+                    if minutes > 5:
+                        late.append(name)
+                return late
+          `,
         },
         {
-          text: "A vet's front desk wants to look up by name the owner of any pet on its books.",
-          answer: "Not a function question: needs a dictionary (DSA-B4.1)",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Look up by name" is a dictionary from pet name to owner, DSA-B4.1. Accept "not this, needs a lookup table".',
+          why: "Returns a copy but still collects in the list outside the function, so names from earlier calls stay.",
+          code: py`
+            late = []
+
+
+            def late_trains(trains):
+                for name, minutes in trains:
+                    if minutes > 5:
+                        late.append(name)
+                return late[:]
+          `,
+        },
+        {
+          why: "Assigns to `late` inside the function without starting it there, so it is a local name with no value yet and Python raises `UnboundLocalError`.",
+          code: py`
+            late = []
+
+
+            def late_trains(trains):
+                for name, minutes in trains:
+                    if minutes > 5:
+                        late = late + [name]
+                return late
+          `,
+        },
+        {
+          why: "Starts the list inside the loop, so only the last train can be on it.",
+          code: py`
+            def late_trains(trains):
+                late = []
+                for name, minutes in trains:
+                    late = []
+                    if minutes > 5:
+                        late.append(name)
+                return late
+          `,
         },
       ],
     },

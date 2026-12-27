@@ -4,6 +4,7 @@
 // This module must stay free of Node and Electron imports: the renderer, the AI host and
 // (later) Convex all import it.
 import { z } from "zod";
+import { FORBIDDEN_KEYWORDS } from "./forbidden";
 
 export const TrackSchema = z.enum(["dsa", "system-design"]);
 
@@ -278,12 +279,6 @@ export const HiddenTestSchema = z.union([
   z.strictObject({ setup: pyCode.optional(), call: pyExpr, raises: exceptionName }),
 ]);
 
-/**
- * Keywords a code task may forbid. A forbidden word is one of these or a Python name: a built-in,
- * a function, a method or a module, such as `len`, `sort` or `Counter`.
- */
-export const FORBIDDEN_KEYWORDS = ["if", "for", "while", "import"] as const;
-
 /** Python's other keywords: the checker cannot see them as names, so they cannot be forbidden. */
 const PYTHON_KEYWORDS = new Set(
   "False None True and as assert async await break class continue def del elif else except finally from global in is lambda nonlocal not or pass raise return try with yield".split(
@@ -335,6 +330,8 @@ export const TriggerStatementSchema = z.strictObject({
   text,
   /** The pattern or building block the statement calls for. */
   answer: text,
+  /** Other options of the drill that also answer it. Better: labels that cannot both fit. */
+  accept: z.array(text).min(1).optional(),
   /** The subconcept that owns the answer: this one, or the one a distractor belongs to. */
   subconcept: contentId,
   /** The words that decide it. */
@@ -351,6 +348,9 @@ export const DsaDrillSchema = z.discriminatedUnion("type", [
   z.strictObject({ ...drillBase, type: z.literal("trace"), ...traceBody }),
   z.strictObject({ ...drillBase, type: z.literal("predict"), ...predictBody }),
   z.strictObject({ ...drillBase, type: z.literal("implement"), ...codeBody }),
+  // A described need, and the few lines of code that meet it, with no word of which building
+  // block to use. Takes the place of a trigger drill where the skill is writing the code.
+  z.strictObject({ ...drillBase, type: z.literal("scenario"), ...codeBody }),
   TriggerDrillSchema,
 ]);
 
@@ -405,15 +405,28 @@ export const AnswerTableSchema = z.strictObject({
     .min(1),
 });
 
+/** For the judge, and shown with the answer: what else is accepted, and what earns part marks. */
+const markingNotes = z.array(text).default([]);
+
 export const SdDrillSchema = z.discriminatedUnion("type", [
-  z.strictObject({ ...drillBase, type: z.literal("trace"), table: AnswerTableSchema }),
-  z.strictObject({ ...drillBase, type: z.literal("predict"), table: AnswerTableSchema }),
+  z.strictObject({
+    ...drillBase,
+    type: z.literal("trace"),
+    table: AnswerTableSchema,
+    markingNotes,
+  }),
+  z.strictObject({
+    ...drillBase,
+    type: z.literal("predict"),
+    table: AnswerTableSchema,
+    markingNotes,
+  }),
   z.strictObject({
     ...drillBase,
     type: z.literal("implement"),
     /** The reference answer. */
     answer: AnswerTableSchema,
-    markingNotes: z.array(text).default([]),
+    markingNotes,
   }),
   TriggerDrillSchema,
 ]);
@@ -1029,7 +1042,16 @@ export const QuestionSetSchema = z.strictObject({
     .min(1),
   /** Full interview questions. The link opens only after the answer is submitted. */
   design: z
-    .array(z.strictObject({ id: slug, form: slug, prompt: text, link: LinkSchema }))
+    .array(
+      z.strictObject({
+        id: slug,
+        form: slug,
+        prompt: text,
+        /** What the judge needs to see to grade the answer. */
+        judgeLooksFor: z.array(text).min(1),
+        link: LinkSchema,
+      }),
+    )
     .default([]),
 });
 
@@ -1111,13 +1133,24 @@ function crossChecks(s: z.output<typeof DsaSubconceptSchema | typeof SdSubconcep
       if (own === drill.statements.length) {
         add(["drills", i, "statements"], "no distractor from another subconcept");
       }
+      const options = new Set(drill.statements.map((st) => st.answer));
+      drill.statements.forEach((st, j) => {
+        for (const label of st.accept ?? []) {
+          if (label === st.answer || !options.has(label)) {
+            add(["drills", i, "statements", j, "accept"], `"${label}" is not another option`);
+          }
+        }
+      });
     }
   });
   for (const id of subskills) {
     if (!covered.has(id)) add(["rubric", "subskills"], `subskill "${id}" has no drill`);
   }
-  for (const type of ["trace", "predict", "implement", "trigger"] as const) {
+  for (const type of ["trace", "predict", "implement"] as const) {
     if (!s.drills.some((d) => d.type === type)) add(["drills"], `no ${type} drill`);
+  }
+  if (!s.drills.some((d) => d.type === "trigger" || d.type === "scenario")) {
+    add(["drills"], "no trigger or scenario drill");
   }
 
   // Views: every step and binding lines up with the declared views.

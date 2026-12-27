@@ -95,8 +95,8 @@ export const PART_WEIGHTS: Readonly<Record<GamePartCategory, number>> = {
 
 /**
  * What a promotion game and a rank defence hold and how long they run. `trace` items are traces
- * or predicts (system design: request and timeline tables), `trigger` items are trigger drills
- * (system design: also multiple choice), `coding` is an in-app problem with hidden tests (system
+ * or predicts (system design: request and timeline tables), `trigger` items are trigger and
+ * scenario drills (system design: trigger drills and multiple choice), `coding` is an in-app problem with hidden tests (system
  * design: a structured response), and the defence is an oral defence of the coding answer,
  * marked by the judge.
  */
@@ -115,7 +115,7 @@ export const GAMES: Readonly<
  * time is estimated to fit (planGame in src/drill-host/game.ts), and has no oral defence.
  */
 export const PLACEMENT_MINUTES: Readonly<Record<Tier, number>> = {
-  bronze: 10,
+  bronze: 12,
   silver: 15,
   gold: 20,
   platinum: 25,

@@ -210,7 +210,7 @@ export default {
       checkpoints: [
         {
           question:
-            'Which `__init__` runs for `SmokeAlarm("loft")`, and what is the class of `self` inside it?',
+            'Name two classes for `SmokeAlarm("loft")`: the one whose `__init__` runs, then the class of `self` inside it.',
           answer: "`Alarm.__init__`, inherited, with `self` a `SmokeAlarm`.",
           check: {
             kind: "value",
@@ -222,19 +222,19 @@ export default {
         },
         {
           question:
-            "`report` is written in `Alarm`. When it runs for the kitchen alarm, where is `self.volume` found, and what is it?",
+            "`report` is written in `Alarm`. When it runs for the kitchen alarm, which class is `self.volume` found on, and what is it?",
           answer: "On `SmokeAlarm`, the first class up the chain that sets it: 2.",
           check: {
             kind: "value",
             expr: "self.volume",
             expected: "2",
-            accept: ["('SmokeAlarm', 2)"],
+            accept: ["('SmokeAlarm', 2)", "('SmokeAlarm class', 2)", "('SmokeAlarm.volume', 2)"],
             at: { line: 11, when: "self.room == 'kitchen'" },
           },
         },
         {
           question:
-            "What is the call stack when line 18 runs for the kitchen alarm, outermost first? Count the module as one.",
+            "What is the call stack when line 18 runs for the kitchen alarm, outermost first? Give the function names, separated by commas, starting with `module`.",
           answer:
             "The module, then `report`, then `KitchenAlarm.sound`, then `SmokeAlarm.sound`, reached through `super()`.",
           check: {
@@ -266,10 +266,9 @@ export default {
           },
         },
         {
-          question:
-            "Which `sound` methods are inherited, which replace the parent's, and which extend it?",
+          question: "Which class's `sound` replaces its parent's, and which class's extends it?",
           answer:
-            "`SmokeAlarm.sound` replaces `Alarm.sound`. `KitchenAlarm.sound` extends `SmokeAlarm.sound` with `super()`, unless the oven is on. `report` and `__init__` in `SmokeAlarm` are inherited unchanged.",
+            "`SmokeAlarm.sound` replaces `Alarm.sound`. `KitchenAlarm.sound` extends `SmokeAlarm.sound` with `super()`, unless the oven is on.",
           check: { kind: "judged" },
         },
       ],
@@ -309,19 +308,19 @@ export default {
       `,
       checkpoints: [
         {
-          question: "On line 20, `Base.label` runs for `x`. Where is `self.colour` found?",
+          question: "On line 20, `Base.label` runs for `x`. Which class is `self.colour` found on?",
           answer: "On `Mid`: `x` has no attribute of its own yet, and `Leaf` sets no colour.",
           check: {
             kind: "value",
             expr: "(type(self).__name__, self.colour)",
             expected: "('Leaf', 'blue')",
-            accept: ["'Mid'", "('Mid', 'blue')"],
+            accept: ["'Mid'", "('Mid', 'blue')", "'class Mid'", "'Mid class'", "'Mid.colour'"],
             at: { line: 6, hit: 1 },
           },
         },
         {
           question:
-            "What is the call stack when line 6 runs for `x`, outermost first? Count the module as one.",
+            "What is the call stack when line 6 runs for `x`, outermost first? Give the function names, separated by commas, starting with `module`.",
           answer: "The module, then `Leaf.label`, then `Base.label`, reached through `super()`.",
           check: {
             kind: "value",
@@ -333,7 +332,7 @@ export default {
         },
         {
           question:
-            "Line 21 sets `Mid.size`. Which class objects hold a `size` of their own afterwards?",
+            "Line 21 sets `Mid.size`. Name the classes that hold a `size` of their own afterwards.",
           answer: "`Base` with 1 and `Mid` with 5. `Leaf` has none; it reads `Mid`'s.",
           check: {
             kind: "value",
@@ -350,7 +349,13 @@ export default {
             kind: "value",
             expr: "(x.colour, y.colour, Mid.colour)",
             expected: "('red', 'blue', 'blue')",
-            accept: ["('x', False)"],
+            accept: [
+              "('x', False)",
+              "('x itself', False)",
+              "('instance', False)",
+              "('instance x', False)",
+              "('x.colour', False)",
+            ],
             at: { line: 23 },
           },
         },
@@ -849,68 +854,393 @@ export default {
       ],
     },
     {
-      id: "inherit-or-compose",
-      type: "trigger",
-      title: "Inheritance or composition",
-      subskills: ["is-a-or-has-a", "polymorphism", "abstract-base", "override-or-extend"],
+      id: "refund-line",
+      type: "scenario",
+      title: "Refunds on a statement",
+      subskills: ["is-a-or-has-a", "override-or-extend"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say whether it calls for inheritance, composition, an abstract base class or one loop over many classes, or what is needed instead, and give the words that decided it.",
+        "A bank statement prints `payment.line()` for each payment. `Payment` is given and works. Finish `Refund`.",
+        "`Refund(payer, amount)` takes the same arguments as a payment, and `amount` is a whole number above 0. Its line is the same as a payment's, but the amount has a minus sign in front: `Refund('ana', 5).line()` returns `'ana: -5'`. `refund.amount` is still 5.",
+        "The rest of the bank's code must accept a refund anywhere it accepts a payment, and `isinstance(refund, Payment)` must be `True`.",
+        "When the bank changes the wording of `line` in `Payment` later, refunds must show the new wording with no change to `Refund`. That new `line` will still call `shown()` for the amount.",
       ],
-      statements: [
+      starter: py`
+        class Payment:
+            def __init__(self, payer, amount):
+                self.payer = payer
+                self.amount = amount
+
+            def shown(self):
+                return str(self.amount)
+
+            def line(self):
+                return self.payer + ": " + self.shown()
+
+
+        class Refund:
+            pass
+      `,
+      tests: [
+        { call: "Refund('ana', 5).line()", expected: "'ana: -5'" },
+        { call: "Payment('ana', 5).line()", expected: "'ana: 5'" },
         {
-          text: "A lorry is a kind of vehicle: anything the fleet software does with a vehicle must work on a lorry unchanged.",
-          answer: "Inheritance: `Lorry(Vehicle)`",
-          subconcept: "dsa.object-oriented-programming.inheritance-and-overriding",
-          why: '"Is a kind of", and it must stand in for a vehicle everywhere, so the lorry inherits.',
+          setup: "r = Refund('ben', 12)",
+          call: "(r.payer, r.amount)",
+          expected: "('ben', 12)",
+        },
+        { call: "isinstance(Refund('ana', 5), Payment)", expected: "True" },
+        {
+          setup:
+            "def new_line(self):\n    return 'Paid by ' + self.payer + ', ' + self.shown()\n\nPayment.line = new_line",
+          call: "[p.line() for p in [Payment('flat 3', 8), Refund('flat 3', 3)]]",
+          expected: "['Paid by flat 3, 8', 'Paid by flat 3, -3']",
+        },
+      ],
+      reference: py`
+        class Payment:
+            def __init__(self, payer, amount):
+                self.payer = payer
+                self.amount = amount
+
+            def shown(self):
+                return str(self.amount)
+
+            def line(self):
+                return self.payer + ": " + self.shown()
+
+
+        class Refund(Payment):
+            def shown(self):
+                return "-" + str(self.amount)
+      `,
+      alsoAccepted: [
+        py`
+          class Payment:
+              def __init__(self, payer, amount):
+                  self.payer = payer
+                  self.amount = amount
+
+              def shown(self):
+                  return str(self.amount)
+
+              def line(self):
+                  return self.payer + ": " + self.shown()
+
+
+          class Refund(Payment):
+              def __init__(self, payer, amount):
+                  super().__init__(payer, amount)
+
+              def shown(self):
+                  return "-" + super().shown()
+        `,
+        py`
+          class Payment:
+              sign = ""
+
+              def __init__(self, payer, amount):
+                  self.payer = payer
+                  self.amount = amount
+
+              def shown(self):
+                  return self.sign + str(self.amount)
+
+              def line(self):
+                  return self.payer + ": " + self.shown()
+
+
+          class Refund(Payment):
+              sign = "-"
+        `,
+      ],
+      wrong: [
+        {
+          why: "Copies the payment's code into a separate class, so a refund is not a payment and never gets the new wording.",
+          code: py`
+            class Payment:
+                def __init__(self, payer, amount):
+                    self.payer = payer
+                    self.amount = amount
+
+                def shown(self):
+                    return str(self.amount)
+
+                def line(self):
+                    return self.payer + ": " + self.shown()
+
+
+            class Refund:
+                def __init__(self, payer, amount):
+                    self.payer = payer
+                    self.amount = amount
+
+                def line(self):
+                    return self.payer + ": -" + str(self.amount)
+          `,
         },
         {
-          text: "In a garage's system, a teammate says a car is a kind of engine, because both can `start()`. The garage sometimes swaps a car's engine for a different model.",
-          answer: "Composition: the car holds an engine as an attribute",
-          subconcept: "dsa.object-oriented-programming.inheritance-and-overriding",
-          why: '"Is a kind of" fails the test: a car cannot stand in for an engine. It has one, and a part that can be swapped is an attribute.',
+          why: "Holds a payment instead of being one, so code that checks for a `Payment` turns the refund away.",
+          code: py`
+            class Payment:
+                def __init__(self, payer, amount):
+                    self.payer = payer
+                    self.amount = amount
+
+                def shown(self):
+                    return str(self.amount)
+
+                def line(self):
+                    return self.payer + ": " + self.shown()
+
+
+            class Refund:
+                def __init__(self, payer, amount):
+                    self.payment = Payment(payer, amount)
+                    self.payer = payer
+                    self.amount = amount
+
+                def line(self):
+                    return self.payment.payer + ": -" + self.payment.shown()
+          `,
         },
         {
-          text: "A refund is the same as the parent payment except that its amount shows as negative on the statement.",
-          answer: "Inheritance with one overridden method",
-          subconcept: "dsa.object-oriented-programming.inheritance-and-overriding",
-          why: '"Same as the parent except" one thing: inherit everything and override that one method.',
+          why: "Replaces the whole of `line`, so refunds keep the old wording when `Payment` changes.",
+          code: py`
+            class Payment:
+                def __init__(self, payer, amount):
+                    self.payer = payer
+                    self.amount = amount
+
+                def shown(self):
+                    return str(self.amount)
+
+                def line(self):
+                    return self.payer + ": " + self.shown()
+
+
+            class Refund(Payment):
+                def line(self):
+                    return self.payer + ": -" + str(self.amount)
+          `,
         },
         {
-          text: "Card, voucher and cash payments each work out their own fee, and the checkout must treat them all the same way.",
-          answer: "Polymorphism: each class has a `fee()` method, and one loop calls it",
-          subconcept: "dsa.object-oriented-programming.inheritance-and-overriding",
-          why: '"Treat them all the same way" means the checkout calls one method name and each class answers in its own way.',
+          why: "Stores the amount as a negative number, so `refund.amount` is no longer 5.",
+          code: py`
+            class Payment:
+                def __init__(self, payer, amount):
+                    self.payer = payer
+                    self.amount = amount
+
+                def shown(self):
+                    return str(self.amount)
+
+                def line(self):
+                    return self.payer + ": " + self.shown()
+
+
+            class Refund(Payment):
+                def __init__(self, payer, amount):
+                    super().__init__(payer, -amount)
+          `,
+        },
+      ],
+    },
+    {
+      id: "boat-motor",
+      type: "scenario",
+      title: "A boat with a new motor",
+      subskills: ["is-a-or-has-a", "polymorphism"],
+      prompt: [
+        "A boatyard builds boats and changes their motors. The two motor classes are given, and every motor has a `run()` method that returns the sound it makes. Finish `Boat`.",
+        "`Boat(motor)` makes a boat with that motor object in it. `boat.fit(motor)` takes the old motor out and puts the new one in. `boat.go()` runs the motor that is in the boat at that moment, once, and returns what its `run()` returns.",
+        "The yard will buy motor classes that are not written yet. They will have a `run()` method and may have nothing else in common with these two. `Boat` must work with them unchanged.",
+        "A boat is not a motor, so `Boat` must not have a `run` method.",
+      ],
+      starter: py`
+        class PetrolMotor:
+            def run(self):
+                return "roar"
+
+
+        class ElectricMotor:
+            def run(self):
+                return "hum"
+
+
+        class Boat:
+            def __init__(self, motor):
+                pass
+
+            def fit(self, motor):
+                pass
+
+            def go(self):
+                pass
+      `,
+      tests: [
+        {
+          call: "(Boat(PetrolMotor()).go(), Boat(ElectricMotor()).go())",
+          expected: "('roar', 'hum')",
         },
         {
-          text: "Every shape must provide an area, and a shape class that forgets must be caught as soon as someone makes one.",
-          answer: "An abstract base class with an abstract `area`",
-          subconcept: "dsa.object-oriented-programming.inheritance-and-overriding",
-          why: '"Every shape must provide" one method, checked when an object is made, is an abstract method.',
+          setup: "b = Boat(PetrolMotor())\nb.go()\nb.fit(ElectricMotor())",
+          call: "b.go()",
+          expected: "'hum'",
         },
         {
-          text: "A timetable maps times to rooms, so a teammate calls it a kind of dictionary. Callers, though, must never be able to clear it or delete a slot.",
-          answer: "Composition: the timetable holds a dictionary and exposes only its own methods",
-          subconcept: "dsa.object-oriented-programming.inheritance-and-overriding",
-          why: '"Is a kind of" fails: a timetable cannot stand in for a dictionary, since most dictionary methods would break its rules.',
+          setup: "a = Boat(PetrolMotor())\nb = Boat(PetrolMotor())\na.fit(ElectricMotor())",
+          call: "(a.go(), b.go())",
+          expected: "('hum', 'roar')",
         },
         {
-          text: "Compare two objects of a `Money` class: they are equal when the amount and the currency match.",
-          answer: "`__eq__` (DSA-S2.1)",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Compare two objects" is a special method on one class, DSA-S2.1. No second class is involved.',
+          setup:
+            "class SteamMotor:\n    def __init__(self):\n        self.runs = 0\n\n    def run(self):\n        self.runs = self.runs + 1\n        return 'chuff ' + str(self.runs)\n\nb = Boat(SteamMotor())",
+          call: "[b.go(), b.go(), b.go()]",
+          expected: "['chuff 1', 'chuff 2', 'chuff 3']",
+        },
+        { call: "hasattr(Boat(PetrolMotor()), 'run')", expected: "False" },
+      ],
+      reference: py`
+        class PetrolMotor:
+            def run(self):
+                return "roar"
+
+
+        class ElectricMotor:
+            def run(self):
+                return "hum"
+
+
+        class Boat:
+            def __init__(self, motor):
+                self.motor = motor
+
+            def fit(self, motor):
+                self.motor = motor
+
+            def go(self):
+                return self.motor.run()
+      `,
+      alsoAccepted: [
+        py`
+          class PetrolMotor:
+              def run(self):
+                  return "roar"
+
+
+          class ElectricMotor:
+              def run(self):
+                  return "hum"
+
+
+          class Boat:
+              def __init__(self, motor):
+                  self.fit(motor)
+
+              def fit(self, motor):
+                  self._motor = motor
+
+              def go(self):
+                  sound = self._motor.run()
+                  return sound
+        `,
+        py`
+          class PetrolMotor:
+              def run(self):
+                  return "roar"
+
+
+          class ElectricMotor:
+              def run(self):
+                  return "hum"
+
+
+          class Boat:
+              def __init__(self, motor):
+                  self.motors = [motor]
+
+              def fit(self, motor):
+                  self.motors.append(motor)
+
+              def go(self):
+                  return self.motors[-1].run()
+        `,
+      ],
+      wrong: [
+        {
+          why: "Makes a boat a kind of petrol motor, so it roars whatever motor is fitted and has a `run` of its own.",
+          code: py`
+            class PetrolMotor:
+                def run(self):
+                    return "roar"
+
+
+            class ElectricMotor:
+                def run(self):
+                    return "hum"
+
+
+            class Boat(PetrolMotor):
+                def __init__(self, motor):
+                    self.motor = motor
+
+                def fit(self, motor):
+                    self.motor = motor
+
+                def go(self):
+                    return self.run()
+          `,
         },
         {
-          text: "The lorry must validate before storing its load, which may not go above 40 tonnes.",
-          answer: "A property with a validating setter (DSA-S2.3)",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Validate before storing" is a setter that checks the value, DSA-S2.3.',
+          why: "Asks which class the motor is, so a motor class written later gives None.",
+          code: py`
+            class PetrolMotor:
+                def run(self):
+                    return "roar"
+
+
+            class ElectricMotor:
+                def run(self):
+                    return "hum"
+
+
+            class Boat:
+                def __init__(self, motor):
+                    self.motor = motor
+
+                def fit(self, motor):
+                    self.motor = motor
+
+                def go(self):
+                    if isinstance(self.motor, PetrolMotor):
+                        return "roar"
+                    if isinstance(self.motor, ElectricMotor):
+                        return "hum"
+          `,
         },
         {
-          text: "A text editor undoes edits in last in, first out order.",
-          answer: "Not this: needs a stack (DSA-S3.1)",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"Last in, first out" is a stack, DSA-S3.1. Accept "not this, needs a container where the newest item comes out first".',
+          why: "Runs the motor when it is fitted and keeps the sound, so going again does not run the motor.",
+          code: py`
+            class PetrolMotor:
+                def run(self):
+                    return "roar"
+
+
+            class ElectricMotor:
+                def run(self):
+                    return "hum"
+
+
+            class Boat:
+                def __init__(self, motor):
+                    self.sound = motor.run()
+
+                def fit(self, motor):
+                    self.sound = motor.run()
+
+                def go(self):
+                    return self.sound
+          `,
         },
       ],
     },

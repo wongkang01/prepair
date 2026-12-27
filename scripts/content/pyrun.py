@@ -23,6 +23,7 @@ import json
 import math
 import os
 import signal
+import symtable
 import sys
 import types
 
@@ -454,20 +455,43 @@ KEYWORDS = {
 }
 
 
+def outside_names(table, own=None):
+    """The bare names a module's code reads that it does not define itself: built-ins and names
+    from a star import. A variable, parameter or function of the player's own is not one, even
+    when it shares a built-in's name."""
+    if own is None:
+        own = {s.get_name() for s in table.get_symbols() if s.is_assigned() or s.is_namespace()}
+    found = set()
+    for s in table.get_symbols():
+        name = s.get_name()
+        if not s.is_referenced():
+            continue
+        if table.get_type() in ("module", "class") and s.is_assigned():
+            # `min = min` here reads the built-in before it binds the name.
+            if hasattr(builtins, name) and not s.is_namespace():
+                found.add(name)
+        elif s.is_global() and name not in own:
+            found.add(name)
+    for child in table.get_children():
+        found |= outside_names(child, own)
+    return found
+
+
 def forbidden_uses(sources, forbidden):
-    """The forbidden names and keywords a solution's source uses, in the order given."""
+    """The forbidden names and keywords a solution's source uses, in the order given. A bare name
+    counts only when it is not the solution's own (see outside_names); a method counts on any
+    object."""
     used = set()
     for code in sources:
         try:
             tree = ast.parse(code)
+            used |= outside_names(symtable.symtable(code, "solution.py", "exec"))
         except SyntaxError:
             continue  # It fails its tests instead.
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:
                 used.update(node.module.split("."))
-            if isinstance(node, ast.Name):
-                used.add(node.id)
-            elif isinstance(node, ast.Attribute):
+            if isinstance(node, ast.Attribute):
                 used.add(node.attr)
             elif isinstance(node, ast.alias):
                 used.update(node.name.split("."))
@@ -479,6 +503,13 @@ def forbidden_uses(sources, forbidden):
 
 # ---------------------------------------------------------------------------------------------
 # Hidden tests
+
+
+def raised_as(kind):
+    """The names a test may expect for an exception class, as raised_as in harness.py."""
+    if kind is getattr(builtins, kind.__name__, None):
+        return [kind.__name__]
+    return [c.__name__ for c in kind.__mro__ if getattr(builtins, c.__name__, c) is c]
 
 
 def tests_job(job, root):
@@ -513,7 +544,7 @@ def tests_job(job, root):
             results.append({"ok": False, "detail": f"took longer than {TEST_SECONDS} seconds"})
         except BaseException as e:
             signal.setitimer(signal.ITIMER_REAL, 0)
-            ok = "raises" in test and type(e).__name__ == test["raises"]
+            ok = "raises" in test and test["raises"] in raised_as(type(e))
             results.append({"ok": ok, "detail": f"raised {type(e).__name__}: {e}"})
         # A solution that must fail stops at its first failure, so a starter that loops for
         # ever costs one timeout, not one per test.

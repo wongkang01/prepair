@@ -205,9 +205,9 @@ export default {
           check: { kind: "value", expr: "ok(s)", expected: "True", at: { line: 32 } },
         },
         {
-          question: "Which call is the first to break the invariant?",
+          question: "Which line makes the first call that breaks the invariant? Give its number.",
           answer:
-            "`s.shrink(1)` on line 32. It sets the capacity to 1 while the shelf holds 2 items.",
+            "Line 32, `s.shrink(1)`. It sets the capacity to 1 while the shelf holds 2 items.",
           check: {
             kind: "value",
             expr: "ok(s)",
@@ -236,9 +236,10 @@ export default {
           },
         },
         {
-          question: "Which methods must change so that no call can break the invariant, and how?",
+          question:
+            "Assume no shelf is created with a negative capacity. Which methods must change so that no call can break the invariant, and how?",
           answer:
-            "`shrink` must refuse a capacity below the number of items, and `put` must add to `count` only when it stores the item. `__init__` should also refuse a negative capacity.",
+            "`shrink` must refuse a capacity below the number of items, and `put` must add to `count` only when it stores the item.",
           check: { kind: "judged" },
         },
       ],
@@ -486,7 +487,7 @@ export default {
           check: { kind: "runs", line: 14, expected: 3 },
         },
         {
-          question: "Does `run` need to know which kind of book it was given?",
+          question: "Does `run` need to know which kind of book it was given? Why?",
           answer:
             "No. It uses only `add` and `number_for`, the public interface, so either book works and any future book with the same two methods will too.",
           check: { kind: "judged" },
@@ -862,69 +863,172 @@ export default {
       ],
     },
     {
-      id: "public-or-internal",
-      type: "trigger",
-      title: "What goes in the public interface",
-      subskills: ["state-invariant", "validating-setter", "interface", "underscore"],
+      id: "player-level",
+      type: "scenario",
+      title: "Points and levels",
+      subskills: ["state-invariant", "interface"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say how the class should expose or protect the value, or what is needed instead, and give the words that decided it.",
+        "In a game, a player's level follows from their points: level 1 from 0 to 99 points, level 2 from 100 to 199, level 3 from 200 to 299, and so on with no top level. The starter's `Player` starts at 0 points, and `gain(n)` adds `n`, a whole number. Finish the class.",
+        "`player.level`, written with no brackets, gives the level. It must match the points after every call of `gain`.",
+        "Other code may read the level but not set it: a line such as `player.level = 9` raises `AttributeError` and changes nothing.",
+        "`gain(n)` with a negative `n` raises `ValueError` and leaves the points as they were. `gain(0)` is allowed.",
       ],
-      statements: [
+      starter: py`
+        class Player:
+            def __init__(self):
+                self._points = 0
+
+            def gain(self, n):
+                self._points = self._points + n
+      `,
+      tests: [
+        { call: "Player().level", expected: "1" },
         {
-          text: "In a cinema's seat map, one thing must always be true: the free seats and the sold seats add up to the size of the hall.",
-          answer: "A representation invariant, kept by every method that sells or frees a seat",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Must always be true" of two attributes together is an invariant. Each method that changes either one must leave it true.',
+          setup: "p = Player()\np.gain(99)\nfirst = p.level\np.gain(1)",
+          call: "(first, p.level)",
+          expected: "(1, 2)",
+        },
+        { setup: "p = Player()\np.gain(250)", call: "p.level", expected: "3" },
+        { setup: "p = Player()\np.gain(1000)\np.gain(0)", call: "p.level", expected: "11" },
+        { setup: "p = Player()", call: "setattr(p, 'level', 9)", raises: "AttributeError" },
+        {
+          setup:
+            "p = Player()\np.gain(120)\ntry:\n    p.level = 9\nexcept AttributeError:\n    pass\np.gain(10)",
+          call: "p.level",
+          expected: "2",
+        },
+        { setup: "p = Player()\np.gain(50)", call: "p.gain(-1)", raises: "ValueError" },
+        {
+          setup: "p = Player()\np.gain(100)\ntry:\n    p.gain(-1)\nexcept ValueError:\n    pass",
+          call: "p.level",
+          expected: "2",
         },
         {
-          text: "A game stores a player's points and level, which must match. Neither value should be set directly by other code.",
-          answer:
-            "Underscore attributes, changed only through a public method such as `gain(points)`",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Should not be set directly" means the values are implementation, so they get an underscore and one public method changes both together.',
+          setup: "a = Player()\nb = Player()\na.gain(300)",
+          call: "(a.level, b.level)",
+          expected: "(4, 1)",
+        },
+      ],
+      reference: py`
+        class Player:
+            def __init__(self):
+                self._points = 0
+
+            @property
+            def level(self):
+                return self._points // 100 + 1
+
+            def gain(self, n):
+                if n < 0:
+                    raise ValueError("cannot gain a negative number of points")
+                self._points = self._points + n
+      `,
+      alsoAccepted: [
+        py`
+          class Player:
+              def __init__(self):
+                  self._points = 0
+                  self._level = 1
+
+              @property
+              def level(self):
+                  return self._level
+
+              def gain(self, n):
+                  if n < 0:
+                      raise ValueError(n)
+                  self._points = self._points + n
+                  while self._points >= self._level * 100:
+                      self._level = self._level + 1
+        `,
+        py`
+          class Player:
+              def __init__(self):
+                  self._points = 0
+
+              @property
+              def level(self):
+                  return 1 + self._points // 100
+
+              @level.setter
+              def level(self, value):
+                  raise AttributeError("level follows from the points")
+
+              def gain(self, n):
+                  if n >= 0:
+                      self._points += n
+                  else:
+                      raise ValueError("n must be 0 or more")
+        `,
+      ],
+      wrong: [
+        {
+          why: "Keeps `level` as an ordinary attribute, so other code can set it to a level the points do not give.",
+          code: py`
+            class Player:
+                def __init__(self):
+                    self._points = 0
+                    self.level = 1
+
+                def gain(self, n):
+                    if n < 0:
+                        raise ValueError("n must be 0 or more")
+                    self._points = self._points + n
+                    self.level = self._points // 100 + 1
+          `,
         },
         {
-          text: "A parcel's tracking number is read-only once the parcel is created.",
-          answer: "A property with a getter and no setter",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Read-only" is a property with no setter, so an assignment raises `AttributeError`.',
+          why: "Makes `level` a plain method, so `player.level` with no brackets gives the method and not a number.",
+          code: py`
+            class Player:
+                def __init__(self):
+                    self._points = 0
+
+                def level(self):
+                    return self._points // 100 + 1
+
+                def gain(self, n):
+                    if n < 0:
+                        raise ValueError("n must be 0 or more")
+                    self._points = self._points + n
+          `,
         },
         {
-          text: "A rectangle's area is read-only: it always comes from the current width and height.",
-          answer: "A computed property with no setter",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Read-only" and "comes from" other attributes: the getter computes it, so it can never disagree with them.',
+          why: "Adds the points before checking them, so a refused call still takes points away.",
+          code: py`
+            class Player:
+                def __init__(self):
+                    self._points = 0
+
+                @property
+                def level(self):
+                    return self._points // 100 + 1
+
+                def gain(self, n):
+                    self._points = self._points + n
+                    if n < 0:
+                        raise ValueError("n must be 0 or more")
+          `,
         },
         {
-          text: "A sign-up form must validate before storing a member's age, which must be a whole number from 13 to 120.",
-          answer: "A property with a validating setter",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Validate before storing" is a setter that checks and only then writes the underscore attribute, with `__init__` going through it too.',
-        },
-        {
-          text: "Every parcel is charged one postage rate, shared by all instances.",
-          answer: "A class attribute (DSA-S2.1)",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Shared by all instances" is a class attribute, DSA-S2.1. Nothing needs guarding.',
-        },
-        {
-          text: "When a list of parcels is printed, show each parcel nicely as its tracking number.",
-          answer: "`__repr__` (DSA-S2.1)",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Print the object nicely" is `__repr__`, DSA-S2.1.',
-        },
-        {
-          text: "An express parcel behaves the same as the parent class except that its postage doubles.",
-          answer: "Not this: needs a subclass that overrides one method (DSA-S2.4)",
-          subconcept: "dsa.object-oriented-programming.inheritance-and-overriding",
-          why: '"Same as the parent except" is overriding, DSA-S2.4. Accept "not this, needs a class built on the parcel class that changes one method".',
-        },
-        {
-          text: "A unit converter reads a column of numbers, and when it meets invalid input such as the text `abc` it should skip that entry and carry on.",
-          answer: "Not this: needs the error caught and handled (DSA-S3.2)",
-          subconcept: "dsa.abstract-data-types.exceptions",
-          why: '"Invalid input" that must be skipped, not refused for ever, is catching an error, DSA-S3.2. Accept "not this, needs a way to deal with the error and continue".',
+          why: "Moves up at most one level per call, so a gain of 250 points leaves the player on level 2.",
+          code: py`
+            class Player:
+                def __init__(self):
+                    self._points = 0
+                    self._level = 1
+
+                @property
+                def level(self):
+                    return self._level
+
+                def gain(self, n):
+                    if n < 0:
+                        raise ValueError("n must be 0 or more")
+                    self._points = self._points + n
+                    if self._points >= self._level * 100:
+                        self._level = self._level + 1
+          `,
         },
       ],
     },

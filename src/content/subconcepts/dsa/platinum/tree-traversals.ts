@@ -733,68 +733,238 @@ export default {
       ],
     },
     {
-      id: "name-the-order",
-      type: "trigger",
-      title: "Nine unlabelled statements",
-      subskills: ["three-orders", "rebuild"],
+      id: "boxes-on-a-page",
+      type: "scenario",
+      title: "The boxes on a web page",
+      subskills: ["three-orders"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it. For a traversal, name the order.",
+        "A web page is built from boxes, and each box can hold up to two others. Each node of the tree is a box: `val` is its name, `left` is the first box inside it and `right` is the second. Either one may be missing (`None`). An empty page is `None`, and both functions then return `[]`.",
+        "`page_tags(root)`: return the page's tags as a list of strings, in the order they appear in the file. A box is written as its opening tag, then everything inside it, first box before second, then its closing tag. The opening tag of a box named `menu` is `<menu>` and the closing tag is `</menu>`. A box with nothing inside still has both tags.",
+        "`delete_order(root)`: return the names of the boxes in the order they are deleted. A box can be deleted only once nothing is left inside it, and everything in the second box goes, along with that box, before anything in the first is touched.",
       ],
-      statements: [
+      starter: py`
+        class Node:
+            def __init__(self, val, left=None, right=None):
+                self.val = val
+                self.left = left
+                self.right = right
+
+
+        def page_tags(root):
+            pass
+
+
+        def delete_order(root):
+            pass
+      `,
+      tests: [
         {
-          text: "Visit every node of a folder tree and print each folder's name above the names of everything inside it.",
-          answer: "Preorder traversal",
-          subconcept: "dsa.binary-trees.tree-traversals",
-          why: '"Visit every node", with each folder before its contents: the visit comes before the recursive calls.',
+          call: "(page_tags(None), delete_order(None))",
+          expected: "([], [])",
         },
         {
-          text: "A build tool must visit every node of a task tree, and a task can only run once every task below it has finished.",
-          answer: "Postorder traversal",
-          subconcept: "dsa.binary-trees.tree-traversals",
-          why: "Each node is handled after both of its subtrees, so the visit comes after the two calls.",
+          call: '(page_tags(Node("logo")), delete_order(Node("logo")))',
+          expected: '(["<logo>", "</logo>"], ["logo"])',
         },
         {
-          text: "A printout must visit every node of a binary tree of words, listing each word after every word in its left subtree and before every word in its right subtree.",
-          answer: "Inorder traversal",
-          subconcept: "dsa.binary-trees.tree-traversals",
-          why: "Left subtree, then the node, then the right subtree: the visit sits between the two calls.",
+          setup:
+            'root = Node("body", Node("menu", Node("home"), Node("help")), Node("main", Node("text")))',
+          call: "page_tags(root)",
+          expected:
+            '["<body>", "<menu>", "<home>", "</home>", "<help>", "</help>", "</menu>", "<main>", "<text>", "</text>", "</main>", "</body>"]',
         },
         {
-          text: "A tool printed a tree as the postorder list 8, 3, 9, 5. A user asks which value was at the root.",
-          answer: "Postorder traversal: the root is 5",
-          subconcept: "dsa.binary-trees.tree-traversals",
-          why: '"Postorder" visits each node after both of its subtrees, so the root comes last.',
+          setup:
+            'root = Node("body", Node("menu", Node("home"), Node("help")), Node("main", Node("text")))',
+          call: "delete_order(root)",
+          expected: '["text", "main", "help", "home", "menu", "body"]',
         },
         {
-          text: "A save file stores a family tree only as two listings of its names in different traversal orders. On load, build the tree from its traversals.",
-          answer: "Rebuild from two traversals",
-          subconcept: "dsa.binary-trees.tree-traversals",
-          why: '"Build the tree from its traversals": the order that starts with the root gives each root, and the inorder list splits the rest around it.',
+          setup: 'root = Node("page", None, Node("list", Node("item", None, Node("icon"))))',
+          call: "(page_tags(root), delete_order(root))",
+          expected:
+            '(["<page>", "<list>", "<item>", "<icon>", "</icon>", "</item>", "</list>", "</page>"], ["icon", "item", "list", "page"])',
+        },
+      ],
+      reference: py`
+        class Node:
+            def __init__(self, val, left=None, right=None):
+                self.val = val
+                self.left = left
+                self.right = right
+
+
+        def page_tags(root):
+            if root is None:
+                return []
+            return [f"<{root.val}>"] + page_tags(root.left) + page_tags(root.right) + [f"</{root.val}>"]
+
+
+        def delete_order(root):
+            if root is None:
+                return []
+            return delete_order(root.right) + delete_order(root.left) + [root.val]
+      `,
+      alsoAccepted: [
+        py`
+          class Node:
+              def __init__(self, val, left=None, right=None):
+                  self.val = val
+                  self.left = left
+                  self.right = right
+
+
+          def page_tags(root):
+              tags = []
+
+              def walk(box):
+                  if box is None:
+                      return
+                  tags.append("<" + box.val + ">")
+                  walk(box.left)
+                  walk(box.right)
+                  tags.append("</" + box.val + ">")
+
+              walk(root)
+              return tags
+
+
+          def delete_order(root):
+              names = []
+
+              def walk(box):
+                  if box is None:
+                      return
+                  names.append(box.val)
+                  walk(box.left)
+                  walk(box.right)
+
+              walk(root)
+              names.reverse()
+              return names
+        `,
+        py`
+          class Node:
+              def __init__(self, val, left=None, right=None):
+                  self.val = val
+                  self.left = left
+                  self.right = right
+
+
+          def page_tags(root):
+              tags = []
+              todo = [root]
+              while todo:
+                  item = todo.pop()
+                  if item is None:
+                      continue
+                  if isinstance(item, str):
+                      tags.append(item)
+                      continue
+                  tags.append(f"<{item.val}>")
+                  todo.append(f"</{item.val}>")
+                  todo.append(item.right)
+                  todo.append(item.left)
+              return tags
+
+
+          def delete_order(root):
+              names = []
+              for tag in page_tags(root):
+                  if not tag.startswith("</"):
+                      names.insert(0, tag[1:-1])
+              return names
+        `,
+      ],
+      wrong: [
+        {
+          why: "Writes both tags of a box before going inside it, so every box looks empty.",
+          code: py`
+            class Node:
+                def __init__(self, val, left=None, right=None):
+                    self.val = val
+                    self.left = left
+                    self.right = right
+
+
+            def page_tags(root):
+                if root is None:
+                    return []
+                tags = [f"<{root.val}>", f"</{root.val}>"]
+                return tags + page_tags(root.left) + page_tags(root.right)
+
+
+            def delete_order(root):
+                if root is None:
+                    return []
+                return delete_order(root.right) + delete_order(root.left) + [root.val]
+          `,
         },
         {
-          text: "Print a knockout tournament's bracket level by level: the final first, then the semi-finals, and so on down.",
-          answer: "Level-order BFS",
-          subconcept: "dsa.binary-trees.level-order-bfs",
-          why: '"Level by level" needs a queue, DSA-P2.6, not a depth-first order.',
+          why: "Deletes a box before the boxes inside it.",
+          code: py`
+            class Node:
+                def __init__(self, val, left=None, right=None):
+                    self.val = val
+                    self.left = left
+                    self.right = right
+
+
+            def page_tags(root):
+                if root is None:
+                    return []
+                return [f"<{root.val}>"] + page_tags(root.left) + page_tags(root.right) + [f"</{root.val}>"]
+
+
+            def delete_order(root):
+                if root is None:
+                    return []
+                return [root.val] + delete_order(root.right) + delete_order(root.left)
+          `,
         },
         {
-          text: "Report the height of a menu tree: how many levels its longest branch goes down.",
-          answer: "DFS return values",
-          subconcept: "dsa.binary-trees.dfs-return-values",
-          why: '"Height" is a value each child returns to its parent, DSA-P2.2.',
+          why: "Empties the first box before the second, the usual left side first.",
+          code: py`
+            class Node:
+                def __init__(self, val, left=None, right=None):
+                    self.val = val
+                    self.left = left
+                    self.right = right
+
+
+            def page_tags(root):
+                if root is None:
+                    return []
+                return [f"<{root.val}>"] + page_tags(root.left) + page_tags(root.right) + [f"</{root.val}>"]
+
+
+            def delete_order(root):
+                if root is None:
+                    return []
+                return delete_order(root.left) + delete_order(root.right) + [root.val]
+          `,
         },
         {
-          text: "From a binary search tree of exam marks, report the k-th smallest mark.",
-          answer: "Binary search trees",
-          subconcept: "dsa.binary-trees.binary-search-trees",
-          why: '"K-th smallest" in a binary search tree uses its ordering property, DSA-P2.5. The traversal stops after k visits.',
-        },
-        {
-          text: "List every root-to-leaf path in a decision tree, with the answers chosen along the way.",
-          answer: "DFS passing values down",
-          subconcept: "dsa.binary-trees.dfs-passing-values-down",
-          why: '"Root-to-leaf path" carries the path so far down to each child, DSA-P2.3.',
+          why: "Deletes each box between its two inner boxes, while the first is still inside it.",
+          code: py`
+            class Node:
+                def __init__(self, val, left=None, right=None):
+                    self.val = val
+                    self.left = left
+                    self.right = right
+
+
+            def page_tags(root):
+                if root is None:
+                    return []
+                return [f"<{root.val}>"] + page_tags(root.left) + page_tags(root.right) + [f"</{root.val}>"]
+
+
+            def delete_order(root):
+                if root is None:
+                    return []
+                return delete_order(root.right) + [root.val] + delete_order(root.left)
+          `,
         },
       ],
     },

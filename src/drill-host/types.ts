@@ -53,7 +53,8 @@ interface ViewBase {
  */
 export type FollowUpView =
   | { asks: "outcome"; question: string; edit: { file: string; line: number; replacement: string } }
-  | { asks: "edit"; question: string };
+  /** `lines`: how many lines the player may put in place of the one they change. */
+  | { asks: "edit"; question: string; lines: number };
 
 export type ItemView =
   | (ViewBase & {

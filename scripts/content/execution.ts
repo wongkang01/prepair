@@ -1,6 +1,7 @@
 // The checks that run code: predict outcomes, trace checkpoints, hidden tests against reference
 // and wrong solutions, visualisation steps replayed against a real run of each preset, and the
 // arithmetic behind system design answers.
+import { forbiddenMessage } from "../../src/content/forbidden";
 import type { DsaSubconcept, Outcome, Program, SdSubconcept } from "../../src/content/schema";
 import {
   evaluate,
@@ -23,7 +24,7 @@ type Drill = DsaSubconcept["drills"][number];
 type Exercise = DsaSubconcept["exercises"][number];
 type TraceBody = Extract<Drill, { type: "trace" }>;
 type PredictBody = Extract<Drill, { type: "predict" }>;
-type CodeBody = Extract<Drill, { type: "implement" }>;
+type CodeBody = Extract<Drill, { type: "implement" | "scenario" }>;
 
 function files(program: Program, single: string): PyFile[] {
   return typeof program === "string" ? [{ path: single, code: program }] : program;
@@ -305,7 +306,7 @@ async function checkCode(
         });
     });
     if (got && got.forbidden.length > 0) {
-      fail({ field: at, message: `uses ${got.forbidden.join(", ")}, which the task forbids` });
+      fail({ field: at, message: forbiddenMessage(got.forbidden) });
     }
   };
   const mustFail = async (program: Program, at: string, what: string) => {
@@ -418,7 +419,8 @@ export async function executionChecks(s: DsaSubconcept): Promise<Failure[]> {
     const field = `drills[${drill.id}]`;
     if (drill.type === "trace") jobs.push(checkTrace(drill, field, fail));
     else if (drill.type === "predict") jobs.push(checkPredict(drill, field, fail));
-    else if (drill.type === "implement") jobs.push(checkCode(drill, field, fail));
+    else if (drill.type === "implement" || drill.type === "scenario")
+      jobs.push(checkCode(drill, field, fail));
   }
   for (const exercise of s.exercises) {
     const field = `exercises[${exercise.id}]`;

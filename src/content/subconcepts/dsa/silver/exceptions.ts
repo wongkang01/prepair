@@ -1,6 +1,25 @@
 // DSA-S3.2 Exceptions: the second Silver 3 subconcept.
 import { py, type SubconceptInput } from "../../../schema";
 
+/** The stand-in camera the camera-import tests hand to `import_photos`. */
+const CAMERA = py`
+  class Camera:
+      def __init__(self, photos, error):
+          self.photos = photos
+          self.error = error
+          self.closed = False
+
+      def read(self):
+          if self.closed:
+              raise RuntimeError("the camera is closed")
+          if self.error is not None:
+              raise self.error
+          return self.photos
+
+      def close(self):
+          self.closed = True
+`;
+
 export default {
   id: "dsa.abstract-data-types.exceptions",
   code: "DSA-S3.2",
@@ -182,7 +201,7 @@ export default {
       checkpoints: [
         {
           question:
-            "Which frames are active, outermost first, when the first `raise` runs? Count the module as one.",
+            "Which frames are active, outermost first, when the first `raise` runs? Give the function names, separated by commas, starting with `module`.",
           answer: "The module, `run`, `lend` and `take`.",
           check: {
             kind: "value",
@@ -848,74 +867,260 @@ export default {
       ],
     },
     {
-      id: "raise-or-handle",
-      type: "trigger",
-      title: "Ten unlabelled statements",
-      subskills: ["raise-builtin", "try-flow", "custom"],
+      id: "coach-and-postcode",
+      type: "scenario",
+      title: "A coach booking and a postcode search",
+      subskills: ["raise-builtin"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say whether the code should raise, return `None`, handle the error, or clean up with `finally`, or what it needs instead, and the words that decided it.",
+        "Write the two functions.",
+        "`seats_left(wanted, free)`: a coach has `free` empty seats and someone books `wanted` of them, both whole numbers of 0 or more. Return how many seats are still empty after the booking. Booking every empty seat is allowed. Booking more than that is a mistake that must not go unnoticed: the call should fail with a `ValueError` whose message contains the number of seats asked for.",
+        "`town_for(towns, postcode)`: `towns` is a dictionary from postcode to town, and people type postcodes into a search box. Return the town. Many postcodes are not in the dictionary. That is an everyday result and not a mistake, so return `None` for them.",
       ],
-      statements: [
+      starter: py`
+        def seats_left(wanted, free):
+            pass
+
+
+        def town_for(towns, postcode):
+            pass
+      `,
+      tests: [
+        { call: "seats_left(3, 10)", expected: "7" },
+        { call: "seats_left(10, 10)", expected: "0" },
+        { call: "seats_left(0, 0)", expected: "0" },
         {
-          text: "Booking more seats than a coach has should fail with a clear error that says how many were asked for.",
-          answer: "Raise `ValueError` with a message",
-          subconcept: "dsa.abstract-data-types.exceptions",
-          why: '"Should fail with" a clear error: the caller broke the rules, so the function raises and names the bad value.',
+          setup:
+            "try:\n    seats_left(11, 10)\n    failed = False\nexcept ValueError:\n    failed = True",
+          call: "failed",
+          expected: "True",
         },
         {
-          text: "A monthly report must handle the case where one branch sent no figures, and still print every other branch.",
-          answer: "Handle it: `try` and `except` around each branch",
-          subconcept: "dsa.abstract-data-types.exceptions",
-          why: '"Handle the case where" one part fails, and the rest must go on, so the handler sits inside the loop.',
+          setup: "try:\n    seats_left(57, 4)\nexcept ValueError as e:\n    msg = str(e)",
+          call: "'57' in msg",
+          expected: "True",
+        },
+        { call: "town_for({'AB1': 'Dyce', 'CF3': 'Rumney'}, 'CF3')", expected: "'Rumney'" },
+        { call: "town_for({'AB1': 'Dyce'}, 'ZZ9')", expected: "None" },
+        { call: "town_for({}, 'AB1')", expected: "None" },
+      ],
+      reference: py`
+        def seats_left(wanted, free):
+            if wanted > free:
+                raise ValueError("asked for " + str(wanted) + " seats, only " + str(free) + " free")
+            return free - wanted
+
+
+        def town_for(towns, postcode):
+            return towns.get(postcode)
+      `,
+      alsoAccepted: [
+        py`
+          def seats_left(wanted, free):
+              left = free - wanted
+              if left < 0:
+                  raise ValueError(f"no room for {wanted}")
+              return left
+
+
+          def town_for(towns, postcode):
+              if postcode in towns:
+                  return towns[postcode]
+              return None
+        `,
+        py`
+          def seats_left(wanted, free):
+              if wanted <= free:
+                  return free - wanted
+              else:
+                  raise ValueError(wanted)
+
+
+          def town_for(towns, postcode):
+              try:
+                  return towns[postcode]
+              except KeyError:
+                  return None
+        `,
+      ],
+      wrong: [
+        {
+          why: "Returns None for a booking that is too big, so a caller who does not check never learns that it failed.",
+          code: py`
+            def seats_left(wanted, free):
+                if wanted > free:
+                    return None
+                return free - wanted
+
+
+            def town_for(towns, postcode):
+                return towns.get(postcode)
+          `,
         },
         {
-          text: "A photo importer opens a link to the camera and must close it again, clean up even if a file on the card is unreadable.",
-          answer: "`finally`",
-          subconcept: "dsa.abstract-data-types.exceptions",
-          why: '"Clean up even if" something fails is what `finally` is for: it runs on every path out of the `try`.',
+          why: "Lets an unknown postcode raise KeyError, so an everyday search stops the program.",
+          code: py`
+            def seats_left(wanted, free):
+                if wanted > free:
+                    raise ValueError("asked for " + str(wanted))
+                return free - wanted
+
+
+            def town_for(towns, postcode):
+                return towns[postcode]
+          `,
         },
         {
-          text: "A gym's sign-in form gets invalid input in the member-number box, such as the word seven, and the code that called the check must learn which field was wrong.",
-          answer: "Raise, ideally a custom error that names the field",
-          subconcept: "dsa.abstract-data-types.exceptions",
-          why: '"Invalid input" that the caller must hear about is raised. A custom class lets the form catch it by type and show the field.',
+          why: "Gives a message with no number in it, so the reader cannot see how many seats were asked for.",
+          code: py`
+            def seats_left(wanted, free):
+                if wanted > free:
+                    raise ValueError("too many seats")
+                return free - wanted
+
+
+            def town_for(towns, postcode):
+                return towns.get(postcode)
+          `,
         },
         {
-          text: "A postcode lookup must handle the case where the postcode is not in the table. That happens all the time, and the page then just shows that nothing was found.",
-          answer: "Return `None`",
-          subconcept: "dsa.abstract-data-types.exceptions",
-          why: "A missing postcode is a normal answer, not a broken call, so the function can return `None` and the caller checks it.",
+          why: "Refuses a booking for exactly the seats that are free.",
+          code: py`
+            def seats_left(wanted, free):
+                if wanted >= free:
+                    raise ValueError("asked for " + str(wanted))
+                return free - wanted
+
+
+            def town_for(towns, postcode):
+                return towns.get(postcode)
+          `,
+        },
+      ],
+    },
+    {
+      id: "camera-import",
+      type: "scenario",
+      title: "Photos from a camera",
+      subskills: ["try-flow"],
+      prompt: [
+        "Write `import_photos(camera)`. The camera is already open. `camera.read()` returns the list of photos on it, and works only while the camera is open. `camera.close()` closes it.",
+        "Return the list that `camera.read()` returns. When its memory card is damaged, `camera.read()` raises `OSError`: then return `[]`.",
+        "`camera.read()` can raise other errors too. Those must reach the caller of `import_photos` unchanged.",
+        "The camera must be closed by the time `import_photos` ends, whichever of these happened.",
+      ],
+      starter: py`
+        def import_photos(camera):
+            pass
+      `,
+      tests: [
+        {
+          setup: `${CAMERA}c = Camera(['beach', 'cat'], None)\nout = import_photos(c)`,
+          call: "(out, c.closed)",
+          expected: "(['beach', 'cat'], True)",
         },
         {
-          text: "A script crashes with `IndexError` on its last loop turn, and the author wants to know why.",
-          answer: "Not a design choice: read the traceback and trace the last turn (DSA-B3.2)",
-          subconcept: "dsa.functions.reading-errors",
-          why: '"Crashes with" a named error is a bug to find, DSA-B3.2. Catching it would only hide an off-by-one.',
+          setup: `${CAMERA}c = Camera([], None)\nout = import_photos(c)`,
+          call: "(out, c.closed)",
+          expected: "([], True)",
         },
         {
-          text: "A grade script prints a wrong answer but no error for one class of students.",
-          answer: "Not an exception: a logic error (DSA-B3.2)",
-          subconcept: "dsa.functions.reading-errors",
-          why: '"Wrong answer but no error" means nothing raised, so no handler helps. Trace the code, DSA-B3.2.',
+          setup: `${CAMERA}c = Camera(['beach'], OSError('bad card'))\nout = import_photos(c)`,
+          call: "(out, c.closed)",
+          expected: "([], True)",
         },
         {
-          text: "A sensor object must validate before storing a new reading, so no sensor ever holds an impossible value.",
-          answer: "A property with a validating setter (DSA-S2.3)",
-          subconcept: "dsa.object-oriented-programming.encapsulation-and-invariants",
-          why: '"Validate before storing" puts the check in the setter, DSA-S2.3. The setter then raises when the value is bad.',
+          setup: `${CAMERA}c = Camera(['beach'], RuntimeError('battery'))`,
+          call: "import_photos(c)",
+          raises: "RuntimeError",
         },
         {
-          text: "Calls to a help line are answered first come, first served.",
-          answer: "Not an exception: a queue (DSA-S3.1)",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"First come, first served" is about order, DSA-S3.1. Nothing has gone wrong.',
+          setup: `${CAMERA}c = Camera(['beach'], TypeError('bug'))\ntry:\n    import_photos(c)\nexcept TypeError as e:\n    msg = str(e)`,
+          call: "(msg, c.closed)",
+          expected: "('bug', True)",
+        },
+      ],
+      reference: py`
+        def import_photos(camera):
+            try:
+                return camera.read()
+            except OSError:
+                return []
+            finally:
+                camera.close()
+      `,
+      alsoAccepted: [
+        py`
+          def import_photos(camera):
+              photos = []
+              try:
+                  photos = camera.read()
+              except OSError:
+                  pass
+              finally:
+                  camera.close()
+              return photos
+        `,
+        py`
+          def import_photos(camera):
+              try:
+                  photos = camera.read()
+              except OSError:
+                  camera.close()
+                  return []
+              except Exception as e:
+                  camera.close()
+                  raise e
+              camera.close()
+              return photos
+        `,
+      ],
+      wrong: [
+        {
+          why: "Closes the camera after the `try` statement, so any error other than OSError leaves it open.",
+          code: py`
+            def import_photos(camera):
+                try:
+                    photos = camera.read()
+                except OSError:
+                    photos = []
+                camera.close()
+                return photos
+          `,
         },
         {
-          text: "An import runs fine on a test file but is too slow for large input.",
-          answer: "Not an exception: needs Big-O analysis (DSA-S4.1)",
-          subconcept: "dsa.efficiency.big-o-from-code-structure",
-          why: '"Too slow for large input" is a cost question, DSA-S4.1. Accept "not this, needs a look at how the work grows with the input".',
+          why: "Catches every exception, so an error that should reach the caller turns into an empty list.",
+          code: py`
+            def import_photos(camera):
+                try:
+                    return camera.read()
+                except Exception:
+                    return []
+                finally:
+                    camera.close()
+          `,
+        },
+        {
+          why: "Closes the camera in `else`, which runs only when nothing was raised, so a damaged card leaves it open.",
+          code: py`
+            def import_photos(camera):
+                try:
+                    photos = camera.read()
+                except OSError:
+                    return []
+                else:
+                    camera.close()
+                    return photos
+          `,
+        },
+        {
+          why: "Closes the camera but never catches OSError, so a damaged card stops the import instead of giving an empty list.",
+          code: py`
+            def import_photos(camera):
+                try:
+                    return camera.read()
+                finally:
+                    camera.close()
+          `,
         },
       ],
     },

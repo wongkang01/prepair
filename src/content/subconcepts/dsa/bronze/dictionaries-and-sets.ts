@@ -379,7 +379,7 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "Could the program drop `seen` and still print the same thing?",
+          question: "Could the program drop `seen` and still print the same thing? Why?",
           answer:
             "Yes. Every name added to `seen` is also made a key of `first_slot`, so `name in first_slot` gives the same answer, and `len(first_slot)` the same count.",
           check: { kind: "judged" },
@@ -640,68 +640,180 @@ export default {
       ],
     },
     {
-      id: "list-set-or-dict",
-      type: "trigger",
-      title: "Nine unlabelled lookups",
+      id: "cinema-seats",
+      type: "scenario",
+      title: "Who booked which seat",
+      subskills: ["set-or-dict", "immutable-keys"],
+      prompt: [
+        'A cinema has a list of bookings, each a `(row, seat, name)` tuple such as `("C", 4, "Ana")`. No seat is booked twice, but one person may book several seats.',
+        'Write `seat_plan(bookings)`, which returns a `plan` that ushers use to find who booked a seat. They give the row and the seat number in one lookup: `plan["C", 4]` is the name for seat 4 in row C.',
+        "`len(plan)` is the number of seats booked, so it is 0 when there are no bookings.",
+      ],
+      starter: py`
+        def seat_plan(bookings):
+            pass
+      `,
+      tests: [
+        {
+          setup: 'plan = seat_plan([("C", 4, "Ana"), ("A", 11, "Raj"), ("C", 5, "Ana")])',
+          call: '(plan["C", 4], plan["A", 11], plan["C", 5], len(plan))',
+          expected: "('Ana', 'Raj', 'Ana', 3)",
+        },
+        {
+          setup: 'plan = seat_plan([("A", 1, "Lee"), ("B", 1, "Kim"), ("A", 2, "Kim")])',
+          call: '(plan["A", 1], plan["B", 1], plan["A", 2], len(plan))',
+          expected: "('Lee', 'Kim', 'Kim', 3)",
+        },
+        { call: "len(seat_plan([]))", expected: "0" },
+      ],
+      reference: py`
+        def seat_plan(bookings):
+            plan = {}
+            for row, seat, name in bookings:
+                plan[(row, seat)] = name
+            return plan
+      `,
+      alsoAccepted: [
+        py`
+          def seat_plan(bookings):
+              plan = {}
+              for booking in bookings:
+                  plan[booking[:2]] = booking[2]
+              return plan
+        `,
+        py`
+          def seat_plan(bookings):
+              plan = {}
+              for i in range(len(bookings)):
+                  row, seat, name = bookings[i]
+                  place = row, seat
+                  plan[place] = name
+              return plan
+        `,
+      ],
+      wrong: [
+        {
+          why: "Uses a list of the row and seat as the key, which raises `TypeError`: a list can change, so it cannot be a key.",
+          code: py`
+            def seat_plan(bookings):
+                plan = {}
+                for row, seat, name in bookings:
+                    plan[[row, seat]] = name
+                return plan
+          `,
+        },
+        {
+          why: "Uses the row alone as the key, so each booking in a row replaces the one before it.",
+          code: py`
+            def seat_plan(bookings):
+                plan = {}
+                for row, seat, name in bookings:
+                    plan[row] = name
+                return plan
+          `,
+        },
+        {
+          why: "Maps each name to a seat, the wrong way round: seats cannot be looked up, and someone with two seats keeps only one.",
+          code: py`
+            def seat_plan(bookings):
+                plan = {}
+                for row, seat, name in bookings:
+                    plan[name] = (row, seat)
+                return plan
+          `,
+        },
+        {
+          why: "Returns a list of the bookings, which can be read only by position, not by row and seat.",
+          code: py`
+            def seat_plan(bookings):
+                plan = []
+                for row, seat, name in bookings:
+                    plan.append((row, seat, name))
+                return plan
+          `,
+        },
+      ],
+    },
+    {
+      id: "both-nights",
+      type: "scenario",
+      title: "The same crowd on both nights",
       subskills: ["set-or-dict"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say whether it needs a list, a set or a dictionary, or what it needs instead, and the words that decided it.",
+        "A club scans a member's name each time they come in, so a member who goes out and comes back is scanned again. `friday` and `saturday` are lists of the names scanned on each night.",
+        "Write `same_crowd(friday, saturday)`, which returns True when exactly the same members came on both nights, and False when anyone came on only one of them. The order of the scans and how many times someone was scanned make no difference. Two empty lists give True.",
       ],
-      statements: [
+      starter: py`
+        def same_crowd(friday, saturday):
+            pass
+      `,
+      tests: [
+        { call: 'same_crowd(["ana", "raj"], ["raj", "ana"])', expected: "True" },
+        { call: 'same_crowd(["ana", "raj", "ana"], ["raj", "ana"])', expected: "True" },
+        { call: 'same_crowd(["ana", "ana", "raj"], ["ana", "raj", "raj"])', expected: "True" },
+        { call: 'same_crowd(["ana", "raj"], ["ana", "raj", "lee"])', expected: "False" },
+        { call: 'same_crowd(["ana", "raj", "lee"], ["ana", "raj"])', expected: "False" },
+        { call: 'same_crowd(["ana", "raj"], ["ana", "lee"])', expected: "False" },
+        { call: 'same_crowd([], ["ana"])', expected: "False" },
+        { call: "same_crowd([], [])", expected: "True" },
+      ],
+      reference: py`
+        def same_crowd(friday, saturday):
+            return set(friday) == set(saturday)
+      `,
+      alsoAccepted: [
+        py`
+          def same_crowd(friday, saturday):
+              for name in friday:
+                  if name not in saturday:
+                      return False
+              for name in saturday:
+                  if name not in friday:
+                      return False
+              return True
+        `,
+        py`
+          def same_crowd(friday, saturday):
+              came_friday = {}
+              for name in friday:
+                  came_friday[name] = True
+              came_saturday = {}
+              for name in saturday:
+                  came_saturday[name] = True
+              return came_friday == came_saturday
+        `,
+      ],
+      wrong: [
         {
-          text: "A door panel must look up by name the access code of any of 2,000 staff.",
-          answer: "A dictionary from name to code",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Look up by name": the name is the key and the code is what goes with it.',
+          why: "Compares the two lists, so a different order or a second scan makes them unequal.",
+          code: py`
+            def same_crowd(friday, saturday):
+                return friday == saturday
+          `,
         },
         {
-          text: "A bird-watching app must say, for each sighting, whether that species has been seen before on this trip.",
-          answer: "A set of species seen so far",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Have I seen this before" needs only yes or no for each species.',
+          why: "Sorts the lists first, which settles the order but keeps the repeats, so a second scan still makes them unequal.",
+          code: py`
+            def same_crowd(friday, saturday):
+                return sorted(friday) == sorted(saturday)
+          `,
         },
         {
-          text: "A survey wants the unique values among the postcodes people typed in, each listed once.",
-          answer: "A set",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Unique values": a set keeps one of each and drops the repeats.',
+          why: "Compares how many different members came, not who they were, so ana and raj match ana and lee.",
+          code: py`
+            def same_crowd(friday, saturday):
+                return len(set(friday)) == len(set(saturday))
+          `,
         },
         {
-          text: "For a quiz, map each country to its capital city.",
-          answer: "A dictionary from country to capital",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Map each X to its Y" is a dictionary with X as the key.',
-        },
-        {
-          text: "A board game editor must map each square, given by its row and column together, to the terrain on it.",
-          answer: "A dictionary with `(row, column)` tuples as keys",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Map each square to its terrain"; a square needs two numbers, and a tuple of them is an immutable key.',
-        },
-        {
-          text: "A results board is a collection that grows as each runner crosses the line, and position 0 must always be the winner.",
-          answer: "A list (DSA-B2.2)",
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Collection that grows" in arrival order, read by position, is a list, DSA-B2.2. Sets and dictionaries are not looked up by position.',
-        },
-        {
-          text: "Add up the total of a list of shop bills.",
-          answer: "Not a lookup: a loop with a total (DSA-B1.3)",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Total" is one accumulator, DSA-B1.3. Nothing is looked up.',
-        },
-        {
-          text: "A library wants the most common genre among the books borrowed this week.",
-          answer: "Not this alone: needs a count for each genre, then the largest (DSA-G2.2)",
-          subconcept: "dsa.arrays.frequency-counting",
-          why: '"Most common" needs how many times each genre appears, DSA-G2.2. A set of genres loses the counts. Accept "not this, needs to count each genre".',
-        },
-        {
-          text: "A coach wants to find a pair of runners whose finishing times differ by exactly 30 seconds.",
-          answer: "Not this alone: needs a partner lookup built during one scan (DSA-G2.3)",
-          subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Pair with difference": for each time, look up its partner among the times seen so far, DSA-G2.3. Accept "not this, needs a way to find each runner\'s partner as you go".',
+          why: "Checks only that Friday's members came on Saturday, so someone who came on Saturday alone is missed.",
+          code: py`
+            def same_crowd(friday, saturday):
+                for name in friday:
+                    if name not in saturday:
+                        return False
+                return True
+          `,
         },
       ],
     },

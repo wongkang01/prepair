@@ -417,7 +417,8 @@ export default {
       ],
       followUps: [
         {
-          question: "Change one line so that the program transposes the matrix.",
+          question:
+            "Change one line so that the program transposes the matrix with the fewest swaps, printing `3` as the last line.",
           line: 6,
           replacement: "for j in range(i + 1, 3):",
           expected: { kind: "prints", stdout: "[[5, 2, 7], [1, 9, 3], [8, 4, 6]]\n3\n" },
@@ -913,68 +914,151 @@ export default {
       ],
     },
     {
-      id: "name-the-trigger",
-      type: "trigger",
-      title: "Nine unlabelled statements",
-      subskills: ["spiral", "transpose-reverse", "marker-row", "encode-state"],
+      id: "sign-hung-wrong",
+      type: "scenario",
+      title: "A sign hung the wrong way",
+      subskills: ["transpose-reverse"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say whether it is index bookkeeping with no search, name the pattern, and give the words that decided it.",
+        "An electronic sign was screwed to the wall after being spun by 180 degrees, half a turn. `board` holds the characters it shows, as a list of rows that all have the same length. It has at least one row and one column, and it need not be square.",
+        'Write `right_way_up(board)`, which spins the picture by 180 degrees so that people can read it. It is a turn, not a mirror image: a sheet of paper turned the same way would show the same thing. Change `board` itself, because the sign keeps reading that list, and return `None`. For example, a sign with the single row `["T", "O", "P"]` becomes `["P", "O", "T"]`.',
       ],
-      statements: [
+      starter: py`
+        def right_way_up(board):
+            pass
+      `,
+      tests: [
         {
-          text: "A museum guide app numbers the exhibits of a rectangular hall in spiral order, starting at the entrance corner and turning right at every wall. A visitor asks for the number of the exhibit they are standing at.",
-          answer: "Matrix index manipulation: a spiral walk",
-          subconcept: "dsa.matrices.matrix-index-manipulation",
-          why: '"Spiral order" fixes the route in advance, so the work is four boundaries and no search.',
+          setup: py`
+            board = [["a", "b", "c"], ["d", "e", "f"]]
+            out = right_way_up(board)
+          `,
+          call: "(out, board)",
+          expected: '(None, [["f", "e", "d"], ["c", "b", "a"]])',
         },
         {
-          text: "Square tile designs come out of the editor a quarter turn off. The device has no room for a second copy, so we have to rotate the image in place.",
-          answer: "Matrix index manipulation: transpose and reverse",
-          subconcept: "dsa.matrices.matrix-index-manipulation",
-          why: '"Rotate the image in place" is a transpose followed by a reversal, with O(1) extra space.',
+          setup: py`
+            board = [[1, 2], [3, 4]]
+            right_way_up(board)
+          `,
+          call: "board",
+          expected: "[[4, 3], [2, 1]]",
         },
         {
-          text: "If any sensor in a grid fails, set the whole row and column of readings to zero, without extra memory for the bookkeeping.",
-          answer: "Matrix index manipulation: markers in the first row and column",
-          subconcept: "dsa.matrices.matrix-index-manipulation",
-          why: '"Set the whole row and column" with no extra memory uses the first row and column as markers.',
+          setup: py`
+            board = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+            right_way_up(board)
+          `,
+          call: "board",
+          expected: "[[9, 8, 7], [6, 5, 4], [3, 2, 1]]",
         },
         {
-          text: "Each seat in a theatre map is lit or dark, and its next state depends on its neighbours now. Work out the next state of every cell at once, in the same grid.",
-          answer: "Matrix index manipulation: old and new state in one cell",
-          subconcept: "dsa.matrices.matrix-index-manipulation",
-          why: '"Next state of every cell at once" means no cell may see a neighbour\'s new value, so keep both states in each cell.',
+          setup: py`
+            board = [["x"], ["y"], ["z"], ["w"]]
+            right_way_up(board)
+          `,
+          call: "board",
+          expected: '[["w"], ["z"], ["y"], ["x"]]',
         },
         {
-          text: "A forest map marks trees and clearings. Report the number of islands of trees that hold more than ten trees, counting trees that touch side to side as one wood.",
-          answer: "Grid traversal",
-          subconcept: "dsa.grids.grid-flood-fill",
-          why: '"Number of islands" needs a fill to find what is joined, a search, DSA-D7.1.',
+          setup: py`
+            board = [["T", "O", "P"]]
+            right_way_up(board)
+          `,
+          call: "board",
+          expected: '[["P", "O", "T"]]',
         },
         {
-          text: "Mould spreads each step from every patch to the tiles beside it. How many tiles are mouldy after four steps?",
-          answer: "Grid traversal: breadth-first search",
-          subconcept: "dsa.grids.grid-flood-fill",
-          why: '"Spreads each step" is a breadth-first search from every patch, one level per step, DSA-D7.1, not a fixed route.',
+          setup: py`
+            board = [["q"]]
+            right_way_up(board)
+          `,
+          call: "board",
+          expected: '[["q"]]',
+        },
+      ],
+      reference: py`
+        def right_way_up(board):
+            board.reverse()
+            for row in board:
+                row.reverse()
+      `,
+      alsoAccepted: [
+        py`
+          def right_way_up(board):
+              board[:] = [row[::-1] for row in board[::-1]]
+        `,
+        py`
+          def right_way_up(board):
+              rows, cols = len(board), len(board[0])
+              cells = rows * cols
+              for i in range(cells // 2):
+                  j = cells - 1 - i
+                  a, b = divmod(i, cols)
+                  c, d = divmod(j, cols)
+                  board[a][b], board[c][d] = board[c][d], board[a][b]
+        `,
+        py`
+          def right_way_up(board):
+              old = [row[:] for row in board]
+              rows, cols = len(board), len(board[0])
+              for r in range(rows):
+                  for c in range(cols):
+                      board[r][c] = old[rows - 1 - r][cols - 1 - c]
+        `,
+      ],
+      wrong: [
+        {
+          why: "Reverses the order of the rows only, which is a mirror image: the bottom row moves to the top but still reads forwards.",
+          code: py`
+            def right_way_up(board):
+                board.reverse()
+          `,
         },
         {
-          text: "A snowplough on a street grid may only move right or down. Count the number of paths from the top-left junction to the depot that avoid one closed junction.",
-          answer: "Two-dimensional DP",
-          subconcept: "dsa.dynamic-programming.grid-dp",
-          why: '"Number of paths from the top-left" and "only move right or down" build a table from neighbouring cells, DSA-M3.2.',
+          why: "Reverses each row only, so the top row stays at the top.",
+          code: py`
+            def right_way_up(board):
+                for row in board:
+                    row.reverse()
+          `,
         },
         {
-          text: "A long list of seat numbers is sorted. Find the first position where a number is at least 400.",
-          answer: "Binary search boundary",
-          subconcept: "dsa.searching-and-sorting.binary-search-basics",
-          why: '"Sorted" and "first position where" ask for a search that halves the range, DSA-G1.2.',
+          why: "Makes a quarter turn, a transpose and a reversal, so a board of 2 rows and 3 columns comes out with 3 rows and 2 columns.",
+          code: py`
+            def right_way_up(board):
+                board[:] = [list(col)[::-1] for col in zip(*board)]
+          `,
         },
         {
-          text: "Daily rainfall figures are given, and the app must answer many range queries for the total between two days.",
-          answer: "Prefix sums",
-          subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Many range queries" over sums is a prefix array built once, DSA-P3.1.',
+          why: "Builds the turned board under the same name, so the caller's list never changes.",
+          code: py`
+            def right_way_up(board):
+                board = [row[::-1] for row in board[::-1]]
+          `,
+        },
+        {
+          why: "Swaps every cell with its partner on a walk over the whole board, so each pair is swapped twice and nothing moves.",
+          code: py`
+            def right_way_up(board):
+                rows, cols = len(board), len(board[0])
+                for r in range(rows):
+                    for c in range(cols):
+                        other = board[rows - 1 - r][cols - 1 - c]
+                        board[rows - 1 - r][cols - 1 - c] = board[r][c]
+                        board[r][c] = other
+          `,
+        },
+        {
+          why: "Swaps only the top half with the bottom half, so with an odd number of rows the middle row is left as it was.",
+          code: py`
+            def right_way_up(board):
+                rows, cols = len(board), len(board[0])
+                for r in range(rows // 2):
+                    for c in range(cols):
+                        other = board[rows - 1 - r][cols - 1 - c]
+                        board[rows - 1 - r][cols - 1 - c] = board[r][c]
+                        board[r][c] = other
+          `,
         },
       ],
     },

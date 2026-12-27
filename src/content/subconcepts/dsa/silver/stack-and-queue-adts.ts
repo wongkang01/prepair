@@ -286,7 +286,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is in the queue, front first, after the first turn?",
+          question:
+            "What is in the queue, front first, after the first turn? Give each job as `(name, pages left)`.",
           answer:
             "`[('ben', 1), ('cy', 4), ('ana', 1)]`: ana printed 2 pages and rejoined at the back.",
           check: {
@@ -297,7 +298,8 @@ export default {
           },
         },
         {
-          question: "What is in the queue after the third turn?",
+          question:
+            "What is in the queue, front first, after the third turn? Give each job as `(name, pages left)`.",
           answer: "`[('ana', 1), ('cy', 2)]`",
           check: {
             kind: "value",
@@ -379,7 +381,7 @@ export default {
           },
         },
         {
-          question: "Do the two classes behave the same as stacks?",
+          question: "Do the two classes behave the same as stacks? Why?",
           answer:
             "Yes. Both pop the newest item first; they differ only in which end of the list is the top.",
           check: { kind: "judged" },
@@ -444,7 +446,7 @@ export default {
           question:
             "For a line of n people, how many moves does one `pop_front` make, and how many to serve everyone?",
           answer:
-            "n - 1 for one call, so it is O(n). Serving everyone is (n - 1) + (n - 2) + ... + 0, which is n(n - 1) / 2.",
+            "n - 1 for one call. Serving everyone is (n - 1) + (n - 2) + ... + 0, which is n(n - 1) / 2.",
           check: { kind: "judged" },
         },
         {
@@ -709,68 +711,263 @@ export default {
       ],
     },
     {
-      id: "stack-or-queue",
-      type: "trigger",
-      title: "Nine unlabelled statements",
-      subskills: ["choose"],
+      id: "returned-books",
+      type: "scenario",
+      title: "Returned books",
+      subskills: ["choose", "list-stack"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say whether it needs a stack or a queue, or what it needs instead, and the words that decided it.",
+        "People drop returned books on a pile at the library desk. From time to time the librarian takes one book off the pile and puts it back on its shelf. It is always the book on top: of the books still on the pile, the one dropped last.",
+        "Write `reshelve(events)`. `events` is a list in time order. A string is the title of a book dropped on the pile, and `None` means the librarian takes one book. The library may own several copies of a title. Return the list of titles in the order the librarian took them.",
+        "The pile starts empty. When the librarian comes and the pile is empty, nothing happens. Books still on the pile at the end are not in the result. No events gives `[]`.",
       ],
-      statements: [
+      starter: py`
+        def reshelve(events):
+            shelved = []
+            for event in events:
+                pass
+            return shelved
+      `,
+      tests: [
+        { call: "reshelve(['Emma', 'Dune', None, None])", expected: "['Dune', 'Emma']" },
         {
-          text: "Returned books are dropped on a pile at the desk, and the librarian always reshelves the book on top next: last in, first out.",
-          answer: "A stack",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"Last in, first out" means the newest item leaves first, which is a stack.',
+          call: "reshelve(['Emma', 'Dune', None, 'Kim', None, None])",
+          expected: "['Dune', 'Kim', 'Emma']",
         },
         {
-          text: "A bakery hands out numbered tickets and serves customers first come, first served.",
-          answer: "A queue",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"First come, first served" means the customer who has waited longest is next, which is a queue.',
+          call: "reshelve(['Emma', None, 'Dune', 'Kim', None])",
+          expected: "['Emma', 'Kim']",
         },
         {
-          text: "A sat-nav retraces a walk by reversing the most recent turn first, then the one before it.",
-          answer: "A stack",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"Most recent" first, then the one before, is the order a stack gives back.',
+          call: "reshelve([None, 'Emma', None, None, 'Dune', None])",
+          expected: "['Emma', 'Dune']",
         },
         {
-          text: "A support inbox must answer messages in arrival order, however many pile up overnight.",
-          answer: "A queue, on a `deque`",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"In arrival order" is a queue. "However many pile up" is the hint to use a `deque`, so each removal stays O(1).',
+          call: "reshelve(['Emma', 'Dune', 'Emma', None, None])",
+          expected: "['Emma', 'Dune']",
+        },
+        { call: "reshelve(['Emma', 'Dune'])", expected: "[]" },
+        { call: "reshelve([])", expected: "[]" },
+      ],
+      reference: py`
+        def reshelve(events):
+            shelved = []
+            pile = []
+            for event in events:
+                if event is not None:
+                    pile.append(event)
+                elif pile:
+                    shelved.append(pile.pop())
+            return shelved
+      `,
+      alsoAccepted: [
+        py`
+          from collections import deque
+
+
+          def reshelve(events):
+              shelved = []
+              pile = deque()
+              for event in events:
+                  if event is None:
+                      if len(pile) > 0:
+                          shelved.append(pile.popleft())
+                  else:
+                      pile.appendleft(event)
+              return shelved
+        `,
+        py`
+          def reshelve(events):
+              shelved = []
+              pile = []
+              for event in events:
+                  if event is None:
+                      if pile != []:
+                          top = pile[-1]
+                          pile = pile[:-1]
+                          shelved.append(top)
+                  else:
+                      pile = pile + [event]
+              return shelved
+        `,
+      ],
+      wrong: [
+        {
+          why: "Takes the book that has been on the pile longest, so the bottom book goes back first.",
+          code: py`
+            def reshelve(events):
+                shelved = []
+                pile = []
+                for event in events:
+                    if event is not None:
+                        pile.append(event)
+                    elif pile:
+                        shelved.append(pile.pop(0))
+                return shelved
+          `,
         },
         {
-          text: "A card game deals from the top of a pile, and each discarded card goes on top of the discard pile, where only the most recent discard can be picked up.",
-          answer: "Two stacks",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: "Both piles are used only at the top: the most recent card is the only one you can take.",
+          why: "Collects every title and reverses the list at the end, which ignores when the librarian came.",
+          code: py`
+            def reshelve(events):
+                shelved = []
+                for event in events:
+                    if event is not None:
+                        shelved.append(event)
+                return shelved[::-1]
+          `,
         },
         {
-          text: "A spreadsheet must check that a formula has matching brackets, each closed in the right order.",
-          answer: "A stack, with a pairing check (stack matching, DSA-G5.1)",
-          subconcept: "dsa.stacks.stack-matching",
-          why: '"Matching brackets", each closed in order, means the most recent open bracket is the one to close: a stack. DSA-G5.1 adds the rule that pairs each closer with the opener on top. Accept "a stack" alone.',
+          why: "Takes a book without checking that there is one, so an empty pile raises IndexError.",
+          code: py`
+            def reshelve(events):
+                shelved = []
+                pile = []
+                for event in events:
+                    if event is not None:
+                        pile.append(event)
+                    else:
+                        shelved.append(pile.pop())
+                return shelved
+          `,
         },
         {
-          text: "Print a company's reporting chart level by level: the boss, then everyone who reports to the boss, then their reports.",
-          answer: "A queue, one level at a time (level-order BFS, DSA-P2.6)",
-          subconcept: "dsa.binary-trees.level-order-bfs",
-          why: '"Level by level" serves people in the order they were found, so a queue. Walking a tree this way is breadth-first search, DSA-P2.6. Accept "a queue" alone.',
+          why: "Reads the top book but leaves it on the pile, so the same book is shelved twice.",
+          code: py`
+            def reshelve(events):
+                shelved = []
+                pile = []
+                for event in events:
+                    if event is not None:
+                        pile.append(event)
+                    elif pile:
+                        shelved.append(pile[-1])
+                return shelved
+          `,
+        },
+      ],
+    },
+    {
+      id: "bakery-minutes",
+      type: "scenario",
+      title: "A morning at the bakery",
+      subskills: ["choose", "operations-and-order"],
+      prompt: [
+        "One person works at a bakery counter and serves one customer a minute.",
+        "Write `serve(minutes)`. `minutes` is a list with one entry per minute, in time order. Each entry is the list of names that came in during that minute, in the order they came in, and it may be empty. No two customers have the same name.",
+        "At the end of each minute, after its customers have come in, one customer is served and leaves: of everyone still waiting, the one who came in first. When nobody is waiting, nobody is served in that minute.",
+        "Return the list of names in the order they were served. The bakery closes after the last minute, so anyone still waiting then is not in the result. No minutes gives `[]`.",
+      ],
+      starter: py`
+        def serve(minutes):
+            served = []
+            for names in minutes:
+                pass
+            return served
+      `,
+      tests: [
+        { call: "serve([['Ola', 'Bea'], ['Kit'], []])", expected: "['Ola', 'Bea', 'Kit']" },
+        {
+          call: "serve([['Ola', 'Bea', 'Rui'], ['Kit'], [], ['Mae'], []])",
+          expected: "['Ola', 'Bea', 'Rui', 'Kit', 'Mae']",
+        },
+        { call: "serve([['Ola', 'Bea', 'Rui'], ['Kit']])", expected: "['Ola', 'Bea']" },
+        { call: "serve([[], ['Ola'], [], ['Bea', 'Kit']])", expected: "['Ola', 'Bea']" },
+        { call: "serve([[], []])", expected: "[]" },
+        { call: "serve([])", expected: "[]" },
+      ],
+      reference: py`
+        from collections import deque
+
+
+        def serve(minutes):
+            served = []
+            waiting = deque()
+            for names in minutes:
+                waiting.extend(names)
+                if waiting:
+                    served.append(waiting.popleft())
+            return served
+      `,
+      alsoAccepted: [
+        py`
+          def serve(minutes):
+              served = []
+              waiting = []
+              for names in minutes:
+                  for name in names:
+                      waiting.append(name)
+                  if len(waiting) > 0:
+                      served.append(waiting.pop(0))
+              return served
+        `,
+        py`
+          def serve(minutes):
+              arrived = []
+              count = 0
+              for names in minutes:
+                  arrived = arrived + names
+                  if count < len(arrived):
+                      count += 1
+              return arrived[:count]
+        `,
+      ],
+      wrong: [
+        {
+          why: "Serves the customer who came in last, so the first people to arrive wait while later ones are served.",
+          code: py`
+            def serve(minutes):
+                served = []
+                waiting = []
+                for names in minutes:
+                    waiting.extend(names)
+                    if waiting:
+                        served.append(waiting.pop())
+                return served
+          `,
         },
         {
-          text: "A cloakroom must look up by name the coat of whoever comes back, in whatever order people leave.",
-          answer: "Neither: needs a dictionary (DSA-B4.1)",
-          subconcept: "dsa.lookup-structures.dictionaries-and-sets",
-          why: '"Look up by name" in any order is a dictionary from name to coat, DSA-B4.1. Neither end of a stack or a queue helps.',
+          why: "Serves the first name of each minute and forgets anyone left over from the minutes before.",
+          code: py`
+            def serve(minutes):
+                served = []
+                for names in minutes:
+                    if names:
+                        served.append(names[0])
+                return served
+          `,
         },
         {
-          text: "From the day's deliveries, keep only those that arrived damaged, for the insurance claim.",
-          answer: "Neither: needs a filter, such as a comprehension (DSA-S1.3)",
-          subconcept: "dsa.python-in-depth.comprehensions-and-iteration-tools",
-          why: '"Keep only those that" is a filter, DSA-S1.3: `[d for d in deliveries if d.damaged]`. Nothing is added or removed at an end, so neither a stack nor a queue helps.',
+          why: "Returns everyone in the order they came in, including people still waiting when the bakery closes.",
+          code: py`
+            def serve(minutes):
+                served = []
+                for names in minutes:
+                    served.extend(names)
+                return served
+          `,
+        },
+        {
+          why: "Takes as many names as there are minutes, but in a quiet minute with nobody waiting no one is served.",
+          code: py`
+            def serve(minutes):
+                everyone = [name for names in minutes for name in names]
+                return everyone[:len(minutes)]
+          `,
+        },
+        {
+          why: "Serves without checking that anyone is waiting, so a quiet minute raises IndexError.",
+          code: py`
+            from collections import deque
+
+
+            def serve(minutes):
+                served = []
+                waiting = deque()
+                for names in minutes:
+                    waiting.extend(names)
+                    served.append(waiting.popleft())
+                return served
+          `,
         },
       ],
     },
@@ -1282,7 +1479,7 @@ export default {
       subskills: ["list-stack", "operations-and-order"],
       statement: [
         "A canteen's plate dispenser only ever gives out the plate on top.",
-        "Write a `Stack` class with `push(x)`, `pop()`, which removes and returns the top item, `peek()`, which returns the top item without removing it, and `is_empty()`, which returns `True` or `False`. Store the items in a list and keep push and pop O(1). `pop` and `peek` on an empty stack may fail with `IndexError`, as a list does.",
+        "Write a `Stack` class with `push(x)`, `pop()`, which removes and returns the top item, `peek()`, which returns the top item without removing it, and `is_empty()`, which returns `True` or `False`. Store the items in a list and keep push and pop O(1). `pop` and `peek` on an empty stack must raise `IndexError`, as a list does.",
       ],
       starter: py`
         class Stack:
@@ -1422,7 +1619,7 @@ export default {
       subskills: ["deque-queue", "operations-and-order"],
       statement: [
         "A clinic calls patients in the order they checked in.",
-        "Write a `Queue` class with `enqueue(x)`, `dequeue()`, which removes and returns the item that has waited longest, `peek()`, which returns that item without removing it, and `is_empty()`. Keep the items in a `collections.deque` stored as `self.items`, so that both enqueue and dequeue are O(1). `dequeue` and `peek` on an empty queue may fail with `IndexError`.",
+        "Write a `Queue` class with `enqueue(x)`, `dequeue()`, which removes and returns the item that has waited longest, `peek()`, which returns that item without removing it, and `is_empty()`. Keep the items in a `collections.deque` stored as `self.items`, so that both enqueue and dequeue are O(1). `dequeue` and `peek` on an empty queue must raise `IndexError`, as a deque does.",
       ],
       starter: py`
         from collections import deque

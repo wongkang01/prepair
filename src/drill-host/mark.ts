@@ -2,10 +2,11 @@
 // in Python with the checker's own comparison; code runs in a fresh interpreter against the
 // hidden tests; free text and judged cells go to the judge in one request per attempt.
 import { createHash } from "node:crypto";
+import { forbiddenMessage } from "../content/forbidden";
 import { normaliseExact, type Outcome, type Program, type Subconcept } from "../content/schema";
 import { replaceLine } from "./edit";
 import type { ContentItem } from "./items";
-import { asksForWords, decidingPhrases } from "./items";
+import { asksForWords, decidingPhrases, editLines } from "./items";
 import type { JobOutcome, PythonPool, RunJob } from "./pool";
 import type { HiddenTest, PyFile } from "./protocol";
 import type {
@@ -169,9 +170,48 @@ function commasForSpaces(typed: string, line: string): boolean {
   return values.length === printed.length && values.every((v, k) => v === printed[k]);
 }
 
+/** The parts of a literal inside brackets, as Python prints it or as a player types it. */
+const LITERAL_TOKEN =
+  /\s*(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[-+]?\d[\d.]*(?:e[-+]?\d+)?(?![\w.])|(?:True|False|None|inf|nan)\b|[()[\]{},:])/y;
+
+/** The bracketed literal at `start` of `line` as Python prints it, and where it ends; null when
+ * the brackets hold anything but quoted strings, numbers and constants. */
+function printedLiteral(line: string, start: number): { text: string; end: number } | null {
+  const tokens: string[] = [];
+  let depth = 0;
+  LITERAL_TOKEN.lastIndex = start;
+  do {
+    const token = LITERAL_TOKEN.exec(line)?.[0].trim();
+    if (!token) return null;
+    if ("([{".includes(token)) depth += 1;
+    if (")]}".includes(token)) depth -= 1;
+    const inner = token.slice(1, -1);
+    tokens.push(token.startsWith('"') && !/['"\\]/.test(inner) ? `'${inner}'` : token);
+  } while (depth > 0);
+  return {
+    text: tokens
+      .map((t, i) => (t === ":" || (t === "," && tokens[i + 1] !== ")") ? `${t} ` : t))
+      .join(""),
+    end: LITERAL_TOKEN.lastIndex,
+  };
+}
+
+/** A typed line with its lists, tuples, sets and dicts spaced and quoted as Python prints them:
+ * `[0,10]` as `[0, 10]`. Everything else is left as typed. */
+function asPrinted(line: string): string {
+  let out = "";
+  for (let i = 0; i < line.length; ) {
+    const literal = "([{".includes(line[i] ?? "") ? printedLiteral(line, i) : null;
+    out += literal?.text ?? line[i];
+    i = literal?.end ?? i + 1;
+  }
+  return out;
+}
+
 /**
  * A typed output against the recorded one: right as stdoutEqual compares them, or right with a
- * note when only the separators print writes differ.
+ * note when only the separators print writes, or the spacing and quote marks inside a printed
+ * list, tuple, set or dict, differ.
  */
 export function typedOutput(typed: string, expected: string): { right: boolean; note?: string } {
   if (stdoutEqual(typed, expected)) return { right: true };
@@ -184,16 +224,23 @@ export function typedOutput(typed: string, expected: string): { right: boolean; 
   const got = lines(typed);
   if (want.length !== got.length) return { right: false };
   const spaced: string[] = [];
+  const respaced: string[] = [];
   for (const [k, line] of want.entries()) {
     const g = got[k] ?? "";
-    if (g.trimEnd() === line.trimEnd()) continue;
-    if (!commasForSpaces(g, line.trimEnd())) return { right: false };
-    spaced.push(`\`${line.trimEnd()}\``);
+    const wanted = line.trimEnd();
+    if (g.trimEnd() === wanted) continue;
+    const printed = asPrinted(g.trimEnd());
+    if (printed === wanted) respaced.push(`\`${wanted}\``);
+    else if (commasForSpaces(printed, wanted)) spaced.push(`\`${wanted}\``);
+    else return { right: false };
   }
-  return {
-    right: true,
-    note: `Python prints these with spaces between them: ${spaced.join(", ")}.`,
-  };
+  const notes = [
+    ...(spaced.length > 0
+      ? [`Python prints these with spaces between them: ${spaced.join(", ")}.`]
+      : []),
+    ...(respaced.length > 0 ? [`Python prints it as ${respaced.join(", ")}.`] : []),
+  ];
+  return { right: true, note: notes.join(" ") };
 }
 
 /**
@@ -248,13 +295,11 @@ function typedOutcome(
   return typedOutput(given.stdout, expected.stdout);
 }
 
-/** A typed count as the values job reads it: "3 times" is 3, "never" and "none" are 0. */
+/** A typed count as the values job reads it: "3x" is 3, and "never" and "none" are 0, which
+ * they are not where the value itself could be None. */
 function typedCount(typed: string): string {
-  const count = typed
-    .trim()
-    .replace(/\s*(?:\btimes?|x)\.?$/i, "")
-    .replace(/\.$/, "");
-  return /^(?:never|none|no times?|zero)$/i.test(count) ? "0" : count;
+  const count = typed.trim().replace(/\s*x?\.?$/i, "");
+  return /^(?:never|none)$/i.test(count) ? "0" : count;
 }
 
 function describeOutcome(o: Outcome): string {
@@ -555,11 +600,13 @@ async function markPredict(
       const feedback = given && given.kind !== "edit" ? "This asks for a change." : "No change.";
       return part(id, "wrong", { feedback, recorded });
     }
-    // One edit replaces one line, or as many as the recorded change needs: never the program.
-    const allowed = f.replacement.split("\n").length;
+    // An edit changes a line, not the program.
+    const allowed = editLines(f.replacement);
     if (given.replacement.replace(/\n+$/, "").split("\n").length > allowed) {
-      const lines = allowed === 1 ? "one line" : `at most ${allowed} lines`;
-      return part(id, "wrong", { feedback: `Replace the line with ${lines}.`, recorded });
+      return part(id, "wrong", {
+        feedback: `Replace the line with at most ${allowed} lines.`,
+        recorded,
+      });
     }
     edits.push({ index: i, edit: given });
     return part(id, "unmarked", { recorded });
@@ -626,8 +673,8 @@ type TestReply = { stdout: string; stdoutTruncated: boolean } & (
   | {
       outcome: "raised";
       error: PlayerError;
-      /** `real`: the exception is the builtin class of that name, not the player's own. */
-      exception: { name: string; builtinName: boolean; real: boolean };
+      /** `counts`: the expected exceptions this one satisfies (raised_as in harness.py). */
+      exception: { name: string; counts: string[] };
     }
 );
 
@@ -665,9 +712,7 @@ function testResult(index: number, test: HiddenTest, outcome: JobOutcome): Marke
   const expectsRaise = "raises" in test;
   if (r.outcome === "raised") {
     const e = r.exception;
-    // A builtin name means the builtin class itself: a player's own `class ValueError` does
-    // not count.
-    if (expectsRaise && e.name === test.raises && (e.real || !e.builtinName)) {
+    if (expectsRaise && e.counts.includes(test.raises)) {
       return { ...shown, error: r.error, outcome: "passed", detail: "Passed." };
     }
     return {
@@ -856,8 +901,7 @@ async function markCode(
     );
   }
   const { tests, forbidden, syntaxError } = await runTests(ctx.pool, item, answer.program);
-  const banned =
-    forbidden.length > 0 ? `Uses ${forbidden.join(", ")}, which the task forbids.` : null;
+  const banned = forbidden.length > 0 ? forbiddenMessage(forbidden) : null;
   const parts = tests.map((t) => {
     const id = `test-${t.index + 1}`;
     if (t.unmarked) return part(id, "unmarked", { feedback: t.detail });
@@ -903,23 +947,37 @@ function tokens(text: string): string[] {
 
 /** Words beyond the deciding phrases an answer may carry, such as "it says ... so". */
 const EXTRA_WORDS = 3;
+/** Words that repeat at least this share of a statement paste it back rather than name its clue. */
+const PASTED_SHARE = 0.8;
 
 /**
- * The player's words name a deciding phrase when they hold every word of one and little else:
- * at most EXTRA_WORDS words that are in no deciding phrase. Pasting the statement back holds
- * every phrase too, so it is "too long" rather than right.
+ * What can be said of the player's deciding words without the judge. "right": they hold every word
+ * of a recorded phrase and at most EXTRA_WORDS that are in none. "pasted": they repeat nearly the
+ * whole statement, so they name nothing. Null: another wording or another clue, for the judge.
  */
-function wordsMatch(words: string, phrases: readonly string[]): "right" | "wrong" | "long" {
+function wordsMatch(
+  words: string,
+  statement: string,
+  phrases: readonly string[],
+): "right" | "pasted" | null {
   const typed = tokens(words);
   const have = new Set(typed);
+  const deciding = new Set(phrases.flatMap(tokens));
   const named = phrases.some((p) => {
     const need = tokens(p);
     return need.length > 0 && need.every((t) => have.has(t));
   });
-  if (!named) return "wrong";
-  const deciding = new Set(phrases.flatMap(tokens));
-  return typed.filter((t) => !deciding.has(t)).length > EXTRA_WORDS ? "long" : "right";
+  if (named && typed.filter((t) => !deciding.has(t)).length <= EXTRA_WORDS) return "right";
+  const all = [...new Set(tokens(statement))];
+  const pasted = all.filter((t) => have.has(t)).length >= PASTED_SHARE * all.length;
+  return pasted ? "pasted" : null;
 }
+
+/** How the judge marks deciding words: any clue that points to the answer will do. */
+const WORDS_NOTES = [
+  "Right when the player names any words, fact or clue in the statement that points to this answer, quoted or in their own words, even when the recorded answer names others. One clue is enough: never partial for leaving out the reasoning or another clue.",
+  "Wrong when what they name does not point to this answer, or only repeats the answer's name.",
+];
 
 async function markTrigger(
   ctx: MarkContext,
@@ -932,21 +990,22 @@ async function markTrigger(
   item.statements.forEach((st, i) => {
     const given = answer.statements[i];
     parts.push(
-      part(`statement-${i + 1}.choice`, given?.choice === st.answer ? "right" : "wrong", {
-        recorded: st.answer,
-      }),
+      part(
+        `statement-${i + 1}.choice`,
+        given && [st.answer, ...(st.accept ?? [])].includes(given.choice) ? "right" : "wrong",
+        { recorded: st.answer },
+      ),
     );
     if (!words) return;
     const id = `statement-${i + 1}.words`;
     const typed = given?.words ?? "";
-    const phrases = decidingPhrases(st);
+    const known = wordsMatch(typed, st.text, decidingPhrases(st));
     if (typed.trim() === "")
       parts.push(part(id, "wrong", { feedback: "No answer.", recorded: st.why }));
-    else if (phrases.length > 0) {
-      const words = wordsMatch(typed, phrases);
+    else if (known) {
       parts.push(
-        part(id, words === "right" ? "right" : "wrong", {
-          feedback: words === "long" ? "Name only the words that decide it." : undefined,
+        part(id, known === "right" ? "right" : "wrong", {
+          feedback: known === "pasted" ? "Name only the words that decide it." : undefined,
           recorded: st.why,
         }),
       );
@@ -957,7 +1016,7 @@ async function markTrigger(
           id,
           question: `${st.text}\nWhich words in the statement decide that it needs: ${st.answer}?`,
           modelAnswer: st.why,
-          looksFor: [],
+          looksFor: WORDS_NOTES,
           answer: typed,
         },
         recorded: st.why,
@@ -977,6 +1036,32 @@ async function markTrigger(
       statements: item.statements.map((st) => ({ answer: st.answer, why: st.why })),
     },
   };
+}
+
+/**
+ * What the judge needs to mark one cell of a row as part of it: the player's other cells, so that
+ * a reason is marked for the choice it explains. The cells are quoted because they are player text.
+ */
+function otherCells(
+  table: ItemOf<"table">["table"],
+  r: number,
+  columnId: string,
+  given: Record<string, string>,
+): string[] {
+  const others = table.columns.filter((c) => c.id !== columnId);
+  if (others.length === 0) return [];
+  const row = table.rows[r];
+  const lines = others.map((c) => {
+    const accepted = [row?.cells[c.id] ?? "", ...(row?.accept[c.id] ?? [])].join(" | ");
+    return `- ${c.label}: ${JSON.stringify(given[c.id] ?? "")}${c.marking === "choice" ? ` (accepted: ${accepted})` : ""}`;
+  });
+  return [
+    "The player's other cells in this row, marked separately:",
+    ...lines,
+    ...(others.some((c) => c.marking === "choice")
+      ? ["If the player's choice is an accepted one, mark the reason for that choice."]
+      : []),
+  ];
 }
 
 async function markTable(
@@ -1002,6 +1087,7 @@ async function markTable(
               ...item.prompt,
               `${table.promptLabel}: ${row.prompt}`,
               `${column.label}?`,
+              ...otherCells(table, r, column.id, answer.rows[r] ?? {}),
             ].join("\n"),
             modelAnswer: cell,
             looksFor: item.markingNotes,
@@ -1012,7 +1098,12 @@ async function markTable(
       } else if (typed.trim() === "") {
         parts.push(part(id, "wrong", { feedback: "No answer.", recorded: cell }));
       } else if (column.marking === "exact") {
-        const right = exactMatch(typed, accepted, column.label, row.prompt);
+        const right = exactMatch(typed, accepted, {
+          label: column.label,
+          row: row.prompt,
+          rowLabel: table.promptLabel,
+          drill: item.prompt,
+        });
         parts.push(part(id, right ? "right" : "wrong", { recorded: cell }));
       } else {
         parts.push(part(id, accepted.includes(typed) ? "right" : "wrong", { recorded: cell }));
@@ -1032,49 +1123,47 @@ async function markTable(
 }
 
 /**
- * An exact cell as the engine compares it: the checker's normaliseExact, and also spacing
- * around commas ("Q,T,P" for "Q, T, P"), "and" for the last comma ("Q, T and P"), and spaces as
- * thousands separators ("1 460").
- */
-function exactKey(answer: string): string {
-  return normaliseExact(answer.replace(/,?\s+and\s+/gi, ",").replace(/\s*,\s*/g, ",")).replace(
-    /(\d) (?=\d{3}(?!\d))/g,
-    "$1",
-  );
-}
-
-/**
- * Units a number in an exact cell may carry when the column's label or the row's prompt names
- * the same unit, in any of its spellings: "75 s" or "75 seconds" in "TTL left (s)", "600 MB"
- * where the row asks for MB. A unit the row does not name, such as "600 GB", is not dropped.
+ * Units a number in an exact cell may carry when the column's label, the row or else the drill's
+ * prompt names the same unit, in any of its spellings: "75 s" or "75 seconds" in "TTL left (s)",
+ * "600 MB" where the row asks for MB. A unit nobody named, such as "600 GB", makes it wrong.
  */
 const UNIT_SPELLINGS = [
   "s sec secs second seconds",
   "ms millisecond milliseconds",
   "min mins minute minutes",
+  "h hr hrs hour hours",
+  "day days",
   "b byte bytes",
   "kb kilobyte kilobytes",
   "mb megabyte megabytes",
   "gb gigabyte gigabytes",
   "tb terabyte terabytes",
 ].map((g) => g.split(" "));
+const ALL_UNITS = new Set(UNIT_SPELLINGS.flat());
 
 /** Units that need no naming: a percentage or a multiple. */
 const FREE_UNITS = new Set(["%", "percent", "x", "times"]);
-
-/** The unit spellings a label and prompt allow: every spelling of each unit they name. */
-function unitsNamed(words: ReadonlySet<string>): Set<string> {
-  return new Set(UNIT_SPELLINGS.filter((g) => g.some((w) => words.has(w))).flat());
-}
 
 /** Words that scale the number before them: "60k" is 60000. */
 const SCALE: Record<string, number> = {
   k: 1e3,
   thousand: 1e3,
+  m: 1e6,
   million: 1e6,
   billion: 1e9,
   bn: 1e9,
 };
+
+const NUMBER_WORDS = "zero one two three four five six seven eight nine ten".split(" ");
+
+/** Words that leave a number open, so it is not an answer yet: "about 6", "not 6", "5 or 6". */
+const HEDGES = new Set(
+  "not no or about around roughly approximately approx almost nearly maybe ~ ≈ < > ≤ ≥".split(" "),
+);
+/** Words that make another number of the one beside them, unless the row uses them itself. */
+const COMPARISONS = new Set(
+  "over under above below than less more fewer least most up to minus".split(" "),
+);
 
 /** Ways of writing "no value", equal where the recorded cell is one of them. */
 const NO_VALUE = new Set([
@@ -1088,6 +1177,15 @@ const NO_VALUE = new Set([
   "--",
   "gone",
   "not set",
+  "not set yet",
+  "not read",
+  "not read yet",
+  "not sent",
+  "not sent yet",
+  "unset",
+  "undefined",
+  "absent",
+  "empty",
   "no value",
   "no key",
   "none yet",
@@ -1098,70 +1196,118 @@ const NO_VALUE = new Set([
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
 
 /**
- * A cell's words, with letters and digits apart ("ACK3" is "ack 3", "75s" is "75 s") and scale
- * words applied ("1.5k" is "1500").
+ * A cell's words in one form: case, brackets, quotes and thousands separators dropped, the
+ * separators of a list (commas, arrows, "and", "then") as spaces, letters and digits apart
+ * ("ACK3" is "ack 3"), and every number written one way ("2.50", "1.5k", "three").
  */
 function cellWords(answer: string): string[] {
-  const words = exactKey(answer)
+  const words = normaliseExact(answer.replace(/[`"'()[\]{}]/g, " "))
+    .replace(/(\d) (?=\d{3}(?!\d))/g, "$1")
+    .replace(/\/ ?(?=(?:s|secs?|seconds?|min|minutes?|h|hours?|days?)\b)/g, " per ")
+    .replace(/\b[rq]ps\b/g, " per second")
+    .replace(/->|=>|→|[,;:&]|\b(?:and|then)\b|(?<=[a-z] ?)>(?= ?[a-z])/g, " ")
+    .replace(/([~≈<>≤≥])/g, " $1 ")
+    .replace(/(^|[^\d.])\.(?=\d)/g, "$10.")
     .replace(/([a-z%])(?=\d)|(\d)(?=[a-z%])/g, "$1$2 ")
-    .split(" ")
+    .split(/\s+/)
     .filter((w) => w !== "");
   const out: string[] = [];
   for (const w of words) {
-    const scale = SCALE[w];
     const last = out.at(-1);
+    const scale = SCALE[w];
+    const spelled = last === "no" ? -1 : NUMBER_WORDS.indexOf(w);
     if (scale !== undefined && last !== undefined && NUMBER.test(last)) {
-      const value = Number(last) * scale;
-      out[out.length - 1] = String(Math.round(value * 1e6) / 1e6);
-    } else out.push(w);
+      out[out.length - 1] = String(Math.round(Number(last) * scale * 1e6) / 1e6);
+    } else out.push(spelled >= 0 ? String(spelled) : NUMBER.test(w) ? String(Number(w)) : w);
   }
   return out;
 }
 
-/**
- * An exact cell against its recorded answers. Besides exactKey's leniency it takes what the
- * column's label already says: its unit ("75 s" for 75 in "TTL left (s)") or a label word ("3" for
- * "ACK 3" in "ACK sent"), letters and digits written together or apart, and any way of writing
- * "no value" (`-`, `nothing`, `no ACK`) where the recorded cell is `None` or another of them. A
- * number may also carry words from the row's prompt ("600 MB" where the row asks for MB) and a
- * scale word ("60k" for 60,000).
- */
-function exactMatch(
-  typed: string,
-  accepted: readonly string[],
-  label: string,
-  prompt: string,
-): boolean {
-  const labelWords = new Set(cellWords(label.replace(/[()]/g, " ")));
-  const promptWords = new Set(
-    cellWords(prompt.replace(/[()`]/g, " ")).filter((w) => !NUMBER.test(w)),
+/** What the screen says around an exact cell, which its answer need not repeat. */
+interface CellContext {
+  /** The column's label. */
+  label: string;
+  /** The row's prompt. */
+  row: string;
+  /** The label of the first column, which names what the rows are. */
+  rowLabel: string;
+  /** The drill's prompt, for a unit neither the label nor the row names. */
+  drill: readonly string[];
+}
+
+/** The words of a text a player reads, without its punctuation. */
+function textWords(text: string): string[] {
+  return cellWords(text.replace(/[.?!](?=\s|$)/g, " "));
+}
+
+/** Every spelling of the units a text names. A lone "B" or "S" in a row is a name, not a unit. */
+function unitsNamed(words: readonly string[], letters: boolean): string[][] {
+  return UNIT_SPELLINGS.filter((g) =>
+    g.some((u) => words.includes(u) && (letters || u.length > 1)),
   );
-  const units = unitsNamed(new Set([...labelWords, ...promptWords]));
-  const bare = (s: string) =>
-    cellWords(s)
-      .filter((w) => !FREE_UNITS.has(w) && !units.has(w) && !labelWords.has(w))
-      .join(" ");
-  const noValue = (s: string, typedForm: boolean) => {
-    const words = cellWords(s).join(" ");
-    return (
-      NO_VALUE.has(words) ||
-      NO_VALUE.has(bare(s)) ||
-      /^no [a-z]+$/.test(words) ||
-      (typedForm && words === "no")
+}
+
+/**
+ * An exact cell against its recorded answers. Words must be the recorded ones in the same order.
+ * Beyond how cellWords writes them, an answer may leave out or repeat what the screen already
+ * says, and:
+ * - for a number, carry its unit when the screen names it, the working before "=", and up to two
+ *   plain words such as the thing counted, but no hedge, second number or other unit;
+ * - for a status code, carry "HTTP" and its reason phrase;
+ * - for Yes or No, go on after a comma;
+ * - for no value, be any way of writing that.
+ */
+function exactMatch(typed: string, accepted: readonly string[], cell: CellContext): boolean {
+  const label = textWords(cell.label);
+  const row = textWords(cell.row);
+  const own = [...unitsNamed(label, true), ...unitsNamed(row, false)];
+  const drill = unitsNamed(textWords(cell.drill.join(" ")), false);
+  const units = new Set((own.length > 0 || drill.length !== 1 ? own : drill).flat());
+  const rate = /\b(?:a|per|each|every) (?:second|minute|hour|day)\b|\/ ?s\b/i.test(
+    `${cell.label} ${cell.row}`,
+  );
+  const bare = (words: readonly string[]) =>
+    words.filter((w) => !FREE_UNITS.has(w) && !units.has(w) && !label.includes(w));
+
+  /** The one number an answer commits to, or null. */
+  const number = (answer: string): number | null => {
+    const words = cellWords(answer.slice(answer.lastIndexOf("=") + 1));
+    if (words.some((w) => HEDGES.has(w)) || (words.includes("per") && !rate)) return null;
+    const left = bare(words).filter((w) => NUMBER.test(w) || !row.includes(w) || ALL_UNITS.has(w));
+    const numbers = left.filter((w) => NUMBER.test(w));
+    const others = left.filter((w) => !NUMBER.test(w) && w !== "per");
+    const plain = others.every(
+      (w) => /^[a-z]+$/.test(w) && !ALL_UNITS.has(w) && !COMPARISONS.has(w) && !(w in SCALE),
+    );
+    return numbers.length === 1 && others.length <= 2 && plain ? Number(numbers[0]) : null;
+  };
+  const noValue = (answer: string) => {
+    const words = cellWords(answer);
+    return [words, bare(words)].some(
+      (w) => NO_VALUE.has(w.join(" ")) || /^no [a-z]+$/.test(w.join(" ")),
     );
   };
+  const FILLER = new Set(["the", "only", "just"]);
+  const text = (words: readonly string[]) => words.filter((w) => !FILLER.has(w)).join(" ");
+
   return accepted.some((a) => {
-    if (exactKey(a) === exactKey(typed) || cellWords(a).join(" ") === cellWords(typed).join(" ")) {
-      return true;
+    const want = cellWords(a);
+    const got = cellWords(typed);
+    if (text(want) !== "" && text(want) === text(got)) return true;
+    const yesNo = /^(?:(yes|y|true)|no|n|false)\s*(?:[,.;:(]|$)/i.exec(typed.trim());
+    if (/^(?:yes|no)$/i.test(a)) return yesNo !== null && (yesNo[1] ? "yes" : "no") === want[0];
+    if (noValue(a)) return noValue(typed) || got.join(" ") === "no";
+    const bareWant = bare(want);
+    if (bareWant.length === 1 && NUMBER.test(bareWant[0] ?? "")) {
+      const status = /\bstatus\b/i.test(cell.label)
+        ? /^\s*(?:http\s+)?(\d{3})(?:\s+[a-z' -]+)?\s*$/i.exec(typed)?.[1]
+        : undefined;
+      return (status ? Number(status) : number(typed)) === Number(bareWant[0]);
     }
-    if (noValue(a, false)) return noValue(typed, true);
-    const want = bare(a);
-    if (want !== "" && want === bare(typed)) return true;
-    // A number with the row's own words around it: "600 MB", "4 servers".
-    const got = bare(typed)
-      .split(" ")
-      .filter((w) => !promptWords.has(w));
-    return NUMBER.test(want) && got.length === 1 && got[0] === want;
+    if (text(bareWant) !== "" && text(bareWant) === text(bare(got))) return true;
+    // "task C" for C, where the row or its label says task.
+    const said = new Set([...row, ...textWords(cell.rowLabel)].filter((w) => w.length > 1));
+    return /^[a-z]$/.test(want.join(" ")) && got.filter((w) => !said.has(w)).join(" ") === want[0];
   });
 }
 
@@ -1218,7 +1364,7 @@ async function markForm(
     parts: [judged.get("response") ?? part("response", "unmarked")],
     reveal: {
       kind: "form",
-      judgeLooksFor: item.revealLooksFor ? item.looksFor : [],
+      judgeLooksFor: item.looksFor,
       link: item.link,
     },
   };

@@ -204,14 +204,15 @@ export default {
           },
         },
         {
-          question: "Which branch sets `label`?",
-          answer: "The `elif`. `c > 5` is False and `b > 9` is True, so the `else` is skipped.",
+          question: "Which line sets `label`? Give its number.",
+          answer:
+            "Line 9, under the `elif`. `c > 5` is False and `b > 9` is True, so the `else` is skipped.",
           check: {
             kind: "value",
-            expr: "(c > 5, b > 9, label)",
-            expected: "(False, True, 'second')",
+            expr: "next_line",
+            expected: "9",
             accept: ["'elif'"],
-            at: { line: 12 },
+            at: { line: 8, moment: "after" },
           },
         },
         {
@@ -379,13 +380,13 @@ export default {
           },
         },
         {
-          question: "For `advice(18, False)`, is `not raining` on line 2 ever evaluated?",
+          question: "For `advice(18, False)`, is `not raining` on line 2 ever evaluated? Why?",
           answer: "No. `temp >= 25` is False, so `and` stops without reading its right side.",
           check: { kind: "judged" },
         },
         {
           question:
-            "For `advice(18, False)`, which line returns, and how many conditions were tested?",
+            "For `advice(18, False)`, give the number of the line that returns, then how many conditions were tested, as two numbers.",
           answer: "Line 7, after three conditions: lines 2, 4 and 6.",
           check: {
             kind: "value",
@@ -410,8 +411,7 @@ export default {
         {
           question:
             "Swap the tests so that `temp >= 15` comes first and `temp >= 25 and not raining` third. What does `advice(25, False)` return now?",
-          answer:
-            "`jumper`. The first true condition wins, so `shorts` can never be returned, and `advice(30, True)` would give `jumper` too.",
+          answer: "`jumper`. The first true condition wins, so `shorts` can never be returned.",
           check: { kind: "judged" },
         },
       ],
@@ -521,104 +521,402 @@ export default {
       ],
     },
     {
-      id: "which-operator",
-      type: "trigger",
-      title: "/, // or %",
+      id: "share-the-flour",
+      type: "scenario",
+      title: "Flour, sweets and a clock",
       subskills: ["floor-and-remainder", "types-and-values"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Name the operator it needs, or what it needs instead when no single operator does the job, and the words that decided it.",
+        "Write the three functions. Every argument is a whole number, and there is always at least one person or child.",
+        "`flour_each(grams, people)`: a baker splits a bag of flour evenly between people. Return the grams each one gets, with any fraction of a gram kept.",
+        "`sweets_each(sweets, children)`: sweets are shared equally and no sweet is cut up. Return how many sweets each child gets, as an int. Sweets that cannot be shared equally stay in the bag.",
+        "`hour_later(hour, wait)`: a 24-hour clock shows the hours 0 to 23. It shows `hour` now. Return the hour it shows after `wait` more hours. `wait` is 0 or more, and may be longer than a day.",
       ],
-      statements: [
+      starter: py`
+        def flour_each(grams, people):
+            pass
+
+
+        def sweets_each(sweets, children):
+            pass
+
+
+        def hour_later(hour, wait):
+            pass
+      `,
+      tests: [
+        { call: "flour_each(250, 4)", expected: "62.5" },
+        { call: "flour_each(900, 3)", expected: "300" },
+        { call: "sweets_each(29, 6)", expected: "4" },
+        { call: "sweets_each(5, 8)", expected: "0" },
+        { call: "type(sweets_each(24, 6)).__name__", expected: "'int'" },
+        { call: "hour_later(10, 5)", expected: "15" },
+        { call: "hour_later(22, 5)", expected: "3" },
+        { call: "hour_later(23, 1)", expected: "0" },
+        { call: "hour_later(20, 54)", expected: "2" },
+      ],
+      reference: py`
+        def flour_each(grams, people):
+            return grams / people
+
+
+        def sweets_each(sweets, children):
+            return sweets // children
+
+
+        def hour_later(hour, wait):
+            return (hour + wait) % 24
+      `,
+      alsoAccepted: [
+        py`
+          def flour_each(grams, people):
+              share = grams / people
+              return share
+
+
+          def sweets_each(sweets, children):
+              return int(sweets / children)
+
+
+          def hour_later(hour, wait):
+              total = hour + wait
+              return total - total // 24 * 24
+        `,
+        py`
+          def flour_each(grams, people):
+              return grams / people
+
+
+          def sweets_each(sweets, children):
+              left = sweets % children
+              return (sweets - left) // children
+
+
+          def hour_later(hour, wait):
+              while wait > 0:
+                  hour = hour + 1
+                  if hour == 24:
+                      hour = 0
+                  wait = wait - 1
+              return hour
+        `,
+      ],
+      wrong: [
         {
-          text: "A recipe uses 250 g of flour for 4 people. How much flour is that per person?",
-          answer: "`/`",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"How much per person" wants an exact share that may have a fractional part, so true division.',
+          why: "Shares the flour with `//`, which drops the half gram: 250 g between 4 gives 62, not 62.5.",
+          code: py`
+            def flour_each(grams, people):
+                return grams // people
+
+
+            def sweets_each(sweets, children):
+                return sweets // children
+
+
+            def hour_later(hour, wait):
+                return (hour + wait) % 24
+          `,
         },
         {
-          text: "29 sweets are shared equally between 6 children, and no sweet is cut up. How many whole sweets does each child get?",
-          answer: "`//`",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"How many whole" ones each, with nothing cut up, asks for integer division: the quotient with the fraction dropped, `29 // 6`, which is 4.',
+          why: "Shares the sweets with `/`, so 29 between 6 gives 4.83... sweets each.",
+          code: py`
+            def flour_each(grams, people):
+                return grams / people
+
+
+            def sweets_each(sweets, children):
+                return sweets / children
+
+
+            def hour_later(hour, wait):
+                return (hour + wait) % 24
+          `,
         },
         {
-          text: "In the same sharing, what is the remainder left for the teacher?",
-          answer: "`%`",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"Remainder" after equal shares is `%`: `29 % 6`, which is 5.',
+          why: "Takes 24 off once, so a wait of more than a day can still leave an hour above 23.",
+          code: py`
+            def flour_each(grams, people):
+                return grams / people
+
+
+            def sweets_each(sweets, children):
+                return sweets // children
+
+
+            def hour_later(hour, wait):
+                later = hour + wait
+                if later > 23:
+                    later = later - 24
+                return later
+          `,
         },
         {
-          text: "A 24-hour clock shows the hour 22. What hour does it show 5 hours later?",
-          answer: "`%`",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: "The hour wraps round after 23, so it is the remainder `(22 + 5) % 24`, which is 3.",
-        },
-        {
-          text: "A video lasts 4,000 seconds. The player should show its length as a whole number of minutes, with no decimal point.",
-          answer: "`//` for an int",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"No decimal point" is about what type the result is: `4000 / 60` gives the float 66.66..., and `4000 // 60` gives the int 66.',
-        },
-        {
-          text: "Work out the total of every item in a shopping basket.",
-          answer: "Not an operator: needs a loop (DSA-B1.3)",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Total" of "every item" repeats an addition, a loop with an accumulator, DSA-B1.3. Accept "not this, needs something that repeats".',
-        },
-        {
-          text: "Show the substring made of the last four characters of a card number stored as a string.",
-          answer: "Not an operator: needs a slice of the string (DSA-B2.2)",
-          subconcept: "dsa.sequences.lists-and-tuples",
-          why: '"Substring" of a string is a slice, DSA-B2.2, not arithmetic. Accept "not this, needs a way to cut out part of a string".',
+          why: "Gives back the sweets left in the bag, `sweets % children`, instead of the number each child gets.",
+          code: py`
+            def flour_each(grams, people):
+                return grams / people
+
+
+            def sweets_each(sweets, children):
+                return sweets % children
+
+
+            def hour_later(hour, wait):
+                return (hour + wait) % 24
+          `,
         },
       ],
     },
     {
-      id: "elif-or-if",
-      type: "trigger",
-      title: "One chain or separate tests",
+      id: "postage-and-ride",
+      type: "scenario",
+      title: "Postage bands and a park ride",
       subskills: ["one-branch", "boolean-logic"],
       prompt: [
-        "Each statement is shown without a label.",
-        "Say whether it needs one `if` / `elif` / `else` chain, separate `if` statements, or one condition joined with `and` or `or`, and give the words that decided it. Some statements need something else.",
+        "Write the two functions. `grams` and `height` are whole numbers, and `with_adult` is True or False.",
+        '`band(grams)`: a parcel gets one postage band. Up to and including 100 g is `"small"`, above that up to and including 1000 g is `"medium"`, and anything heavier is `"large"`.',
+        "`can_ride(height, with_adult)`: a ride lets someone on if they are at least 120 cm tall. It also lets on anyone who comes with an adult, whatever their height. Return True or False.",
       ],
-      statements: [
+      starter: py`
+        def band(grams):
+            pass
+
+
+        def can_ride(height, with_adult):
+            pass
+      `,
+      tests: [
+        { call: "band(40)", expected: "'small'" },
+        { call: "band(100)", expected: "'small'" },
+        { call: "band(101)", expected: "'medium'" },
+        { call: "band(1000)", expected: "'medium'" },
+        { call: "band(1001)", expected: "'large'" },
+        { call: "can_ride(120, False)", expected: "True" },
+        { call: "can_ride(95, True)", expected: "True" },
+        { call: "can_ride(150, True)", expected: "True" },
+        { call: "can_ride(119, False)", expected: "False" },
+      ],
+      reference: py`
+        def band(grams):
+            if grams <= 100:
+                return "small"
+            elif grams <= 1000:
+                return "medium"
+            else:
+                return "large"
+
+
+        def can_ride(height, with_adult):
+            return height >= 120 or with_adult
+      `,
+      alsoAccepted: [
+        py`
+          def band(grams):
+              if grams > 1000:
+                  return "large"
+              if grams > 100:
+                  return "medium"
+              return "small"
+
+
+          def can_ride(height, with_adult):
+              if with_adult:
+                  return True
+              elif height >= 120:
+                  return True
+              else:
+                  return False
+        `,
+        py`
+          def band(grams):
+              name = "large"
+              if grams <= 1000:
+                  name = "medium"
+              if grams <= 100:
+                  name = "small"
+              return name
+
+
+          def can_ride(height, with_adult):
+              return not (height < 120 and not with_adult)
+        `,
+      ],
+      wrong: [
         {
-          text: "Give a parcel one postage band: up to 100 g is small, up to 1 kg is medium, and anything heavier is large.",
-          answer: "One `if` / `elif` / `else` chain",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"One band" means exactly one branch may run, and each band applies only when the one above it did not.',
+          why: "Tests the bands with separate `if` statements that all run, so a 40 g parcel is set to small and then to medium.",
+          code: py`
+            def band(grams):
+                name = "large"
+                if grams <= 100:
+                    name = "small"
+                if grams <= 1000:
+                    name = "medium"
+                return name
+
+
+            def can_ride(height, with_adult):
+                return height >= 120 or with_adult
+          `,
         },
         {
-          text: "A sign-up form shows a warning for each problem it finds: the email is empty, the password is too short, the two passwords differ.",
-          answer: "Separate `if` statements",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"For each problem" means several warnings can show at once, so every test must run.',
+          why: "Joins the ride's two tests with `and`, so a tall person on their own is turned away.",
+          code: py`
+            def band(grams):
+                if grams <= 100:
+                    return "small"
+                elif grams <= 1000:
+                    return "medium"
+                else:
+                    return "large"
+
+
+            def can_ride(height, with_adult):
+                return height >= 120 and with_adult
+          `,
         },
         {
-          text: "A heater turns on when the room is below 18 degrees, and turns off otherwise.",
-          answer: "One `if` / `else`",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"Otherwise" with exactly two outcomes is `else`.',
+          why: "Writes `<` for both limits, so a parcel of exactly 100 g is medium.",
+          code: py`
+            def band(grams):
+                if grams < 100:
+                    return "small"
+                elif grams < 1000:
+                    return "medium"
+                else:
+                    return "large"
+
+
+            def can_ride(height, with_adult):
+                return height >= 120 or with_adult
+          `,
+        },
+      ],
+    },
+    {
+      id: "form-and-heater",
+      type: "scenario",
+      title: "A sign-up form and a heater",
+      subskills: ["one-branch", "boolean-logic"],
+      prompt: [
+        "Write the two functions. `has_email` is True or False, and `password_length` and `temp` are whole numbers.",
+        "`problems(has_email, password_length)`: a sign-up form tells people how many things they still have to fix. A missing email is one problem, and a password shorter than 8 is one problem. Return how many of them the form has: 0, 1 or 2. The starter sets up `count` and returns it.",
+        '`heater(temp)`: the heater is `"on"` when the room is below 18 degrees, and `"off"` at 18 or more.',
+      ],
+      starter: py`
+        def problems(has_email, password_length):
+            count = 0
+
+            return count
+
+
+        def heater(temp):
+            pass
+      `,
+      tests: [
+        { call: "problems(True, 8)", expected: "0" },
+        { call: "problems(False, 12)", expected: "1" },
+        { call: "problems(True, 7)", expected: "1" },
+        { call: "problems(False, 0)", expected: "2" },
+        { call: "heater(17)", expected: "'on'" },
+        { call: "heater(18)", expected: "'off'" },
+        { call: "heater(30)", expected: "'off'" },
+      ],
+      reference: py`
+        def problems(has_email, password_length):
+            count = 0
+            if not has_email:
+                count = count + 1
+            if password_length < 8:
+                count = count + 1
+            return count
+
+
+        def heater(temp):
+            if temp < 18:
+                return "on"
+            return "off"
+      `,
+      alsoAccepted: [
+        py`
+          def problems(has_email, password_length):
+              if not has_email and password_length < 8:
+                  return 2
+              elif not has_email or password_length < 8:
+                  return 1
+              else:
+                  return 0
+
+
+          def heater(temp):
+              if temp < 18:
+                  return "on"
+              else:
+                  return "off"
+        `,
+        py`
+          def problems(has_email, password_length):
+              return (not has_email) + (password_length < 8)
+
+
+          def heater(temp):
+              state = "off"
+              if temp < 18:
+                  state = "on"
+              return state
+        `,
+      ],
+      wrong: [
+        {
+          why: "Joins the form's checks with `elif`, so only the first problem is counted: no email and a short password give 1, not 2.",
+          code: py`
+            def problems(has_email, password_length):
+                count = 0
+                if not has_email:
+                    count = count + 1
+                elif password_length < 8:
+                    count = count + 1
+                return count
+
+
+            def heater(temp):
+                if temp < 18:
+                    return "on"
+                else:
+                    return "off"
+          `,
         },
         {
-          text: "A ride lets someone on if they are at least 120 cm tall or with an adult, either or both.",
-          answer: "One condition joined with `or`",
-          subconcept: "dsa.values-and-control-flow.values-types-and-operators",
-          why: '"Either or both" is exactly what `or` means: `height >= 120 or with_adult`. No second branch is needed.',
+          why: "Joins the form's checks with `or`, so a form with both problems adds 1, not 2.",
+          code: py`
+            def problems(has_email, password_length):
+                count = 0
+                if not has_email or password_length < 8:
+                    count = count + 1
+                return count
+
+
+            def heater(temp):
+                if temp < 18:
+                    return "on"
+                else:
+                    return "off"
+          `,
         },
         {
-          text: "Keep asking for a PIN until the person types the right one.",
-          answer: "Not a branch: needs a loop (DSA-B1.3)",
-          subconcept: "dsa.values-and-control-flow.loops-and-accumulators",
-          why: '"Until" repeats an unknown number of times, a `while` loop, DSA-B1.3. One `if` tests only once. Accept "not this, needs something that repeats".',
-        },
-        {
-          text: "A bill splitter works for some inputs, but when someone types 0 people it crashes with a message full of line numbers.",
-          answer: "Not a branch question: needs the error read first (DSA-B3.2)",
-          subconcept: "dsa.functions.reading-errors",
-          why: '"Works for some inputs" and "crashes with" call for reading the error, DSA-B3.2, before deciding what to change. Accept "not this, needs the error message read".',
+          why: "Says nothing about a warm room, so `heater(18)` gives `None`.",
+          code: py`
+            def problems(has_email, password_length):
+                count = 0
+                if not has_email:
+                    count = count + 1
+                if password_length < 8:
+                    count = count + 1
+                return count
+
+
+            def heater(temp):
+                if temp < 18:
+                    return "on"
+          `,
         },
       ],
     },
