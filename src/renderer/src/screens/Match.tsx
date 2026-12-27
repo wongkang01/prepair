@@ -12,6 +12,7 @@ import { useShell, useSubconcept } from "../data";
 import { type RecallMatch, useRecallMatch } from "../match";
 import { rankLabel, trackLabel } from "../rank";
 import { useAppShell } from "../shell";
+import { MatchReview } from "./MatchReview";
 
 /** What the result page shows for the last graded match. */
 export interface MatchResultView {
@@ -212,11 +213,24 @@ export function MatchView({
   );
 }
 
-/** The graded result of the last match, as a page of the main pane. */
+/**
+ * The graded result of the last match, as a page of the main pane, and the review of its answers
+ * (MatchReview.tsx) opened from it.
+ */
 export function MatchResult({ result }: { result: MatchResultView }) {
   const { go } = useAppShell();
   const { grade, outcome, name, subconceptId } = result;
+  const [reviewing, setReviewing] = useState(false);
   const subtierChanged = outcome.after.subtier !== outcome.before.subtier;
+  if (reviewing) {
+    return (
+      <MatchReview
+        result={result}
+        onBack={() => setReviewing(false)}
+        onPractise={() => go({ screen: "subconcept", id: subconceptId })}
+      />
+    );
+  }
   return (
     <section className="screen" data-testid="match-result">
       <header className="page">
@@ -286,6 +300,9 @@ export function MatchResult({ result }: { result: MatchResultView }) {
         <span className="end">
           <button type="button" className="btn" onClick={() => go({ screen: "today" })}>
             Back to Today
+          </button>
+          <button type="button" className="btn" onClick={() => setReviewing(true)}>
+            Review answers
           </button>
           <button
             type="button"

@@ -2,6 +2,7 @@
 // Pure module: no Node imports, so the renderer can import its types.
 import { z } from "zod";
 import type { Rubric } from "../content/schema";
+import type { TranscriptTurn } from "./types";
 
 /** 0 to 5, using the socratic-tutor levels. */
 export const LEVEL_DESCRIPTIONS = [
@@ -25,7 +26,28 @@ export const FlagSchema = z.object({
   quote: z.string(),
 });
 
-/** A verdict with its subskills in rubric order. judge.ts builds it from the structured output. */
+/** How the judge marked one of the player's answers, for the review of the match. */
+export const AnswerVerdictSchema = z.strictObject({
+  /** The id of the rubric subskill the question tested. */
+  subskill: z.string(),
+  mark: z.enum(["right", "partial", "wrong"]),
+  /** What was wrong or missing; empty when the answer was right. */
+  feedback: z.string(),
+  /** A full right answer to the question. */
+  correct: z.string(),
+});
+
+/** One question of the match: what was asked and answered, how it was marked, and the answer. */
+const AnswerGradeSchema = AnswerVerdictSchema.extend({
+  subskill: z.object({ id: z.string(), title: z.string() }),
+  question: z.string(),
+  answer: z.string(),
+});
+
+/**
+ * A verdict with its subskills in rubric order and its answers in the order given. judge.ts builds
+ * it from the structured output.
+ */
 const JudgeVerdictSchema = z.object({
   subskills: z.array(
     z.object({
@@ -35,6 +57,7 @@ const JudgeVerdictSchema = z.object({
       evidence: z.string(),
     }),
   ),
+  answers: z.array(AnswerVerdictSchema),
   flags: z.array(FlagSchema),
   summary: z.string(),
 });
@@ -50,6 +73,8 @@ const SubskillGradeSchema = z.object({
 
 const GradeSchema = z.object({
   subskills: z.array(SubskillGradeSchema),
+  /** Every question the player answered, in order. */
+  answers: z.array(AnswerGradeSchema),
   /** Mean of the assessed subskill scores as a percentage of 5, or 0 when voided. */
   overallPercent: z.number().int().min(0).max(100),
   flags: z.array(FlagSchema),
@@ -61,14 +86,28 @@ const GradeSchema = z.object({
 export type FlagKind = z.infer<typeof FlagKindSchema>;
 export type Flag = z.infer<typeof FlagSchema>;
 export type JudgeVerdict = z.infer<typeof JudgeVerdictSchema>;
+export type AnswerGrade = z.infer<typeof AnswerGradeSchema>;
 export type SubskillGrade = z.infer<typeof SubskillGradeSchema>;
 export type Grade = z.infer<typeof GradeSchema>;
 
+/** The questions the player answered: each answer with what the examiner said before it. */
+export function answered(
+  transcript: readonly TranscriptTurn[],
+): { question: string; answer: string }[] {
+  return transcript.flatMap((turn, i) =>
+    turn.role === "player" ? [{ question: transcript[i - 1]?.text ?? "", answer: turn.text }] : [],
+  );
+}
+
 /**
- * Turns a validated verdict into a grade for this rubric.
- * Throws when the verdict does not score exactly the rubric's subskills.
+ * Turns a validated verdict into a grade for this rubric and transcript. Throws when the verdict
+ * does not score exactly the rubric's subskills, or mark exactly the player's answers.
  */
-export function gradeFromVerdict(verdict: JudgeVerdict, rubric: Rubric): Grade {
+export function gradeFromVerdict(
+  verdict: JudgeVerdict,
+  rubric: Rubric,
+  transcript: readonly TranscriptTurn[],
+): Grade {
   const byId = new Map(verdict.subskills.map((s) => [s.id, s]));
   const expected = rubric.subskills.map((s) => s.id);
   if (byId.size !== verdict.subskills.length || byId.size !== expected.length) {
@@ -81,6 +120,16 @@ export function gradeFromVerdict(verdict: JudgeVerdict, rubric: Rubric): Grade {
     return { ...scored, title: subskill.title };
   });
 
+  const asked = answered(transcript);
+  if (asked.length !== verdict.answers.length) {
+    throw new Error(`Judge marked ${verdict.answers.length} answers, expected ${asked.length}`);
+  }
+  const answers = verdict.answers.map((marked, i) => {
+    const subskill = rubric.subskills.find((s) => s.id === marked.subskill);
+    if (!subskill) throw new Error(`Judge named an unknown subskill "${marked.subskill}"`);
+    return { ...marked, ...asked[i], subskill: { id: subskill.id, title: subskill.title } };
+  });
+
   const voided = verdict.flags.some((flag) => VOIDING_FLAGS.includes(flag.kind));
   const assessed = subskills.filter((s) => s.assessed);
   const total = assessed.reduce((sum, s) => sum + s.score, 0);
@@ -89,6 +138,7 @@ export function gradeFromVerdict(verdict: JudgeVerdict, rubric: Rubric): Grade {
 
   return GradeSchema.parse({
     subskills,
+    answers,
     overallPercent,
     flags: verdict.flags,
     voided,

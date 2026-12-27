@@ -49,7 +49,7 @@ const GAME_TITLE = {
 
 const CATEGORY_LABEL: Record<GamePartCategory, string> = {
   trace: "Tracing",
-  trigger: "Triggers",
+  trigger: "Scenarios",
   coding: "Coding",
   defence: "Defence",
 };
@@ -361,21 +361,20 @@ function usePlacementProbes(track: Track) {
     .reverse();
 }
 
-/** A placement probe's review, once main has read it; null for other games. */
-function useReview(result: GameResult): GameReview | null {
+/** The game's review, once main has read it; null when it has none. */
+function useReview({ gameId }: GameResult): GameReview | null {
   const [review, setReview] = useState<GameReview | null>(null);
   useEffect(() => {
-    if (result.kind !== "placement") return;
     window.prepair
-      .getGameReview(result.gameId)
+      .getGameReview(gameId)
       .then(setReview, (e: unknown) => console.error("The review did not load:", errorMessage(e)));
-  }, [result.gameId, result.kind]);
+  }, [gameId]);
   return review;
 }
 
 /**
- * What a finished game did, full window, until the player continues. A placement probe's answers
- * can be reviewed from it (GameReview.tsx) until then.
+ * What a finished game did, full window, until the player continues. Its answers can be reviewed
+ * from it (GameReview.tsx) until then.
  */
 export function GameResultScreen({ result }: { result: GameResult }) {
   const { go } = useAppShell();

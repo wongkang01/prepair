@@ -3666,6 +3666,24 @@ p.err {
   gap: var(--s24);
   align-items: start;
 }
+/* A recall match's question, answer and right answer in its review. */
+.recall-qa section {
+  display: grid;
+  gap: var(--s6);
+  max-width: 72ch;
+}
+.recall-qa h2 {
+  margin: 0;
+  font-size: var(--t13);
+  font-weight: 600;
+}
+.recall-qa p {
+  margin: 0;
+  font-size: var(--t15);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 /* Lock-in with its note. It ends a stepped part's question row and a coding part's Run row, and
    sits under any other part. */
 .gb-act {

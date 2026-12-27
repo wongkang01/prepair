@@ -1,4 +1,4 @@
-// The answers of a finished placement probe, opened from its result (GameResultScreen): the
+// The answers of a finished ranked game, opened from its result (GameResultScreen): the
 // game's own layout with every part marked as a drill is, and its rail to move between them.
 // It goes with the result, so leaving to practise a part's subconcept asks first.
 import { type ReactNode, useState } from "react";
@@ -9,6 +9,13 @@ import { emptyDraft, programFiles } from "../drill";
 import { creditTone, rankLabel, tierLabel, trackLabel } from "../rank";
 
 type ReviewPart = GameReview["parts"][number];
+
+/** The rail's title, and the noun its tier goes with. */
+const NAMES: Record<GameResult["kind"], { title: string; game: string }> = {
+  placement: { title: "Placement review", game: "probe" },
+  promotion: { title: "Promotion review", game: "promotion game" },
+  defence: { title: "Defence review", game: "rank defence" },
+};
 
 export function GameReviewScreen({
   result,
@@ -36,12 +43,14 @@ export function GameReviewScreen({
   );
   const [leavingFor, setLeavingFor] = useState<ReviewPart["subconcept"]>(null);
   const part = review.parts[at];
+  const { title, game } = NAMES[result.kind];
+  const rank = result.kind !== "placement" ? "Rank" : result.nextProbe ? "So far" : "Placed at";
 
   const items = result.parts.map((p, i): RailItem => {
     const pct = p.credit === null ? null : Math.round(p.credit * 100);
     return {
       key: p.title,
-      group: `${tierLabel(result.tier)} probe`,
+      group: `${tierLabel(result.tier)} ${game}`,
       n: i + 1,
       name: p.title,
       state: i === at ? "now" : "done",
@@ -58,13 +67,13 @@ export function GameReviewScreen({
   return (
     <div className="gb" data-testid="game-review">
       <RankedRail
-        title="Placement review"
-        crumb={`${trackLabel(result.track)}, ${tierLabel(result.tier)} probe`}
+        title={title}
+        crumb={`${trackLabel(result.track)}, ${tierLabel(result.tier)} ${game}`}
         clock={`${result.percent}%`}
         clockNote={`pass above ${result.passPercent}`}
         bar={null}
         items={items}
-        stakes={[[result.nextProbe ? "So far" : "Placed at", rankLabel(result.after)]]}
+        stakes={[[rank, rankLabel(result.after)]]}
       >
         {error && (
           <span className="minus" role="alert">

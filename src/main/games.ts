@@ -13,7 +13,14 @@ import { z } from "zod";
 import { CURRICULUM_MAP } from "../content/map";
 import { type Subconcept, TierSchema, TrackSchema } from "../content/schema";
 import type { BatchEntry, DrillHost } from "../drill-host";
-import { type Candidate, categoryOf, defenceItem, partTitle, planGame } from "../drill-host/game";
+import {
+  type Candidate,
+  categoryOf,
+  defenceExamples,
+  defenceItem,
+  partTitle,
+  planGame,
+} from "../drill-host/game";
 import {
   type ContentItem,
   contentItems,
@@ -31,6 +38,7 @@ import type {
   ItemMarks,
   RankedItemView,
   RankedStatus,
+  ReviewedMarks,
   TrackRanked,
 } from "../shared/ipc";
 import {
@@ -139,8 +147,8 @@ const ResultSchema = z.object({
 }) satisfies z.ZodType<GameResult>;
 
 /**
- * game-review.json beside it: that game's review, when it is a placement probe. It holds item views
- * and marks as this version of the app shapes them, so another version does not read it.
+ * game-review.json beside it: that game's review. It holds item views and marks as this version of
+ * the app shapes them, so another version does not read it.
  */
 const SavedReviewSchema = z.object({
   version: z.string(),
@@ -200,6 +208,10 @@ const itemMarks = (mark: ItemMarks): ItemMarks => ({
   ...(mark.code ? { code: mark.code } : {}),
   ...(mark.followUpRuns ? { followUpRuns: mark.followUpRuns } : {}),
 });
+
+/** The marks with a code item's hidden tests, for work that is over. */
+const withCases = (marks: ItemMarks, item: ContentItem): ReviewedMarks =>
+  item.kind === "code" ? { ...marks, cases: item.tests } : marks;
 
 /** An answer with nothing in it: every part of it is marked as unanswered. */
 function blankAnswer(kind: Exclude<ContentItem["kind"], "code">): Answer {
@@ -371,9 +383,10 @@ export function openGames(deps: GamesDeps): Games {
   }
 
   /**
-   * A finished probe's review, from its marks by part. A part never reached was not marked with
+   * A finished game's review, from its marks by part. A part never reached was not marked with
    * the rest: it is marked here as left blank, which needs neither the judge nor Python, so it
-   * shows its correct answers.
+   * shows its correct answers. An oral defence has no recorded answer, so it comes with
+   * examples on the same skills.
    */
   async function reviewOf(
     open: OpenGame,
@@ -412,7 +425,12 @@ export function openGames(deps: GamesDeps): Games {
       gameId: open.id,
       parts: await Promise.all(
         parts.map(async ({ item: view }, i) => {
-          const found = items[i] ?? null;
+          const part = open.parts[i];
+          const coding = part?.category === "defence" ? (items[part.of] ?? null) : null;
+          const found =
+            coding && part?.category === "defence"
+              ? { ...coding, item: defenceItem(coding, part.of, answers[part.of] ?? null) }
+              : (items[i] ?? null);
           const answer = answers[i] ?? null;
           const marked = found && (answer ? (marks[i] ?? null) : await unreached(found));
           return {
@@ -420,9 +438,12 @@ export function openGames(deps: GamesDeps): Games {
             answer,
             subconcept: found && { id: found.subconcept.id, name: found.subconcept.name },
             marks:
-              marked && found?.item.kind === "code"
-                ? { ...marked, cases: found.item.tests }
-                : marked,
+              marked && found
+                ? {
+                    ...withCases(marked, found.item),
+                    ...(coding ? { examples: defenceExamples(coding) } : {}),
+                  }
+                : null,
           };
         }),
       ),
@@ -570,8 +591,7 @@ export function openGames(deps: GamesDeps): Games {
           feedback[e.index] = mark.parts[0]?.feedback ?? null;
         }
       }
-      const review =
-        open.kind === "placement" ? await reviewOf(open, built, answers, marked) : null;
+      const review = await reviewOf(open, built, answers, marked);
       const end: Attempt = {
         id: `${open.id}:end`,
         at: now(),
@@ -626,10 +646,8 @@ export function openGames(deps: GamesDeps): Games {
           }),
         };
         // Kept in the game's account folder until seen, even if the account changed meanwhile.
-        if (review) {
-          const saved: z.input<typeof SavedReviewSchema> = { version: app.getVersion(), review };
-          await writeAtomic(reviewPath(folder), JSON.stringify(saved));
-        }
+        const saved: z.input<typeof SavedReviewSchema> = { version: app.getVersion(), review };
+        await writeAtomic(reviewPath(folder), JSON.stringify(saved));
         await writeAtomic(resultPath(folder), JSON.stringify(result));
         if (ladder.folder() === folder) {
           if (cachedGame?.gameId === open.id) cachedGame = null;
@@ -1036,7 +1054,9 @@ export function openGames(deps: GamesDeps): Games {
       async runGameCode(gameId, part, program, entry) {
         const { open } = await current(gameId);
         const found = open.parts[part];
-        if (found?.category !== "coding") throw new Error("Only a coding part has code to run");
+        if (!found || found.category === "defence") throw new Error("This part has no code to run");
+        // The engine runs only a code item here, a coding problem or a scenario; it refuses a
+        // trace or predict program until an answer is in.
         return engine().runScratch({
           subconceptId: found.subconceptId,
           ref: { section: found.section, id: found.itemId },
@@ -1170,7 +1190,7 @@ export function openGames(deps: GamesDeps): Games {
           rrChange: recorded.steps[0]?.rr ?? 0,
           before: recorded.before[track],
           after: recorded.after[track],
-          marks,
+          marks: withCases(marks, work.item),
         };
       },
     },

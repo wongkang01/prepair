@@ -2,7 +2,14 @@ import { z } from "zod";
 import type { Rubric, Subconcept } from "../content/schema";
 import { CLAUDE_MODEL } from "./config";
 import { claudeEnv, sessionCwd } from "./env";
-import { FlagSchema, type Grade, gradeFromVerdict, type JudgeVerdict } from "./grade";
+import {
+  AnswerVerdictSchema,
+  answered,
+  FlagSchema,
+  type Grade,
+  gradeFromVerdict,
+  type JudgeVerdict,
+} from "./grade";
 import { JUDGE_SYSTEM_PROMPT, judgePrompt } from "./prompts";
 import type { ReadyClaude, TranscriptTurn } from "./types";
 
@@ -12,28 +19,43 @@ const ScoredSchema = z.strictObject({
   evidence: z.string(),
 });
 
+/** The key of the player's n-th answer (from 0) in the judge's output. */
+const answerKey = (n: number) => `answer-${n + 1}`;
+
 /**
- * The judge's output for one rubric: subskills is an object with one required key per rubric
- * subskill id, so the structured output cannot leave a subskill out or invent one.
+ * The judge's output for one rubric and `answers` player answers: subskills and answers are
+ * objects with one required key per rubric subskill and per answer, so the structured output
+ * cannot leave one out or invent one.
  */
-function rubricVerdictSchema(rubric: Rubric) {
+function verdictSchema(rubric: Rubric, answers: number) {
+  const marked = AnswerVerdictSchema.extend({
+    subskill: z.enum(rubric.subskills.map((s) => s.id)),
+  });
   return z.strictObject({
     subskills: z.strictObject(
       Object.fromEntries(rubric.subskills.map((s) => [s.id, ScoredSchema])),
+    ),
+    answers: z.strictObject(
+      Object.fromEntries(Array.from({ length: answers }, (_, n) => [answerKey(n), marked])),
     ),
     flags: z.array(FlagSchema),
     summary: z.string(),
   });
 }
 
-/** The verdict in rubric order, as gradeFromVerdict takes it. */
-function toVerdict(rubric: Rubric, output: unknown): JudgeVerdict {
-  const parsed = rubricVerdictSchema(rubric).parse(output);
+/** The verdict in rubric and transcript order, as gradeFromVerdict takes it. */
+function toVerdict(rubric: Rubric, answers: number, output: unknown): JudgeVerdict {
+  const parsed = verdictSchema(rubric, answers).parse(output);
   return {
     subskills: rubric.subskills.map((s) => {
       const scored = parsed.subskills[s.id];
       if (!scored) throw new Error(`Judge did not score subskill "${s.id}"`);
       return { id: s.id, ...scored };
+    }),
+    answers: Array.from({ length: answers }, (_, n) => {
+      const marked = parsed.answers[answerKey(n)];
+      if (!marked) throw new Error(`Judge did not mark ${answerKey(n)}`);
+      return marked;
     }),
     flags: parsed.flags,
     summary: parsed.summary,
@@ -51,7 +73,8 @@ export async function judgeMatch(
   abortController: AbortController,
 ): Promise<{ grade: Grade; costUsd: number }> {
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
-  const schema = z.toJSONSchema(rubricVerdictSchema(subconcept.rubric), { target: "draft-7" });
+  const answers = answered(transcript).length;
+  const schema = z.toJSONSchema(verdictSchema(subconcept.rubric, answers), { target: "draft-7" });
   const session = query({
     prompt: judgePrompt(subconcept, transcript),
     options: {
@@ -80,8 +103,11 @@ export async function judgeMatch(
       const detail = message.subtype === "success" ? message.result : message.errors.join("; ");
       throw new Error(`Judge failed (${message.subtype}): ${detail}`);
     }
-    const verdict = toVerdict(subconcept.rubric, message.structured_output);
-    return { grade: gradeFromVerdict(verdict, subconcept.rubric), costUsd: message.total_cost_usd };
+    const verdict = toVerdict(subconcept.rubric, answers, message.structured_output);
+    return {
+      grade: gradeFromVerdict(verdict, subconcept.rubric, transcript),
+      costUsd: message.total_cost_usd,
+    };
   }
   throw new Error("Judge ended without a result");
 }

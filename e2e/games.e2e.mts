@@ -33,19 +33,22 @@
 //   "placement". The server refuses the choice or folds it differently from the app, the other
 //   computer is not offered the probe, or an inactive computer can retake: "one account, two
 //   computers".
-// - Probe size by tier (0.2.4): a probe runs for another time than its tier's (10 minutes at
+// - Probe size by tier (0.2.4): a probe runs for another time than its tier's (12 minutes at
 //   Bronze, 15 at Silver, up to 30 at Master); the work drawn is estimated to take longer than
 //   that time; a probe lacks a trace, a trigger or its one coding item; a higher tier's longer
 //   probe holds no more work than a lower tier's; the same seed draws different items twice; the
 //   offer or Setup names a time the game does not run for: "placement", and failure mode 30 of
 //   drills.test.ts, which draws every tier's probe for many seeds.
-// - The answer review of a probe (0.2.5): it is served while the probe runs, or for a promotion or
-//   defence game; its marks or answers belong to another part, or its credits differ from the
+// - The answer review of a game: it is served while the game runs; its marks or answers belong to another part, or its credits differ from the
 //   result's; a part never reached is missing, shows no correct answers, or changes the score; a
 //   failed hidden test does not name its call and expected value; an unmarked answer is shown as
 //   wrong or gives its answer away; the review is lost by a restart, or shown for another game;
 //   Review answers does not open, or its way back or its Practise link does not lead out:
-//   "placement" and "promotion pass".
+//   "placement". A promotion or defence game has none, or its oral defence shows no feedback, no
+//   strong answers on the same skills, or the judge's own instructions, answered or never reached:
+//   "promotion pass", "promotion demote" and "weekly drops and the rank defence".
+// - A submitted reimplementation or spaced review does not show what its failed hidden tests
+//   called and expected, or names them before it is submitted: "reimplementation and spaced review".
 // - A game view names its subconcept, pattern or item, or carries a ref, hidden test or answer:
 //   "placement" and "promotion pass".
 // - The promotion game opens below 100 RR in subtier 3, a pass does not promote, exactly 80 percent
@@ -472,7 +475,7 @@ function assertUnlabelled(view: GameView, parts: GamePart[]): void {
   }
   assert.ok(!/"ref"|"reference"|"tests":\[|"expected"|"looksFor"|"recorded"/.test(json));
   for (const p of view.parts) {
-    assert.match(p.title, /^(Trace|Triggers|Problem|Oral defence)( \d)?$/);
+    assert.match(p.title, /^(Trace|Scenarios|Problem|Oral defence)( \d)?$/);
     assert.equal(p.item.title, p.title);
   }
 }
@@ -485,7 +488,10 @@ function assertReviewMatches(review: GameReview, result: GameResult, parts: Game
   assert.equal(review.gameId, result.gameId);
   assert.deepEqual(
     review.parts.map((x) => x.subconcept?.id),
-    parts.map((x) => (x.category === "defence" ? undefined : x.subconceptId)),
+    parts.map((x) => {
+      const about = x.category === "defence" ? parts[x.of] : x;
+      return about?.category === "defence" ? undefined : about?.subconceptId;
+    }),
   );
   for (const [i, part] of review.parts.entries()) {
     const shown = result.parts[i];
@@ -494,6 +500,29 @@ function assertReviewMatches(review: GameReview, result: GameResult, parts: Game
     assert.equal(shown?.credit, part.marks.score.got / part.marks.score.of);
     if (part.item.kind === "code") assert.equal(part.marks.cases?.length, part.item.tests);
   }
+}
+
+/**
+ * The review of a game with an oral defence, opened on it from the result on screen: the defence
+ * shows strong answers on the same skills and nothing written for the judge.
+ */
+async function defenceOnScreen(p: Player, gameId: string, name: string): Promise<void> {
+  const page = pageOf(p);
+  const result = await pageOf(p).evaluate((id) => window.prepair.getGameResult(id), gameId);
+  const review = await reviewOf(p, gameId);
+  assert.ok(review);
+  assertReviewMatches(review, result, partsOf(p, gameId));
+  const defence = review.parts.at(-1);
+  assert.ok(defence?.marks?.examples?.length, "strong answers on the same skills");
+  assert.ok(!JSON.stringify(review).includes("For context only"), "the judge's context stays out");
+  await page.getByRole("button", { name: "Review answers" }).click();
+  await page.getByTestId("game-review").waitFor();
+  await page.getByTestId("rail-item").last().click();
+  const shown = (await page.getByTestId("review-part").textContent()) ?? "";
+  assert.match(shown, /Strong answers to other questions/);
+  await shot(p, name);
+  await page.getByRole("button", { name: "Back to result" }).click();
+  await page.getByTestId("game-result").waitFor();
 }
 
 /**
@@ -530,12 +559,15 @@ async function reviewOnScreen(
   await row(0).click();
   assert.equal(await page.locator('.qnav [data-mark="wrong"]').count(), 0, "the trace is right");
   await shot(p, "place-review-trace");
-  const trigger = parts.findIndex((x) => x.category === "trigger");
-  await row(trigger).click();
-  await page.locator('[data-testid="review-part"] [data-mark="wrong"]').first().waitFor();
-  await page.locator('[data-testid="review-part"] .rec').first().waitFor();
-  await stemComesFirst(p);
-  await shot(p, "place-review-triggers");
+  // The trigger slot holds a trigger drill or a scenario, which shows as the coding part does.
+  const trigger = review.parts.findIndex((x) => x.item.kind === "trigger");
+  if (trigger !== -1) {
+    await row(trigger).click();
+    await page.locator('[data-testid="review-part"] [data-mark="wrong"]').first().waitFor();
+    await page.locator('[data-testid="review-part"] .rec').first().waitFor();
+    await stemComesFirst(p);
+    await shot(p, "place-review-triggers");
+  }
 
   const coding = parts.length - 1;
   await row(coding).click();
@@ -640,7 +672,7 @@ test("placement", async () => {
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("heading", { level: 1, name: "Placement" }).waitFor();
   const probes = page.getByTestId("placement-probes");
-  assert.match((await probes.textContent()) ?? "", /Bronze probe10 minPass: Silver 1/);
+  assert.match((await probes.textContent()) ?? "", /Bronze probe12 minPass: Silver 1/);
   assert.match((await probes.textContent()) ?? "", /Silver probe15 min, after a Bronze pass/);
   assert.match((await probes.textContent()) ?? "", /Gold probe20 min, after a Silver pass/);
   await shot(p, "place-offer");
@@ -654,9 +686,9 @@ test("placement", async () => {
   const view = await pageOf(p).evaluate(() => window.prepair.getGame());
   assert.ok(view);
   const parts = partsOf(p, view.id);
-  // A Bronze probe runs 10 minutes and holds traces, then triggers, then one coding item.
+  // A Bronze probe runs 12 minutes and holds traces, then triggers, then one coding item.
   assert.match(parts.map((x) => x.category).join(","), /^(trace,)+(trigger,)+coding$/);
-  assert.equal(view.endsAt - view.startedAt, 10 * MINUTE);
+  assert.equal(view.endsAt - view.startedAt, 12 * MINUTE);
   assertUnlabelled(view, parts);
   assert.equal(await reviewOf(p, view.id), null, "no review while the probe runs");
   await assert.rejects(startGame(p, "system-design", "placement"), /in progress/);
@@ -735,7 +767,7 @@ test("placement", async () => {
   await shot(p, "place-retake-offer");
   await page.getByRole("button", { name: "Retake DSA placement" }).click();
   await probes.waitFor();
-  assert.match((await probes.textContent()) ?? "", /Bronze probe10 minPass: Silver 1/);
+  assert.match((await probes.textContent()) ?? "", /Bronze probe12 minPass: Silver 1/);
   assert.equal(await page.getByRole("button", { name: /^Retake/ }).count(), 0);
   await shot(p, "place-retaken");
   status = await ranked(p);
@@ -829,7 +861,7 @@ test("placement after play", async () => {
   assert.deepEqual(status.tracks.dsa.defence, { state: "closed", opensAt: null });
   await assert.rejects(startGame(p, "dsa", "defence"), /Play placement or keep your rank first/);
   const offer = page.getByTestId("offer-dsa");
-  assert.equal(await offer.locator(".sub").textContent(), "Placement, Bronze probe, 10 min");
+  assert.equal(await offer.locator(".sub").textContent(), "Placement, Bronze probe, 12 min");
   assert.deepEqual(await offer.getByRole("button").allTextContents(), ["Start", "Keep Gold 2"]);
   await shot(p, "today-placement-after-play");
 
@@ -1033,8 +1065,8 @@ test("promotion pass", async () => {
     }
     const name = named[part];
     if (name) await shot(p, name);
-    // Parts 0 to 4 are the three traces and the two triggers.
-    if (part < 5) await stemComesFirst(p);
+    // Parts 0 to 4 are the three traces and the two triggers, of which a scenario has no stem.
+    if (part < 5 && view.parts[part]?.item.kind !== "code") await stemComesFirst(p);
   });
   assert.equal(await outcome(p), "promoted");
   await shot(p, "res-promoted");
@@ -1050,8 +1082,10 @@ test("promotion pass", async () => {
     }),
     /ended/,
   );
-  assert.equal(await reviewOf(p, view.id), null, "a promotion game has no review");
-  assert.equal(await page.getByRole("button", { name: "Review answers" }).count(), 0);
+  const review = await reviewOf(p, view.id);
+  assert.ok(review?.parts.slice(0, -1).every((x) => x.marks?.correct));
+  assert.ok(review?.parts.at(-1)?.marks?.parts[0]?.feedback, "the judge's word on the defence");
+  await defenceOnScreen(p, view.id, "promotion-review-defence");
   status = await ranked(p);
   assert.equal(status.game, null);
   assert.equal(status.lastResult?.gameId, view.id);
@@ -1200,8 +1234,10 @@ test("promotion demote", async () => {
   assert.equal(result.percent, 0);
   assert.deepEqual(result.after, { tier: "gold", subtier: 2, rr: 50 });
   assert.equal(result.cooldownUntil, null);
+  await defenceOnScreen(p, view.id, "promotion-review-unreached");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  assert.equal(await reviewOf(p, view.id), null, "the review went with its result");
   await quit(p);
   passed(
     "promotion demote",
@@ -1400,6 +1436,80 @@ test("option order, concurrent answers and immediate drill", async () => {
   );
 });
 
+test("a scenario in a game", async () => {
+  // Ways this can fail: the editor does not open for a trigger part, its code cannot be run before
+  // it is locked in, the marks do not come from its hidden tests, or the review hides them.
+  const p = solo("scenario");
+  const gameId = "scenario-game";
+  const operators = "dsa.values-and-control-flow.values-types-and-operators";
+  const part = (itemId: string) => ({
+    category: "trigger" as const,
+    subconceptId: operators,
+    section: "drills" as const,
+    itemId,
+    weight: 50,
+  });
+  seedLog(p, [
+    {
+      id: gameId,
+      at: T,
+      contentVersion: "e2e",
+      kind: "placement",
+      phase: "start",
+      gameId,
+      track: "dsa",
+      tier: "bronze",
+      seed: 1,
+      durationMs: 12 * MINUTE,
+      parts: [part("share-the-flour"), part("form-and-heater")],
+    },
+  ]);
+  await start(p, T + MINUTE, "window");
+  const page = pageOf(p);
+  await onPart(p, 0);
+  const view = await page.evaluate(() => window.prepair.getGame());
+  assert.ok(view);
+  assertUnlabelled(view, partsOf(p, gameId));
+  assert.deepEqual(
+    view.parts.map((x) => [x.title, x.item.kind]),
+    [
+      ["Scenarios 1", "code"],
+      ["Scenarios 2", "code"],
+    ],
+  );
+  loadAnswers([operators]);
+  const right = played[operators]?.["drills/share-the-flour"]?.right;
+  assert.ok(right?.kind === "code" && typeof right.program === "string");
+  await page.getByLabel("Code", { exact: true }).fill(`${right.program}\nprint("tried", 6 * 7)\n`);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByTestId("run-output").getByText("tried 42").waitFor();
+  await shot(p, "game-scenario");
+  // The first is right; the second is locked in as its starter.
+  await lockInAll(p, 2);
+  const result = await finishGame(p, gameId);
+  const review = await reviewOf(p, gameId);
+  assert.ok(review);
+  assertReviewMatches(review, result, partsOf(p, gameId));
+  assert.deepEqual(
+    review.parts.map((x) => x.marks?.correct),
+    [true, false],
+  );
+  await page.getByRole("button", { name: "Review answers" }).click();
+  await page.getByTestId("game-review").waitFor();
+  await page.getByTestId("rail-item").nth(1).click();
+  const failing = review.parts[1]?.marks?.code?.tests.find((t) => t.outcome !== "passed");
+  const hidden = failing && review.parts[1]?.marks?.cases?.[failing.index];
+  assert.ok(hidden);
+  const shown = await page.locator(`[data-part="test-${failing.index + 1}"]`).textContent();
+  assert.ok(shown?.includes(hidden.call), `the failed test names its call: ${shown}`);
+  await shot(p, "game-scenario-review");
+  await quit(p);
+  passed(
+    "a scenario in a game",
+    "a scenario drill opened in the editor as a trigger part with no label, ran before it was locked in, scored by its hidden tests, and its review named the failed test's call",
+  );
+});
+
 test("weekly drops and the rank defence", async () => {
   // One mastery at T: Gold 1, 30 RR, and the week's clock starts.
   const p = solo("weekly");
@@ -1457,6 +1567,7 @@ test("weekly drops and the rank defence", async () => {
   const heldAt = (status.tracks.dsa.nextDropAt ?? 0) - WEEK;
   assert.ok(near(heldAt, T + WEEK + 5 * MINUTE), "passing the defence restarted the week");
   assert.equal(status.tracks.dsa.drops.length, 0);
+  await defenceOnScreen(p, view.id, "defence-review");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("heading", { level: 1, name: "Today" }).waitFor();
 
@@ -1602,6 +1713,8 @@ test("reimplementation and spaced review", async () => {
     (await band.textContent()) ?? "",
     /^0 RR0 of \d+ hidden tests passed\.Gold 1, 34 RR\.$/,
   );
+  // It is over, so the failed tests show what they called and expected.
+  await page.locator('[data-part="test-1"] code.case').first().waitFor();
   await shot(p, "due-reimpl-fail");
   assert.equal(
     logOf(p).filter((a) => a.kind === "reimplement").length,

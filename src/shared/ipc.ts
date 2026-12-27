@@ -210,8 +210,8 @@ export type RecallResult = Omit<RecallOutcome, "easyUnlocked">;
 
 // Ranked play (src/main/games.ts): placement probes, promotion games, rank defences, next-day
 // reimplementations and spaced reviews. Nothing here names an item's subconcept or pattern, and
-// no answer key, hidden test or rubric crosses this boundary, until a placement probe is over:
-// its review (GameReview) has all of them.
+// no answer key, hidden test or rubric crosses this boundary, until the work is over: a game's
+// review (GameReview) and a due item's marks (DueResult) have all of them.
 
 /** An item as a game or due work shows it: the drill engine's view without its `ref`. */
 export type RankedItemView = ItemView extends infer V
@@ -314,8 +314,8 @@ export interface GameResult {
   timedOut: boolean;
   /**
    * Per part, in order: credit 0 to 1 (0 when unanswered), or null when unmarked (the judge was
-   * unavailable). The oral defence also gets the judge's feedback; other parts get none, so
-   * their answers stay unrevealed. A placement probe's are in its review (getGameReview).
+   * unavailable). The oral defence also gets the judge's feedback. Every part's answers are in
+   * the game's review (getGameReview).
    */
   parts: {
     category: GamePartCategory;
@@ -331,7 +331,16 @@ export type ItemMarks = Pick<
   "score" | "correct" | "complete" | "parts" | "code" | "followUpRuns" | "reveal"
 >;
 
-/** A finished placement probe's answers, marked, with the correct ones. */
+/**
+ * An item's marks once its test is over. `cases`: a code item's hidden tests, in the order of its
+ * results. `examples`: an oral defence's, on the same skills, as it has no recorded answer.
+ */
+export type ReviewedMarks = ItemMarks & {
+  cases?: HiddenTest[];
+  examples?: { question: string; answer: string }[];
+};
+
+/** A finished ranked game's answers, marked, with the correct ones. */
 export interface GameReview {
   gameId: string;
   /** In the result's order. */
@@ -341,8 +350,7 @@ export interface GameReview {
     answer: Answer | null;
     /** Where to practise it. Null, like `marks`, when a content update removed the item. */
     subconcept: { id: string; name: string } | null;
-    /** `cases`: a coding part's hidden tests, in the order of its results. */
-    marks: (ItemMarks & { cases?: HiddenTest[] }) | null;
+    marks: ReviewedMarks | null;
   }[];
 }
 
@@ -383,7 +391,8 @@ export interface DueResult {
   rrChange: number;
   before: TrackRank;
   after: TrackRank;
-  marks: ItemMarks;
+  /** With the hidden tests once recorded. */
+  marks: ReviewedMarks;
 }
 
 /**
@@ -526,8 +535,8 @@ export interface PrepairInvoke {
    */
   getGameResult(gameId: string): Promise<GameResult>;
   /**
-   * The review of the placement probe whose result is still unseen (RankedStatus.lastResult), or
-   * null: other games have none, and an app update since the probe drops it.
+   * The review of the game whose result is still unseen (RankedStatus.lastResult), or null: an
+   * app update since the game drops it.
    */
   getGameReview(gameId: string): Promise<GameReview | null>;
   /** The player has seen the game's result: it leaves RankedStatus.lastResult, with its review. */

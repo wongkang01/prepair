@@ -44,6 +44,11 @@
 // - Use default does not go back to the signed-in default.
 // - Settings opens during a recall match: the match test.
 //
+// Ways the review of a recall match can fail, all in the match test:
+// - It misses a question, or pairs an answer with another question or another mark.
+// - A wrong answer shows no feedback or no correct answer.
+// - Review answers does not open, a row does not open its question, or there is no way back.
+//
 // Ways the drill layout can fail, and the test that covers each ("one question at a time ..."):
 // - An item with a program shows all its questions, or none; the question sits low in the pane
 //   with a gap under the program instead of straight under it.
@@ -2068,6 +2073,35 @@ test("one real recall match in the content pane, closed book, to a graded result
   assert.ok(rows.length >= 1, "the result lists a score per subskill");
   assert.ok(transcript.some((t) => t.role === "examiner"));
   assert.ok(transcript.some((t) => t.role === "player"));
+
+  // The review has every question the player answered, with the mark and the right answer.
+  await page.getByRole("button", { name: "Review answers" }).click();
+  await page.getByTestId("match-review").waitFor();
+  const asked = transcript.flatMap((t, i) =>
+    t.role === "player" ? [{ question: transcript[i - 1]?.text ?? "", answer: t.text }] : [],
+  );
+  const questions = page.getByTestId("rail-item");
+  assert.equal(await questions.count(), asked.length);
+  const plain = (text: string) => text.replaceAll("`", "").replace(/\s+/g, " ").trim();
+  const reviewed: string[] = [];
+  for (const [i, { question, answer }] of asked.entries()) {
+    await questions.nth(i).click();
+    const shown = page.getByTestId("review-answer");
+    const text = plain((await shown.innerText()) ?? "");
+    assert.ok(text.includes(plain(question)), `question ${i + 1}: ${text}`);
+    assert.ok(text.includes(plain(answer)), `answer ${i + 1}: ${text}`);
+    const correct = (await page.getByTestId("review-correct").textContent()) ?? "";
+    assert.ok(correct.length > 10, `a correct answer to question ${i + 1}`);
+    const mark = await shown.getAttribute("data-mark");
+    if (mark !== "right") {
+      assert.ok(await shown.locator(".pmark span").count(), `feedback on answer ${i + 1}`);
+    }
+    reviewed.push(`${i + 1}. ${mark}: ${correct}`);
+    if (i === 0) await capture("match-review");
+  }
+  writeFileSync(join(artifactDir, "match-review.md"), `${reviewed.join("\n\n")}\n`);
+  await page.getByRole("button", { name: "Back to result" }).click();
+  await page.getByTestId("match-result").waitFor();
 
   // Back from the result returns to the subconcept page the match started from.
   await page.getByRole("button", { name: "Previous page" }).click();

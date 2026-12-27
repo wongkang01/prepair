@@ -5,6 +5,7 @@
 // reference solution). An item with a program (trace, predict) shows one question at a time
 // under it (Stepper). The attempt in progress lives in ../drill.ts.
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { forbiddenMessage } from "../../../content/forbidden";
 import { replaceLine } from "../../../drill-host/edit";
 import type {
   Answer,
@@ -18,6 +19,7 @@ import type {
   PlayerError,
   Program,
   RankedItemView,
+  ReviewedMarks,
   RunOutput,
   TestResult,
 } from "../../../shared/ipc";
@@ -47,11 +49,10 @@ type View<K extends ItemView["kind"]> = Extract<RankedItemView, { kind: K }>;
 type Draft<K extends Answer["kind"]> = Extract<Answer, { kind: K }>;
 /**
  * What an item shows once marked: a drill's AttemptResult, due work's marks, or a game review's,
- * whose `cases` show a code item's hidden tests.
+ * whose `cases` show a code item's hidden tests and `examples` strong answers on the same skills.
  */
-export type Marks = Pick<AttemptResult, "parts" | "code" | "followUpRuns" | "reveal"> & {
-  cases?: HiddenTest[];
-};
+export type Marks = Pick<AttemptResult, "parts" | "code" | "followUpRuns" | "reveal"> &
+  Pick<ReviewedMarks, "cases" | "examples">;
 
 /** What each kind of item shows and takes, with the result once there is one. */
 interface KindProps<K extends ItemView["kind"] & Answer["kind"]> {
@@ -485,7 +486,7 @@ function FollowUp({
               }}
             />
           </label>
-          <span className="sub">becomes</span>
+          <span className="sub">becomes (up to {followUp.lines} lines)</span>
           <TextIn
             label={`${name}: new line`}
             value={edit.replacement}
@@ -756,7 +757,9 @@ function Tests({ result }: { result: Marks }) {
   return (
     <div className="tests">
       {code.forbidden.length > 0 && (
-        <p className="minus">Uses {code.forbidden.join(", ")}, which the task forbids.</p>
+        <p className="minus">
+          <Prose text={forbiddenMessage(code.forbidden)} />
+        </p>
       )}
       <ol>
         {code.tests.map((test) => {
@@ -920,7 +923,7 @@ function Trigger({ view, draft, set, locked, result }: KindProps<"trigger">) {
                   label={`Statement ${i + 1}: deciding words`}
                   value={given.words}
                   disabled={locked}
-                  placeholder="The words that decide it"
+                  placeholder="What decides it, in your own words"
                   onChange={(words) => put(i, { words })}
                 />
               )}
@@ -995,6 +998,11 @@ function Table({ view, draft, set, locked, result }: KindProps<"table">) {
                             value={value}
                             disabled={locked}
                             lines={column.marking === "judged" ? 2 : 1}
+                            placeholder={
+                              column.marking === "exact"
+                                ? "Write none if there is no value"
+                                : undefined
+                            }
                             onChange={(v) => put(r, column.id, v)}
                           />
                         )}
@@ -1142,7 +1150,22 @@ function Written({ draft, set, locked, result }: KindProps<"written">) {
         onChange={(text) => set({ ...draft, text })}
       />
       <PartMark part={partOf(result, "response")} />
-      <JudgeReveal result={result} />
+      {result?.examples ? (
+        <div className="why">
+          <span className="muted">Strong answers to other questions on the same skills</span>
+          <ul>
+            {result.examples.map(({ question, answer }) => (
+              <li key={question}>
+                <Prose text={question} />
+                <br />
+                <Prose text={answer} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <JudgeReveal result={result} />
+      )}
     </div>
   );
 }
