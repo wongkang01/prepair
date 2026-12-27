@@ -23,3 +23,6 @@ dist/
 artifacts/
 .env.local.bak
 .env.local
+
+# Python bytecode
+__pycache__/
