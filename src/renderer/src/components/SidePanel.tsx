@@ -1,19 +1,9 @@
 // The right sidebar: a strip when closed, else tabs of two kinds, notes and assistant threads,
-// for the page in view. Resized from its left edge. During a recall match it is a locked strip
+// for the page in view. Resized from its left edge (ResizeEdge). During a recall match it is a locked strip
 // and every tab is hidden. "+" or Cmd T (Ctrl T on Windows) opens the new-tab menu: N for a note,
 // T for a thread. The partner's notes open in a read-only tab of their own, from the left
 // sidebar's standings.
-import {
-  type KeyboardEvent,
-  lazy,
-  type PointerEvent,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { assistantPhase } from "../../../ai-host/phase";
 import type { AssistantContext } from "../../../shared/ipc";
 import type { PlayerIdentity } from "../../../shared/view-models";
@@ -46,6 +36,7 @@ import {
   useSidebar,
 } from "../sidebar";
 import { Icon } from "./Icon";
+import { ResizeEdge } from "./ResizeEdge";
 
 // Load Markdown and the note and assistant views only when the sidebar is opened.
 const NEW_TAB_KEYS = IS_MAC ? "Cmd T" : "Ctrl T";
@@ -132,7 +123,7 @@ function NewTabMenu({
     menu.current?.querySelector("button")?.focus();
   }, []);
   useEffect(() => {
-    function onKey(event: globalThis.KeyboardEvent) {
+    function onKey(event: KeyboardEvent) {
       if (sessionBlocked()) return;
       const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
       const key = event.key.toLowerCase();
@@ -169,56 +160,6 @@ function NewTabMenu({
         Thread<kbd>T</kbd>
       </button>
     </div>
-  );
-}
-
-/** Drags or arrow keys on the sidebar's left edge set its width. */
-function ResizeEdge({ width }: { width: number }) {
-  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    event.preventDefault();
-    const edge = event.currentTarget;
-    const app = edge.closest<HTMLElement>(".app");
-    edge.setPointerCapture(event.pointerId);
-    let latest = width;
-    let moved = false;
-    const move = (e: globalThis.PointerEvent) => {
-      latest = clampWidth(window.innerWidth - e.clientX);
-      moved = true;
-      app?.style.setProperty("--right", `${latest}px`);
-      edge.setAttribute("aria-valuenow", String(latest));
-    };
-    const finish = () => {
-      edge.removeEventListener("pointermove", move);
-      edge.removeEventListener("pointerup", finish);
-      edge.removeEventListener("pointercancel", finish);
-      edge.removeEventListener("lostpointercapture", finish);
-      if (moved) setWidth(latest);
-    };
-    edge.addEventListener("pointermove", move);
-    edge.addEventListener("pointerup", finish);
-    edge.addEventListener("pointercancel", finish);
-    edge.addEventListener("lostpointercapture", finish);
-  }
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "ArrowLeft") setWidth(width + 16);
-    else if (event.key === "ArrowRight") setWidth(width - 16);
-    else return;
-    event.preventDefault();
-  }
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: an hr cannot take pointer drags
-    <div
-      className="resize"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize sidebar"
-      aria-valuenow={width}
-      aria-valuemin={MIN_WIDTH}
-      aria-valuemax={MAX_WIDTH}
-      tabIndex={0}
-      onPointerDown={onPointerDown}
-      onKeyDown={onKeyDown}
-    />
   );
 }
 
@@ -266,7 +207,7 @@ export function SidePanel({
       setMenu(false);
       return;
     }
-    function onKey(event: globalThis.KeyboardEvent) {
+    function onKey(event: KeyboardEvent) {
       if (sessionBlocked() || !shortcutKey(event) || event.altKey || event.shiftKey) return;
       if (event.key.toLowerCase() !== "t") return;
       event.preventDefault();
@@ -328,7 +269,15 @@ export function SidePanel({
   const active = page?.tabs.find((t) => t.id === page.active);
   return (
     <aside className="mpanel spanel" aria-label="Sidebar">
-      <ResizeEdge width={sidebar.width} />
+      <ResizeEdge
+        side="right"
+        label="Resize sidebar"
+        width={sidebar.width}
+        min={MIN_WIDTH}
+        max={MAX_WIDTH}
+        clamp={clampWidth}
+        onSet={setWidth}
+      />
       <div className="tabs">
         <div role="tablist" aria-label="Sidebar tabs">
           {page?.tabs.map((tab) => (

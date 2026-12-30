@@ -16,10 +16,19 @@ import { errorMessage } from "../drill";
 import { rankLabel } from "../rank";
 import type { Navigate, Route, SidebarScreen } from "../routes";
 import { openSettings } from "../settings";
-import { openPartnerNotes, pageKey } from "../sidebar";
+import {
+  clampNavWidth,
+  NAV_MAX_WIDTH,
+  NAV_MIN_WIDTH,
+  openPartnerNotes,
+  pageKey,
+  setNavWidth,
+  useNavWidth,
+} from "../sidebar";
 import { claudeStatusText } from "./Claude";
 import { Icon } from "./Icon";
 import { Emblem } from "./Rank";
+import { ResizeEdge } from "./ResizeEdge";
 
 const ENTRIES: { screen: SidebarScreen; label: string }[] = [
   { screen: "today", label: "Today" },
@@ -189,8 +198,22 @@ export function Sidebar({
   // Settings carries a dot while Claude Code is not ready, and then opens on its section.
   const problem = claude !== null && claude.state !== "ready";
   const status = claudeStatusText(claude);
+  const width = useNavWidth();
   return (
     <nav className={collapsed ? "side rail" : "side"} aria-label="Main">
+      {/* The rail is one fixed width; only the full sidebar is resized, from its right edge, and
+          not while it is locked. */}
+      {!collapsed && locked === null && (
+        <ResizeEdge
+          side="left"
+          label="Resize navigation"
+          width={width}
+          min={NAV_MIN_WIDTH}
+          max={NAV_MAX_WIDTH}
+          clamp={clampNavWidth}
+          onSet={setNavWidth}
+        />
+      )}
       <div className="brand">
         <img src={appIcon} alt="" />
         {!collapsed && "prepair"}
