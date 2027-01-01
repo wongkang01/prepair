@@ -1,12 +1,20 @@
 // A thread tab of the sidebar: one conversation with the study assistant. What it may say
 // follows the phase of the page (see ai-host/phase.ts). It can read the player's notes, and a
-// note it cites shows as a chip that opens the note in a tab at the cited line.
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import type { AssistantContext, AssistantPhase } from "../../../shared/ipc";
-import { ask, prepareThread, useThread } from "../assistant";
+// note it cites shows as a chip that opens the note in a tab at the cited line. Each message can
+// be copied, and the thread can be rewound to before any of the player's.
+import { memo, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type {
+  AssistantContext,
+  AssistantPhase,
+  AssistantQuestion,
+  AssistantTurn,
+} from "../../../shared/ipc";
+import { prepareThread, rewind, useThread } from "../assistant";
 import { baseName, type NoteTarget } from "../notes";
-import { IS_MAC } from "../platform";
+import { mentionsIn, questionText } from "../question";
 import type { ThreadTab } from "../sidebar";
+import { AskBox } from "./AskBox";
+import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 
@@ -16,63 +24,140 @@ export const PHASE_LABEL: Record<AssistantPhase, string> = {
   testing: "Testing: locked",
 };
 
-/** Kept separate from ThreadView so typing never re-renders the Markdown transcript above it. */
-function AssistantComposer({
-  threadId,
-  context,
-  locked,
-  readyToSend,
-  takesFocus,
-}: {
-  threadId: string;
-  context: AssistantContext;
-  locked: boolean;
-  readyToSend: boolean;
-  takesFocus: boolean;
-}) {
-  const [draft, setDraft] = useState("");
-  const box = useRef<HTMLTextAreaElement>(null);
-  const canSend = readyToSend && draft.trim() !== "";
-
-  // A thread the player opens takes focus, unless they are working in the page.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only as it opens
-  useEffect(() => {
-    if (takesFocus && !document.activeElement?.closest("main")) box.current?.focus();
-  }, []);
-
-  function send(event?: FormEvent) {
-    event?.preventDefault();
-    if (!canSend) return;
-    ask(threadId, draft, context);
-    setDraft("");
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) send();
-  }
-
+function NoteChip({ path, onOpenNote }: { path: string; onOpenNote(target: NoteTarget): void }) {
   return (
-    <form className="composer" onSubmit={send}>
-      <textarea
-        ref={box}
-        aria-label="Ask the assistant"
-        value={draft}
-        disabled={locked}
-        onFocus={() => {
-          if (!locked) prepareThread(threadId, context);
-        }}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      <div className="foot">
-        <span className="sub">{locked ? "" : `${IS_MAC ? "⌘" : "Ctrl"} Enter sends`}</span>
-        <button type="submit" className="btn primary" disabled={!canSend}>
-          Send
-        </button>
-      </div>
-    </form>
+    <button
+      type="button"
+      className="chip"
+      title={path}
+      onClick={() => onOpenNote({ path, line: null })}
+    >
+      <Icon name="note" />
+      <span className="name">{baseName(path)}</span>
+    </button>
   );
 }
+
+/** A question as sent: its skill as a token, and its mentions as chips that open the note. */
+function Question({
+  question,
+  onOpenNote,
+}: {
+  question: AssistantQuestion;
+  onOpenNote(target: NoteTarget): void;
+}) {
+  const { text, skill, notes } = question;
+  const parts: ReactNode[] = [];
+  let from = 0;
+  for (const token of mentionsIn(text, notes)) {
+    if (token.kind !== "note") continue;
+    parts.push(
+      text.slice(from, token.start),
+      <NoteChip key={token.start} path={token.path} onOpenNote={onOpenNote} />,
+    );
+    from = token.end;
+  }
+  return (
+    <p className="ask" data-role="you">
+      {skill && (
+        <span className="tok">
+          <Icon name="skill" />
+          {skill}
+        </span>
+      )}
+      {skill && text && " "}
+      {parts}
+      {text.slice(from)}
+    </p>
+  );
+}
+
+/** Hides a code fence still being typed out, so a code block never starts as raw backticks. */
+function withoutPartialFence(text: string): string {
+  return text.replace(/(^|\n)[ \t]*`{1,3}[^\n`]*$/, "$1");
+}
+
+/** One message with its buttons. `index` is its place in the thread. */
+const Turn = memo(function Turn({
+  turn,
+  index,
+  streaming,
+  busy,
+  onOpenNote,
+  onRewind,
+}: {
+  turn: AssistantTurn;
+  index: number;
+  /** The reply is still coming in. */
+  streaming: boolean;
+  /** A reply is streaming somewhere in the thread, so it cannot be rewound. */
+  busy: boolean;
+  onOpenNote(target: NoteTarget): void;
+  onRewind(index: number): void;
+}) {
+  if (turn.role === "you") {
+    return (
+      <div className="turn mine">
+        <Question question={turn} onOpenNote={onOpenNote} />
+        <div className="acts">
+          <CopyButton text={questionText(turn)} label="Copy message" />
+          <button
+            type="button"
+            className="iact"
+            aria-label="Edit from here"
+            title="Edit from here"
+            disabled={busy}
+            onClick={() => onRewind(index)}
+          >
+            <Icon name="pencil" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="turn">
+      {turn.text && (
+        <div className="reply md" data-role={streaming ? undefined : "assistant"}>
+          <Markdown
+            text={streaming ? withoutPartialFence(turn.text) : turn.text}
+            base=""
+            chips
+            onOpenNote={onOpenNote}
+          />
+        </div>
+      )}
+      {turn.stopped && <p className="muted">Stopped</p>}
+      {turn.text && !streaming && (
+        <div className="acts">
+          <CopyButton text={turn.text} label="Copy reply" />
+        </div>
+      )}
+    </div>
+  );
+});
+
+function RewindDialog({ onCancel, onRewind }: { onCancel(): void; onRewind(): void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog ref={dialog} className="confirm" aria-labelledby="rewind-title" onClose={onCancel}>
+      <h2 id="rewind-title">Edit from here?</h2>
+      <p>Rewinds the chat to before this message. Your message goes back in the box.</p>
+      <div className="foot">
+        <button type="button" className="btn sm" onClick={() => dialog.current?.close()}>
+          Cancel
+        </button>
+        <button type="button" className="btn sm primary" onClick={onRewind}>
+          Rewind
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+/** How near the end still counts as being at it, in px. */
+const AT_END = 24;
 
 export function ThreadView({
   tab,
@@ -94,21 +179,59 @@ export function ThreadView({
 }) {
   const stored = useThread(tab.threadId);
   const thread = stored?.phase === phase ? stored : undefined;
-  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const talk = useRef<HTMLDivElement>(null);
+  /** The view follows the end of the conversation until the player scrolls away from it. */
+  const following = useRef(true);
+  /** The message the player asked to rewind to, while the dialog is open. */
+  const [rewinding, setRewinding] = useState<number | null>(null);
   const locked = phase === "testing";
   const state = thread?.state ?? "idle";
-  const readyToSend = !locked && thread !== undefined && state !== "thinking";
+  const thinking = state === "thinking";
   const hasThread = thread !== undefined;
+  const turns = thread?.turns ?? [];
+  const shown: AssistantTurn[] = thread?.streaming
+    ? [...turns, { role: "assistant", text: thread.streaming }]
+    : turns;
 
   // Warm the assistant session as soon as a thread tab is shown, without sending a request.
   useEffect(() => {
     if (!locked && hasThread) prepareThread(tab.threadId, context);
   }, [locked, hasThread, tab.threadId, context]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when the conversation grows
+  // Asking always shows the question.
+  const asking = turns.at(-1)?.role === "you";
+  useLayoutEffect(() => {
+    const view = scroller.current;
+    if (!asking || !view) return;
+    following.current = true;
+    view.scrollTop = view.scrollHeight;
+  }, [asking]);
+
+  // Runs before each paint in which the conversation or its room changed size.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [thread?.turns.length, thread?.streaming]);
+    const view = scroller.current;
+    if (!view || !talk.current) return;
+    const observer = new ResizeObserver(() => {
+      if (following.current) view.scrollTop = view.scrollHeight;
+    });
+    observer.observe(view);
+    observer.observe(talk.current);
+    return () => observer.disconnect();
+  }, []);
+
+  function confirmRewind() {
+    if (rewinding === null) return;
+    rewind(tab.threadId, rewinding);
+    setRewinding(null);
+    // Once the dialog has gone and the message is in the box.
+    requestAnimationFrame(() => {
+      const text = box.current;
+      text?.focus();
+      text?.setSelectionRange(text.value.length, text.value.length);
+    });
+  }
 
   return (
     <>
@@ -117,58 +240,61 @@ export function ThreadView({
         <b className="title">{thread?.title ?? ""}</b>
         <span className="end muted">{PHASE_LABEL[phase]}</span>
       </div>
-      <div className="sbody thread" data-state={state}>
-        <div className="context">
-          <span className="muted">Context</span>
-          {context.note && (
-            <button
-              type="button"
-              className="chip"
-              title={context.note}
-              onClick={() => context.note && onOpenNote({ path: context.note, line: null })}
-            >
-              <Icon name="note" />
-              <span className="name">{baseName(context.note)}</span>
-            </button>
-          )}
-          <span className="tag">{page}</span>
-        </div>
-        {thread?.turns.length === 0 && !thread.streaming && (
-          <p className="muted">
-            {locked
-              ? "Off during tests. It opens again on Learn and Practice steps."
-              : "Ask about this page or your notes."}
-          </p>
-        )}
-        {thread?.turns.map((turn, i) =>
-          turn.role === "assistant" ? (
-            // Turns are append-only, so the index is stable.
-            // biome-ignore lint/suspicious/noArrayIndexKey: append-only list
-            <div key={i} className="reply md" data-role="assistant">
-              <Markdown text={turn.text} base="" chips onOpenNote={onOpenNote} />
-            </div>
-          ) : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: append-only list
-            <p key={i} className="ask" data-role="you">
-              {turn.text}
+      <div
+        ref={scroller}
+        className="sbody thread"
+        data-state={state}
+        onScroll={(event) => {
+          const view = event.currentTarget;
+          following.current = view.scrollHeight - view.scrollTop - view.clientHeight < AT_END;
+        }}
+      >
+        <div ref={talk} className="talk">
+          <div className="context">
+            <span className="muted">Context</span>
+            {context.note && <NoteChip path={context.note} onOpenNote={onOpenNote} />}
+            <span className="tag">{page}</span>
+          </div>
+          {thread && shown.length === 0 && (
+            <p className="muted">
+              {locked
+                ? "Off during tests. It opens again on Learn and Practice steps."
+                : "Ask about this page or your notes."}
             </p>
-          ),
-        )}
-        {thread?.streaming && <div className="reply streaming">{thread.streaming}</div>}
-        {state === "failed" && (
-          <p className="error" data-testid="assistant-error">
-            {thread?.error}
-          </p>
-        )}
-        <div ref={end} />
+          )}
+          {shown.map((turn, i) => (
+            <Turn
+              // Turns are only added and dropped at the end, so the index is stable.
+              // biome-ignore lint/suspicious/noArrayIndexKey: see above
+              key={i}
+              turn={turn}
+              index={i}
+              streaming={i === turns.length}
+              busy={thinking}
+              onOpenNote={onOpenNote}
+              onRewind={setRewinding}
+            />
+          ))}
+          {thinking && !thread?.streaming && <p className="muted">Thinking</p>}
+          {state === "failed" && (
+            <p className="error" data-testid="assistant-error">
+              {thread?.error}
+            </p>
+          )}
+        </div>
       </div>
-      <AssistantComposer
+      <AskBox
+        box={box}
         threadId={tab.threadId}
         context={context}
         locked={locked}
-        readyToSend={readyToSend}
+        ready={!locked && hasThread && !thinking}
+        thinking={thinking}
         takesFocus={takesFocus}
       />
+      {rewinding !== null && (
+        <RewindDialog onCancel={() => setRewinding(null)} onRewind={confirmRewind} />
+      )}
     </>
   );
 }

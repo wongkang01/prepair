@@ -4,9 +4,12 @@
 // Preload exposes an object that satisfies PrepairApi as window.prepair,
 // and main registers one handler per invoke key through IpcHandlers.
 import type {
+  AssistantChoice,
   AssistantContext,
   AssistantEvent,
+  AssistantModel,
   AssistantPhase,
+  AssistantQuestion,
   AssistantTurn,
   ClaudeStatus,
   MatchEvent,
@@ -39,11 +42,15 @@ import type {
 } from "./view-models";
 
 export type {
+  AssistantChoice,
   AssistantContext,
   AssistantEvent,
+  AssistantModel,
   AssistantPhase,
+  AssistantQuestion,
   AssistantTurn,
   ClaudeStatus,
+  Effort,
   MatchEvent,
 } from "../ai-host/types";
 export type { HiddenTest } from "../drill-host/protocol";
@@ -210,6 +217,13 @@ export interface ClaudeFolder {
   configDir: string | null;
   /** Claude Code's default folder, shown when none is chosen. */
   defaultDir: string;
+}
+
+/** What the assistant can run on, and what it runs on now. */
+export interface AssistantModels {
+  /** What the player's Claude Code offers, in its order. */
+  models: AssistantModel[];
+  choice: AssistantChoice;
 }
 
 /** Ladder, account and pair state without sync status (pushed separately on ladderChanged). */
@@ -424,15 +438,30 @@ export interface PrepairInvoke {
   /**
    * Starts an assistant conversation for the phase of the given page. Fails for a Testing page
    * and while a recall match runs. `earlier` is the conversation so far when the session
-   * replaces one that main closed for being idle.
+   * replaces one that was closed: for being idle, by a stopped reply or by a rewind.
    */
   startAssistant(
     context: AssistantContext,
     earlier?: AssistantTurn[],
   ): Promise<{ sessionId: string; phase: Exclude<AssistantPhase, "testing"> }>;
-  /** Fails when the page is now in another phase than the session, or while a match runs. */
-  askAssistant(sessionId: string, text: string, context: AssistantContext): Promise<void>;
+  /**
+   * Asks on the chosen model and effort. Mentioned notes that do not exist are left out. Fails
+   * when the page is now in another phase than the session, or while a match runs.
+   */
+  askAssistant(
+    sessionId: string,
+    question: AssistantQuestion,
+    context: AssistantContext,
+  ): Promise<void>;
+  /** Ends a session, cutting off a reply in progress. */
   closeAssistant(sessionId: string): Promise<void>;
+  /** The assistant's models and choice. Fails unless claude is ready. */
+  getAssistantModels(): Promise<AssistantModels>;
+  /**
+   * Picks the model and effort for every thread's next question, kept on this computer. Fails
+   * for a model Claude Code does not offer; an effort the model lacks becomes one it has.
+   */
+  setAssistantChoice(choice: AssistantChoice): Promise<AssistantModels>;
   /** The notes bundle as a tree. Note paths are relative to the bundle root, with "/". */
   listNotes(): Promise<NoteTree>;
   /** A note's full text, or null when it does not exist. Only .md paths inside the bundle. */

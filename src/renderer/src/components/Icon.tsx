@@ -87,6 +87,26 @@ const paths = {
       <path d="M3.5 12h17" />
     </>
   ),
+  pencil: (
+    <>
+      <path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z" />
+      <path d="M14 6.5l3.5 3.5" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="8.5" y="8.5" width="12" height="12" rx="2" />
+      <path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3" />
+    </>
+  ),
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
+  stop: <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />,
+  skill: (
+    <>
+      <path d="M12 3.5l8 4.5v8l-8 4.5L4 16V8z" />
+      <path d="M4 8l8 4.5L20 8M12 12.5v8" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof paths;

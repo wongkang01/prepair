@@ -1,10 +1,15 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { app, BrowserWindow, dialog } from "electron";
+import { z } from "zod";
 import { createAiHost } from "../ai-host";
+import { DEFAULT_ASSISTANT_CHOICE } from "../ai-host/config";
 import { assistantPhase } from "../ai-host/phase";
+import { SkillNameSchema } from "../ai-host/skills";
 import type {
   AiHost,
+  AssistantChoice,
+  AssistantModel,
   AssistantSession,
   ClaudeStatus,
   MatchSession,
@@ -12,6 +17,11 @@ import type {
 } from "../ai-host/types";
 import { subconceptContent } from "../shared/content";
 import type { ClaudeFolder, EventChannel, IpcHandlers, PrepairEvents } from "../shared/ipc";
+import {
+  AssistantChoiceSchema,
+  readAssistantChoice,
+  saveAssistantChoice,
+} from "./assistant-choice";
 import {
   DEFAULT_CLAUDE_FOLDER,
   isFolder,
@@ -30,6 +40,8 @@ type AiHandlers = Pick<
   | "startAssistant"
   | "askAssistant"
   | "closeAssistant"
+  | "getAssistantModels"
+  | "setAssistantChoice"
   | "getClaudeFolder"
   | "chooseClaudeFolder"
   | "resetClaudeFolder"
@@ -53,7 +65,43 @@ const MAX_ASSISTANTS = 2;
 /** Idle assistant sessions close after this quiet period so Claude CLI processes do not pile up. */
 const ASSISTANT_IDLE_MS = 5 * 60_000;
 
+/** How long a list of models is used before Claude Code is asked again. */
+const MODELS_CACHE_MS = 10 * 60_000;
+
+/** What the renderer sends with a question, and the turns said before. */
+const QuestionSchema = z.object({
+  text: z.string().max(100_000),
+  skill: SkillNameSchema.nullable(),
+  notes: z.array(z.string()).max(50),
+});
+const EarlierSchema = z.array(
+  z.discriminatedUnion("role", [
+    QuestionSchema.extend({ role: z.literal("you") }),
+    z.object({
+      role: z.literal("assistant"),
+      text: z.string(),
+      stopped: z.boolean().default(false),
+    }),
+  ]),
+);
+
+/**
+ * The player's pick on what Claude Code offers now: the default when the picked model is gone,
+ * and a level the model has when it lacks the picked one.
+ */
+function offeredChoice(models: AssistantModel[], picked: AssistantChoice | null): AssistantChoice {
+  const wanted = picked ?? DEFAULT_ASSISTANT_CHOICE;
+  const model = models.find((m) => m.id === wanted.model);
+  if (!model) return DEFAULT_ASSISTANT_CHOICE;
+  const effort = [wanted.effort, DEFAULT_ASSISTANT_CHOICE.effort].find(
+    (level) => level && model.efforts.includes(level),
+  );
+  return { model: model.id, effort: effort ?? model.efforts[0] ?? null };
+}
+
 interface TrackedAssistant {
+  /** The install the session runs on. */
+  claude: ReadyClaude;
   session: AssistantSession;
   busy: boolean;
   started: boolean;
@@ -100,6 +148,27 @@ export function aiHandlers(
   let initialDetect: Promise<ClaudeStatus> | null = host.detect(configDir).then(recordStatus);
   const matches = new Map<string, MatchSession>();
   const assistants = new Map<string, TrackedAssistant>();
+  let picked = readAssistantChoice();
+  let modelsCache: { claude: string; at: number; list: Promise<AssistantModel[]> } | null = null;
+
+  /** The models of one install and profile folder, asked for again once the list is old. */
+  function models(ready: ReadyClaude): Promise<AssistantModel[]> {
+    const claude = JSON.stringify([ready.path, ready.version, ready.configDir, ready.email]);
+    if (modelsCache?.claude === claude && Date.now() - modelsCache.at < MODELS_CACHE_MS) {
+      return modelsCache.list;
+    }
+    const entry = { claude, at: Date.now(), list: host.assistantModels(ready) };
+    modelsCache = entry;
+    entry.list.catch(() => {
+      if (modelsCache === entry) modelsCache = null;
+    });
+    return entry.list;
+  }
+
+  /** What the next question runs on. Without a list of models it is the default. */
+  async function currentChoice(ready: ReadyClaude): Promise<AssistantChoice> {
+    return offeredChoice(await models(ready).catch(() => []), picked);
+  }
 
   function detect(force = false): Promise<ClaudeStatus> {
     if (initialDetect) {
@@ -273,14 +342,19 @@ export function aiHandlers(
         // The phase comes from the page, decided here and not by the model.
         const phase = assistantPhase(context);
         if (phase === "testing") throw new Error("The assistant is locked during Testing");
+        const turns = EarlierSchema.parse(earlier ?? []);
         const ready = await readyClaude();
+        const choice = await currentChoice(ready);
+        if (matches.size > 0) throw new Error("The assistant is locked during a recall match");
+        assertNotTesting?.();
         evictIdleAssistant();
         const holder: { id?: string; entry?: TrackedAssistant } = {};
         let session: AssistantSession;
         try {
           session = host.startAssistant(ready, {
             phase,
-            ...(earlier ? { earlier } : {}),
+            earlier: turns,
+            choice,
             notes: { list: () => notes.paths(), read: (path) => notes.read(path) },
             onEvent: (event) => {
               const id = holder.id;
@@ -306,15 +380,23 @@ export function aiHandlers(
           void invalidateAndRecheck();
           throw error;
         }
-        const entry: TrackedAssistant = { session, busy: false, started: false, timer: null };
+        const entry: TrackedAssistant = {
+          claude: ready,
+          session,
+          busy: false,
+          started: false,
+          timer: null,
+        };
         holder.id = session.id;
         holder.entry = entry;
         assistants.set(session.id, entry);
         armIdleTimer(session.id, entry);
         return { sessionId: session.id, phase };
       },
-      askAssistant(sessionId, text, context) {
+      async askAssistant(sessionId, asked, context) {
+        const question = QuestionSchema.parse(asked);
         const entry = assistantEntry(sessionId);
+        if (entry.busy) throw new Error("The assistant is still answering");
         // Move to the back of the map so LRU eviction closes the least recently used session.
         assistants.delete(sessionId);
         assistants.set(sessionId, entry);
@@ -324,15 +406,37 @@ export function aiHandlers(
         }
         entry.busy = true;
         try {
-          entry.session.ask(text, context);
+          const [choice, paths] = await Promise.all([
+            currentChoice(entry.claude),
+            question.notes.length > 0 ? notes.paths() : Promise.resolve<string[]>([]),
+          ]);
+          // The session may have closed, or a match or game begun, in the meantime.
+          assistantEntry(sessionId);
+          const known = question.notes.filter((path) => paths.includes(path));
+          entry.session.ask({ ...question, notes: known }, context, choice);
         } catch (error) {
           entry.busy = false;
-          armIdleTimer(sessionId, entry);
+          if (assistants.has(sessionId)) armIdleTimer(sessionId, entry);
           throw error;
         }
       },
       closeAssistant(sessionId) {
         closeAssistantEntry(sessionId);
+      },
+      async getAssistantModels() {
+        const list = await models(await readyClaude());
+        return { models: list, choice: offeredChoice(list, picked) };
+      },
+      async setAssistantChoice(next) {
+        const choice = AssistantChoiceSchema.parse(next);
+        const list = await models(await readyClaude());
+        if (!list.some((m) => m.id === choice.model)) {
+          throw new Error(`Claude Code does not offer ${choice.model}`);
+        }
+        // A model without effort levels keeps the level picked before, for the next model.
+        picked = { model: choice.model, effort: choice.effort ?? picked?.effort ?? null };
+        await saveAssistantChoice(picked);
+        return { models: list, choice: offeredChoice(list, picked) };
       },
       getClaudeFolder: folder,
       async chooseClaudeFolder() {
