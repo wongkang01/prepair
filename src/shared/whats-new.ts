@@ -70,6 +70,35 @@ export const WHATS_NEW: readonly ReleaseNotes[] = [
       },
     ],
   },
+  {
+    version: "0.3",
+    steps: [
+      {
+        title: "Notes and chat side by side",
+        body: "The split button at the top of the right sidebar shows a note and a chat together, one above the other. Drag the sidebar wider and they sit side by side.",
+      },
+      {
+        title: "Edit notes as they look",
+        body: "The pencil above a note edits it with its formatting in place, and Markdown symbols show only where you are typing. The eye goes back to reading.",
+      },
+      {
+        title: "A new chat box",
+        body: "Enter sends and Shift Enter starts a new line. The button beside Send picks the Claude model and how hard it thinks, for the chat only: recall matches and marking stay as they were.",
+      },
+      {
+        title: "Point at notes, and use study skills",
+        body: "Type @ to point the assistant at one of your notes. Type / for a skill: quiz-me asks you three questions, check-my-note looks for what is wrong or missing, and trace walks through code line by line.",
+      },
+      {
+        title: "Copy and rewind",
+        body: "Copy a whole reply, or one code block, with one click. The pencil under a message of yours takes the chat back to before it, with your message in the box to change.",
+      },
+      {
+        title: "Code in colour",
+        body: "Code blocks in notes and chat have syntax colours and name their language.",
+      },
+    ],
+  },
 ];
 
 /** Compares two dotted versions or release lines: negative when a is older than b. */
