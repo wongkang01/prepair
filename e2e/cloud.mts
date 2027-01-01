@@ -379,6 +379,7 @@ export async function launch(
     cwd: root,
     env: {
       ...baseEnv(),
+      PREPAIR_BACKGROUND: "1",
       PREPAIR_NOTES_DIR: join(notesDir, player.notesName ?? player.name),
       PREPAIR_NOTES_DEBOUNCE_MS: "250",
       // Near the app's own 2.5 s: a live computer on a loaded machine can take over half a second

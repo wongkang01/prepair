@@ -1,7 +1,7 @@
 // The right sidebar: a strip when closed, else tabs of two kinds, notes and assistant threads,
 // for the page in view. Split, it shows a tab of each kind at once, notes above or left of chat
-// by its own width (a container query in app.css). Resized from its left edge. During a recall match it is a locked strip
-// and every tab is hidden. "+" or Cmd T (Ctrl T on Windows) opens the new-tab menu: N for a note,
+// by its own width (a container query in app.css). Resized from its left edge. During a recall
+// match it is a locked strip and every tab is hidden. "+" or Cmd T (Ctrl T on Windows) opens the new-tab menu: N for a note,
 // T for a thread. The partner's notes open in a read-only tab of their own, from the left
 // sidebar's standings.
 import {
@@ -391,7 +391,8 @@ export function SidePanel({
   const firstNotes = useCallback(() => noteTab(context.note ?? null), [context.note]);
 
   // Opened on a page without tabs: its note and a thread on a subconcept, else one thread, with
-  // the notes folder beside it when split. A subconcept gets its tabs once it has loaded, as only then its note and name are known.
+  // the notes folder beside it when split. A subconcept gets its tabs once it has loaded, as only
+  // then its note and name are known.
   const subconcept = useSubconcept(route.screen === "subconcept" ? route.id : "");
   const loading = route.screen === "subconcept" && subconcept === undefined;
   useLayoutEffect(() => {

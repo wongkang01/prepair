@@ -243,6 +243,7 @@ async function launch(env: Record<string, string> = {}): Promise<Page> {
     cwd: root,
     env: {
       ...process.env,
+      PREPAIR_BACKGROUND: "1",
       PREPAIR_NOTES_DIR: notesDir,
       PREPAIR_LEETCODE_URL: leetcode.url,
       CLAUDE_CONFIG_DIR: strayClaudeDir,

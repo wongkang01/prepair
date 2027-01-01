@@ -716,6 +716,9 @@ button.cl {
   font-size: var(--t17);
   font-weight: 600;
 }
+.subc .ohead .muted {
+  flex: none;
+}
 .subc .ohead .lock {
   min-width: 0;
   font-size: var(--t13);

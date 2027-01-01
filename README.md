@@ -64,6 +64,7 @@ Idle assistant sessions close on a change, and the next question restarts them o
 The AI host test writes transcripts and grades to `artifacts/e2e/<timestamp>/`.
 The app test uses a temporary notes folder and a fresh attempt log, plays an item of every drill kind (free-text parts go to the real judge), checks the sidebar notes and assistant, drives Settings (the LeetCode check against a stub, and the Claude Code profile folder switched to a temporary folder and back), and writes a screenshot of each distinct screen and state, the match transcript and the assistant transcript to `artifacts/e2e-app/<timestamp>/`.
 It runs under Node's test runner because Playwright's Electron launch hangs under Bun.
+Every test window opens with `PREPAIR_BACKGROUND=1`: behind the others, without taking the keyboard, so you can keep working while the tests run.
 The pair and account tests share `e2e/cloud.mts`, which starts the open-source Convex backend binary on free ports with a temporary database (downloading it into the Convex CLI's cache the first time), pushes `convex/` to it, runs app instances with separate user data folders, and deletes the backend when done.
 It runs the WorkOS emulator (`@workos/emulate`) in its own process, with every player it signs in seeded, and sets the backend's `WORKOS_API_URL` to it.
 Each window signs in through its own main process: the test replaces `shell.openExternal` there with a browser stand-in that asks the emulator to sign in a player (`login_hint`) and follows the redirect into the app's loopback listener.
@@ -386,7 +387,7 @@ git push --follow-tags
 The tag starts `.github/workflows/release.yml`: a macOS job (lint, typecheck, package, the packaged-app check) and a Windows job (package, the packaged-app check) run side by side, and only when both pass does a third job publish every file with one `gh release create` on the public releases-only repo `<owner>/prepair-releases`.
 Each platform is built on its own runner; electron-builder's NSIS target is most reliable on Windows itself.
 It needs the `RELEASES_TOKEN` secret (a fine-grained token with Contents read and write on that repo) and the `VITE_CONVEX_URL` repository variable set to the production Convex deployment.
-Sign-in also needs a `VITE_WORKOS_CLIENT_ID` repository variable (the production WorkOS client), passed to both build jobs the way `VITE_CONVEX_URL` is.
+Sign-in also needs a `VITE_WORKOS_CLIENT_ID` repository variable (the client of the WorkOS environment the production Convex deployment trusts), passed to both build jobs the way `VITE_CONVEX_URL` is.
 `https://github.com/<owner>/prepair-releases/releases/latest/download/prepair.dmg` and `.../prepair-setup.exe` always serve the newest builds.
 The same job then lists the version's changes as a release of this repository, with a link to the installers.
 `scripts/release/changes.ts` writes the list from the commit titles since the version before: `feat` under New, `fix` under Fixed, `perf` under Faster, every other type under Internal.
@@ -462,8 +463,8 @@ portless prepair.web caddy run --config Caddyfile --adapter caddyfile
 To deploy on Railway, once:
 
 1. New project, Deploy from GitHub repo, and pick this repo (Railway asks to install its GitHub app on it).
-2. In the service's Settings, set Root Directory to `/site` and the config file path to `/site/railway.json`; Railway's config file does not follow the root directory.
-   `site/railway.json` sets the Railpack builder, the `/health` check, and watch paths so only changes under `site/` redeploy it.
+2. In the service's Settings, set Root Directory to `/site`, the builder to Railpack, the health check path to `/health` and the watch path to `/site/**`, so only changes under `site/` redeploy it.
+   `site/railway.json` holds the same settings; to use it instead, set the config file path to `/site/railway.json`, as Railway's config file does not follow the root directory.
 3. Settings, Networking: Generate Domain, or add a custom domain and the DNS record Railway shows.
 4. Open `/download/mac` and `/download/windows` on the new domain; each should start a download once the releases repo has a release.
 
