@@ -21,6 +21,12 @@
   --muted: #4a5b70;
   --code-ink: #0a2540;
   --code-dim: #8496ab;
+  /* Syntax colours, each at least 4.5:1 on --panel-2, the ground of a code block. */
+  --hl-keyword: #8a2fb8;
+  --hl-function: #4357d6;
+  --hl-string: #0e7a55;
+  --hl-number: #9a4a00;
+  --hl-comment: #586b81;
   --line: rgba(10, 37, 64, 0.12);
   --line-2: rgba(10, 37, 64, 0.22);
   /* Text on filled accents. */

@@ -2132,19 +2132,34 @@ pre.cmd {
   gap: var(--s10);
   font-size: var(--t13);
 }
-.spanel .mode {
-  min-height: 28px;
-  padding: 0 var(--s8);
+.spanel .modes {
+  display: flex;
   border: 1px solid var(--line-2);
-  border-radius: var(--r4);
+  border-radius: var(--r8);
+  overflow: hidden;
+}
+.spanel .modes button {
+  width: 32px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
   background: none;
-  font-size: var(--t13);
   color: var(--muted);
   cursor: pointer;
 }
-.spanel .mode[aria-pressed="true"] {
+.spanel .modes button:hover {
   background: var(--panel-2);
   color: var(--ink);
+}
+.spanel .modes button[aria-pressed="true"] {
+  background: var(--primary-tint);
+  color: var(--primary-hover);
+}
+.spanel .modes button:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--r8);
 }
 .crumbs {
   display: flex;
@@ -2237,19 +2252,6 @@ pre.cmd {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.spanel .source {
-  flex: 1;
-  min-height: 320px;
-  padding: var(--s12);
-  border: 1px solid var(--line-2);
-  border-radius: var(--r8);
-  resize: none;
-  font: var(--t13) / 1.6 var(--mono);
-}
-.spanel .source:focus {
-  outline: none;
-  border-color: var(--primary-hi);
-}
 .md {
   display: flex;
   flex-direction: column;
@@ -2276,16 +2278,6 @@ pre.cmd {
   font-size: var(--t15);
   font-weight: 600;
 }
-.note .md h1::before {
-  content: "# ";
-  color: var(--code-dim);
-  font-weight: 400;
-}
-.note .md h2::before {
-  content: "## ";
-  color: var(--code-dim);
-  font-weight: 400;
-}
 .md ul,
 .md ol {
   padding-left: var(--s20);
@@ -2311,15 +2303,66 @@ pre.cmd {
   padding: 1px 5px;
   border-radius: var(--r4);
 }
-.md pre {
+.codeblock {
   background: var(--panel-2);
   border-radius: var(--r8);
-  padding: var(--s10) var(--s12);
+}
+.codehead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 var(--s4) 0 var(--s12);
+  font: var(--t12) var(--mono);
+  color: var(--muted);
+}
+.md pre {
+  margin: 0;
+  padding: 0 var(--s12) var(--s10);
+  font: var(--t13) / 1.6 var(--mono);
   overflow-x: auto;
 }
 .md pre code {
   padding: 0;
   background: none;
+  font: inherit;
+}
+.copybtn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r4);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.copybtn:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.copybtn .ic {
+  width: 16px;
+  height: 16px;
+}
+.hl-k {
+  color: var(--hl-keyword);
+}
+.hl-f {
+  color: var(--hl-function);
+}
+.hl-s {
+  color: var(--hl-string);
+}
+.hl-n {
+  color: var(--hl-number);
+}
+.hl-c {
+  color: var(--hl-comment);
+  font-style: italic;
 }
 .md blockquote {
   border-left: 3px solid var(--line-2);
@@ -2352,6 +2395,160 @@ pre.cmd {
 .md [data-cited] {
   background: var(--primary-tint);
   border-radius: var(--r4);
+}
+/* The note editor, drawn as the read view above is. Three classes deep, to win over CodeMirror's
+   own sheet. Lines have no margins: CodeMirror does not measure them. */
+.noteedit {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.noteedit .cm-editor {
+  flex: 1;
+  outline: none;
+}
+.noteedit .cm-editor .cm-scroller {
+  font: var(--t15) / 1.55 var(--sans);
+}
+.noteedit .cm-editor .cm-content {
+  padding: 0;
+  caret-color: var(--primary-hi);
+  overflow-wrap: anywhere;
+}
+.noteedit .cm-editor .cm-line {
+  padding: 0 0 0 calc(var(--quote, 0px) + var(--depth, 0) * var(--s20));
+}
+.noteedit .cm-editor .md-blank {
+  line-height: var(--s12);
+}
+.noteedit .cm-editor .md-item {
+  padding-top: var(--s2);
+  padding-bottom: var(--s2);
+}
+.noteedit .md-symbol,
+.noteedit .md-symbol * {
+  color: var(--code-dim);
+  font-weight: 400;
+  font-style: normal;
+  text-decoration: none;
+}
+.noteedit .cm-editor .md-h1 {
+  font-size: var(--t22);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.noteedit .cm-editor .md-h2 {
+  padding-top: var(--s6);
+  font-size: var(--t17);
+  font-weight: 600;
+}
+.noteedit .cm-editor .md-h3,
+.noteedit .cm-editor .md-h4,
+.noteedit .cm-editor .md-h5,
+.noteedit .cm-editor .md-h6 {
+  font-weight: 600;
+}
+.noteedit .md-strong {
+  font-weight: 700;
+}
+.noteedit .md-em {
+  font-style: italic;
+}
+.noteedit .md-del {
+  text-decoration: line-through;
+}
+.noteedit .md-code,
+.noteedit .md-table code {
+  font: var(--t13) var(--mono);
+  background: var(--panel-2);
+  padding: 1px 5px;
+  border-radius: var(--r4);
+}
+.noteedit .md-link {
+  color: var(--primary-hover);
+  font-weight: 500;
+}
+.noteedit .md-link.missing {
+  color: var(--code-dim);
+  text-decoration: line-through;
+}
+/* A list item's bullet, number or box hangs in the indent, so the text keeps its place. */
+.noteedit .md-lead {
+  display: inline-block;
+  min-width: calc(var(--depth) * var(--s20));
+  margin-left: calc(var(--depth) * -1 * var(--s20));
+  text-align: right;
+}
+.noteedit .md-bullet {
+  padding-right: var(--s6);
+}
+.noteedit .md-item input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  margin: 0 var(--s6) 0 calc(-1 * var(--s20));
+  vertical-align: -1px;
+  accent-color: var(--primary-hi);
+}
+.noteedit .cm-editor .md-quote {
+  --quote: 15px;
+  box-shadow: inset 3px 0 var(--line-2);
+  color: var(--muted);
+}
+.noteedit .cm-editor .md-rule {
+  background: linear-gradient(var(--line-2), var(--line-2)) center / 100% 1px no-repeat;
+  line-height: var(--s14);
+}
+.noteedit .cm-editor .md-codeline {
+  padding: 0 var(--s12);
+  background: var(--panel-2);
+  font: var(--t13) / 1.6 var(--mono);
+  color: var(--ink);
+}
+.noteedit .cm-editor .md-codeline.first {
+  padding-top: var(--s10);
+  border-radius: var(--r8) var(--r8) 0 0;
+}
+.noteedit .cm-editor .md-codeline.open {
+  border-radius: var(--r8) var(--r8) 0 0;
+  font-size: var(--t12);
+  line-height: 32px;
+}
+.noteedit .cm-editor .md-codeline.last {
+  padding-bottom: var(--s10);
+  border-radius: 0 0 var(--r8) var(--r8);
+}
+/* The closing fence takes the room that is a block's bottom edge in the read view. */
+.noteedit .cm-editor .md-codeline.close {
+  padding-bottom: 0;
+  font-size: var(--t12);
+  line-height: var(--s14);
+}
+.noteedit .cm-editor .md-codeline.open.last {
+  padding-bottom: 0;
+  border-radius: var(--r8);
+}
+.noteedit .codehead {
+  display: inline-flex;
+  vertical-align: top;
+  width: calc(100% + 2 * var(--s12));
+  margin: 0 calc(-1 * var(--s12));
+}
+.noteedit .cm-editor .md-rawtable {
+  font: var(--t13) / 1.6 var(--mono);
+}
+.noteedit .md-table {
+  overflow-x: auto;
+}
+.noteedit .md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t14);
+}
+.noteedit .md-table th,
+.noteedit .md-table td {
+  border: 1px solid var(--line-2);
+  padding: var(--s4) var(--s8);
+  text-align: left;
 }
 .chip {
   display: inline-flex;

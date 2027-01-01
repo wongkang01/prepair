@@ -1,10 +1,11 @@
 // Markdown for notes and assistant replies: GFM (tables, task lists), with links that never
 // navigate the window. A relative .md link opens that note in the sidebar; an https link opens
-// in the default browser; any other link is shown as plain text.
+// in the default browser; any other link is shown as plain text. Code blocks are CodeBlock.tsx.
 import { type MouseEvent, memo, type ReactNode, useMemo } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { baseName, findEntry, type NoteTarget, noteTarget, useNotesTree } from "../notes";
+import { CodeBlock } from "./CodeBlock";
 import { Icon } from "./Icon";
 
 const REMARK_PLUGINS = [remarkGfm];
@@ -58,6 +59,7 @@ export const Markdown = memo(function Markdown({
           {children}
         </Link>
       ),
+      pre: Pre,
     }),
     [base, chips, onOpenNote],
   );
@@ -68,6 +70,23 @@ export const Markdown = memo(function Markdown({
     </ReactMarkdown>
   );
 });
+
+/** A code block, read from the syntax tree: one code element holding its text. */
+function Pre({ node }: ExtraProps) {
+  const code = node?.children[0];
+  if (code?.type !== "element") return null;
+  const text = code.children.map((c) => (c.type === "text" ? c.value : "")).join("");
+  const classes = code.properties.className;
+  const language = Array.isArray(classes) ? String(classes[0] ?? "") : "";
+  const line = node?.properties.dataLine;
+  return (
+    <CodeBlock
+      code={text.replace(/\n$/, "")}
+      lang={language.replace(/^language-/, "")}
+      line={typeof line === "number" ? line : undefined}
+    />
+  );
+}
 
 function Link({
   href,
