@@ -93,8 +93,13 @@ export function noteTarget(href: string, fromDir: string): NoteTarget | null {
   return { path, line: line?.[1] ? Number(line[1]) : null };
 }
 
-/** Saves not yet on disk, by note path. Written synchronously if the page unloads. */
-const unsaved = new Map<string, string>();
+/** True when the tree has a note at the path. */
+export function noteExists(path: string): boolean {
+  return tree !== null && findEntry(tree.children, path)?.kind === "note";
+}
+
+/** Content not yet on disk, by note path. Written synchronously if the page unloads. */
+const unsaved = new Map<string, () => string>();
 /** The last save or load of each note, so they run in order. */
 const queues = new Map<string, Promise<unknown>>();
 
@@ -107,9 +112,13 @@ function enqueue<T>(path: string, task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** Records an edit that a debounced save will write, so an unload in between still writes it. */
-export function markUnsaved(path: string, content: string): void {
-  unsaved.set(path, content);
+/**
+ * Records an edit that a debounced save will write, so an unload in between still writes it.
+ * The content is read only then, as this runs on every key. Null: nothing is pending any more.
+ */
+export function markUnsaved(path: string, content: (() => string) | null): void {
+  if (content) unsaved.set(path, content);
+  else unsaved.delete(path);
 }
 
 function replaceWords(entries: NoteEntry[], path: string, words: number): NoteEntry[] {
@@ -135,10 +144,11 @@ export function saveNote(
   content: string,
   expectedBase?: string,
 ): Promise<WriteNoteResult> {
-  unsaved.set(path, content);
+  const pending = () => content;
+  unsaved.set(path, pending);
   return enqueue(path, async () => {
     const result = await window.prepair.writeNote(path, content, expectedBase);
-    if (unsaved.get(path) === content) unsaved.delete(path);
+    if (unsaved.get(path) === pending) unsaved.delete(path);
     if (!result.conflictPath && tree) {
       const words = playerWords(splitFrontmatter(content).body);
       const children = replaceWords(tree.children, path, words);
@@ -157,6 +167,6 @@ export function loadNote(path: string): Promise<string | null> {
 }
 
 window.addEventListener("beforeunload", () => {
-  for (const [path, content] of unsaved) window.prepair.saveNoteNow(path, content);
+  for (const [path, content] of unsaved) window.prepair.saveNoteNow(path, content());
   unsaved.clear();
 });

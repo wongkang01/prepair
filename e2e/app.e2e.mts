@@ -28,6 +28,19 @@
 // - Cmd T inside a textarea types a "t" or is lost, or N and T act without the menu:
 //   "Cmd T and the new-tab menu ...".
 //
+// Ways the note editor can fail ("a note is edited while it is formatted ..." unless named):
+// - The file is not the Markdown as typed: formatting leaks into it, a line break or a symbol
+//   is lost, or Windows line breaks turn into others.
+// - Text being typed is not formatted, or symbols show away from the cursor or not at it.
+// - Enter does not continue a list, or an empty item does not end it.
+// - A task box does not toggle, or toggles another line.
+// - Undo or redo does nothing, or undo takes back an edit made outside the app.
+// - An outside edit does not arrive, or moves the cursor.
+// - A table stays Markdown, or cannot be entered by keyboard.
+// - A Cmd click does not open a link, or a plain click does.
+// - Code shows uncoloured, or Copy gives other text than the code: the same test, in the editor
+//   and the read view.
+//
 // Ways Settings can fail, and the test that covers each ("Settings: ..." unless named):
 // - It does not open from the sidebar, or Esc or the close button leave it open.
 // - A name or character edited there does not reach this computer's identity.json or the sidebar.
@@ -98,7 +111,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { _electron, type ElectronApplication, type Page } from "playwright-core";
+import { _electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
 import type { Answer, OutcomeAnswer, PrepairApi } from "../src/shared/ipc";
 import type { PlayedAnswers } from "./answers";
 import { type LeetcodeStub, startLeetcodeStub } from "./leetcode-stub.mts";
@@ -1795,47 +1808,180 @@ test("a folder crumb turns the tab into a folder view that finds notes", async (
   assert.deepEqual(await tabNames(), ["hash-tracking.md", "Hash Tracking"]);
 });
 
+const noteEditor = () => sidebar().getByLabel("Note editor");
+const editorText = async () => (await noteEditor().textContent()) ?? "";
+
+/** Switches the open note between reading and editing. */
+async function noteMode(mode: "Read" | "Edit"): Promise<void> {
+  await sidebar().getByRole("button", { name: mode, exact: true }).click();
+  await (mode === "Edit" ? noteEditor() : sidebar().getByTestId("note-rendered")).waitFor();
+}
+
 test("note edits save, survive a tab switch and an edit made in another editor", async () => {
-  const source = sidebar().getByLabel("Note source");
-  await sidebar().getByRole("button", { name: "Source" }).click();
-  assert.equal(await source.inputValue(), seededBody);
+  const editor = noteEditor();
+  const read = sidebar().getByRole("button", { name: "Read", exact: true });
+  assert.equal(await read.getAttribute("aria-pressed"), "true", "a note opens to read");
+  await noteMode("Edit");
+  assert.equal(await read.getAttribute("aria-pressed"), "false");
 
   // Typing, then switching tabs at once, inside the 500 ms debounce: the edit still lands.
   const edited = `${seededBody}\nAppended before a tab switch.\n`;
-  await source.fill(edited);
+  await editor.fill(edited);
   await sidebar().getByRole("tab", { name: "Hash Tracking", exact: true }).click();
   await until("the edit on disk", () => disk(notePath) === seededFrontmatter + edited);
   await sidebar().getByRole("tab", { name: "hash-tracking.md" }).click();
-  assert.equal(await source.inputValue(), edited);
+  assert.match(await editorText(), /Appended before a tab switch/);
   await savedState("Saved");
 
   // Another editor changes the file while there are no unsaved edits: the tab shows it.
   const external = `${seededBody}\nWritten in another editor.\n`;
   writeFileSync(join(notesDir, notePath), seededFrontmatter + external);
-  await until("the external edit in the tab", async () => (await source.inputValue()) === external);
+  await until("the external edit in the tab", async () =>
+    /Written in another editor/.test(await editorText()),
+  );
+  assert.doesNotMatch(await editorText(), /Appended before/);
 
   // Another editor changes it while the player has unsaved edits: the player's edits win.
   const draft = `${seededBody}\nThe player's unsaved draft.\n`;
-  await source.fill(draft);
+  await editor.fill(draft);
   writeFileSync(join(notesDir, notePath), `${seededFrontmatter}${seededBody}\nA clash.\n`);
   await until("the draft on disk", () => disk(notePath) === seededFrontmatter + draft);
   await savedState("Saved");
-  assert.equal(await source.inputValue(), draft);
+  assert.match(await editorText(), /The player's unsaved draft/);
 
-  // Cmd T inside the textarea opens the menu and types nothing; Escape closes it.
-  await source.focus();
+  // Cmd T inside the editor opens the menu and types nothing; Escape closes it.
+  await editor.focus();
   await page.keyboard.press("Meta+t");
   await sidebar().getByRole("menu", { name: "New tab" }).waitFor();
   await page.keyboard.press("Escape");
   assert.equal(await sidebar().getByRole("menu").count(), 0);
-  assert.equal(await source.inputValue(), draft);
+  await page.waitForTimeout(600);
+  assert.equal(disk(notePath), seededFrontmatter + draft);
+});
 
-  // Back to the seeded body for the assistant, then rendered again.
-  await source.fill(seededBody);
-  await until("the seeded body on disk", () => disk(notePath) === seededFrontmatter + seededBody);
+test("a note is edited while it is formatted, and the file is the Markdown as typed", async () => {
+  const editor = noteEditor();
+  const body = () => disk(notePath).slice(seededFrontmatter.length);
+  const saved = (what: string, text: string) => until(what, () => body() === text);
+  const keys = page.keyboard;
+  /** The line of the editor that shows the text. */
+  const lineWith = (text: string | RegExp) => editor.locator(".cm-line", { hasText: text });
+  const shows = (text: string) =>
+    until(`a line that reads ${text}`, async () =>
+      (await lineWith(text).allInnerTexts()).includes(text),
+    );
+  /** The text of the line the cursor is on. */
+  const cursorLine = () =>
+    page.evaluate(() => {
+      const at = getSelection()?.anchorNode;
+      const element = at instanceof Element ? at : at?.parentElement;
+      return element?.closest(".cm-line")?.textContent ?? null;
+    });
+  const colour = (root: Locator, text: string) =>
+    root
+      .getByText(text, { exact: true })
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+
+  // Typed a key at a time: each line is formatted at once, with its symbols only while the
+  // cursor is on it.
+  await editor.press("Meta+a");
+  await keys.press("Backspace");
+  await keys.type("# Typed");
+  await shows("# Typed");
+  assert.equal(await lineWith("# Typed").evaluate((el) => getComputedStyle(el).fontSize), "22px");
+  await keys.type("\n\nSome **bold** and `code`.");
+  await shows("Typed");
+  await shows("Some **bold** and `code`.");
+  const bold = editor.getByText("bold", { exact: true });
+  assert.equal(await bold.evaluate((el) => getComputedStyle(el).fontWeight), "700");
+  // Enter continues the list, and ends it on an empty item.
+  await keys.type("\n\n- [ ] first\nsecond\n\n");
+  await shows("Some bold and code.");
+  await keys.type("\n```python\ndef f(x):\nreturn x\n```\n\n[site](https://example.com/)\n");
+  const typed =
+    "# Typed\n\nSome **bold** and `code`.\n\n- [ ] first\n- [ ] second\n\n" +
+    "```python\ndef f(x):\n    return x\n```\n\n[site](https://example.com/)\n";
+  await saved("the typed Markdown on disk", typed);
   await savedState("Saved");
-  await capture("sidebar-note-source");
-  await sidebar().getByRole("button", { name: "Source" }).click();
+  assert.equal(await editor.getByText("```").count(), 0, "the fences are hidden");
+  assert.equal(await colour(editor, "def"), "rgb(138, 47, 184)");
+  await capture("sidebar-note-edit");
+
+  // A box toggles its own line, and undo and redo work on it.
+  const boxes = editor.getByRole("checkbox");
+  await boxes.nth(1).click();
+  const ticked = typed.replace("- [ ] second", "- [x] second");
+  await saved("the box ticked on disk", ticked);
+  await editor.press("Meta+z");
+  await saved("the tick undone", typed);
+  assert.equal(await boxes.nth(1).isChecked(), false);
+  await editor.press("Meta+Shift+z");
+  await saved("the tick redone", ticked);
+
+  // A link opens on Cmd click only.
+  const opened = () => app.evaluate(() => Reflect.get(globalThis, "openedUrls") as string[]);
+  const before = (await opened()).length;
+  const link = editor.getByText("site", { exact: true });
+  await link.click();
+  await shows("[site](https://example.com/)");
+  await link.click({ modifiers: ["Meta"] });
+  await until("the link to open", async () => (await opened()).length === before + 1);
+
+  // An edit made outside arrives with the cursor where it was, and undo does not take it back.
+  await bold.click();
+  await savedState("Saved");
+  const outside = `Outside line.\n\n${ticked}`;
+  writeFileSync(join(notesDir, notePath), seededFrontmatter + outside);
+  await shows("Outside line.");
+  assert.equal(await cursorLine(), "Some **bold** and `code`.");
+  await editor.press("Meta+z");
+  await saved("only the tick undone", `Outside line.\n\n${typed}`);
+
+  // Windows line breaks stay as they are.
+  writeFileSync(join(notesDir, notePath), `${seededFrontmatter}one\r\n\r\ntwo\r\n`);
+  await shows("two");
+  await lineWith("two").click();
+  await keys.press("End");
+  await keys.type("!\nthree");
+  await saved("the same line breaks", "one\r\n\r\ntwo!\r\nthree\r\n");
+
+  // A table is drawn until the cursor is in it, which the arrow keys can do.
+  await savedState("Saved");
+  writeFileSync(join(notesDir, notePath), seededFrontmatter + seededBody);
+  await shows(
+    'My mnemonic for this pattern is "lantern ledger": the set is a ledger of every value already seen.',
+  );
+  const table = editor.getByRole("table");
+  assert.equal(await table.getByRole("row").count(), 3);
+  await lineWith("Intersection of Two Arrays").click();
+  await keys.press("ArrowDown");
+  await keys.press("ArrowDown");
+  await shows("| Structure | Lookup |");
+  assert.equal(await table.count(), 0);
+  await lineWith("Intersection of Two Arrays").click();
+  await table.waitFor();
+  await savedState("Saved");
+  await capture("sidebar-note-edit-table");
+
+  // Code is coloured and copied in both views. The copy is recorded, to leave the clipboard be.
+  await page.evaluate(() => {
+    const copied: string[] = [];
+    Reflect.set(window, "copied", copied);
+    navigator.clipboard.writeText = async (text) => void copied.push(text);
+  });
+  await editor.getByRole("button", { name: "Copy code" }).click();
+  await noteMode("Read");
+  const rendered = sidebar().getByTestId("note-rendered");
+  assert.equal(await colour(rendered.locator("pre"), "set"), "rgb(67, 87, 214)");
+  await rendered.getByRole("button", { name: "Copy code" }).click();
+  await rendered.getByRole("button", { name: "Copied" }).waitFor();
+  await rendered.getByRole("button", { name: "Copy code" }).waitFor();
+  assert.deepEqual(await page.evaluate(() => Reflect.get(window, "copied")), [
+    "seen = set()",
+    "seen = set()",
+  ]);
+  assert.equal(body(), seededBody);
 });
 
 test("Cmd T and the new-tab menu open notes and threads; tabs close and stay per page", async () => {
@@ -1865,7 +2011,8 @@ test("Cmd T and the new-tab menu open notes and threads; tabs close and stay per
   await sidebar().getByLabel("New note name").fill("My Scratch Note");
   await capture("sidebar-new-note");
   await page.keyboard.press("Enter");
-  await sidebar().getByLabel("Note source").waitFor();
+  // A new note opens to edit, with the cursor after its title.
+  await noteEditor().waitFor();
   assert.deepEqual(await tabNames(), [
     "hash-tracking.md",
     "Hash Tracking",
@@ -2125,9 +2272,9 @@ test("the app saves a pending note edit as it closes", async () => {
   await page.getByRole("button", { name: /Hash Tracking/ }).click();
   await heading("Hash Tracking");
   await resetSidebar();
-  await sidebar().getByRole("button", { name: "Source" }).click();
+  await noteMode("Edit");
   const closing = `${seededBody}\nTyped just before quitting.\n`;
-  await sidebar().getByLabel("Note source").fill(closing);
+  await noteEditor().fill(closing);
   // Well inside the 500 ms debounce.
   await app.close();
   assert.equal(disk(notePath), seededFrontmatter + closing);

@@ -13,7 +13,7 @@ export interface NoteTab {
   /** The note shown, or null for a tab that was opened to pick or create a note. */
   path: string | null;
   folder: { path: string; naming: boolean } | null;
-  mode: "rendered" | "source";
+  mode: "read" | "edit";
   /** A line to scroll to, from a cited link. */
   line: number | null;
   /** Bumped on each open at a line, so the same line scrolls into view again. */
@@ -136,7 +136,7 @@ export function setWidth(width: number): void {
 }
 
 export function noteTab(path: string | null, line: number | null = null): NoteTab {
-  return { kind: "note", id: tabId(), path, folder: null, mode: "rendered", line, reveal: 0 };
+  return { kind: "note", id: tabId(), path, folder: null, mode: "read", line, reveal: 0 };
 }
 
 export function threadTab(phase: AssistantPhase, title: string): ThreadTab {
@@ -188,7 +188,7 @@ export function openNote(key: string, path: string, line: number | null = null):
   }
   const tabs = page.tabs.map((t) =>
     t.id === open.id && t.kind === "note"
-      ? { ...t, folder: null, line, reveal: t.reveal + 1, mode: line ? "rendered" : t.mode }
+      ? { ...t, folder: null, line, reveal: t.reveal + 1, mode: line ? "read" : t.mode }
       : t,
   );
   setPage(key, { ...page, tabs, active: open.id });

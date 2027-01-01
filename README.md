@@ -76,6 +76,22 @@ Solo players also play through the screens by clicking: Setup's placement offer,
 Answers too long to type are saved through IPC and the screen is reloaded, then each part is locked in by clicking.
 It writes a numbered screenshot of each state, named after the mock state it matches (`design/mocks/games/screenshots/b-*.png`), to the same folder.
 
+## Notes in the sidebar
+
+A note tab (`components/Note.tsx`) opens to read; the eye and the pencil in its header switch between reading and editing, and a new note opens to edit.
+An edit is saved 500 ms after the last key, and when the tab, the page or the window closes.
+
+The read view (`components/Markdown.tsx`) also shows assistant replies and the partner's notes.
+Its code blocks (`components/CodeBlock.tsx`) have their language, a copy button and syntax colours.
+
+The editor (`components/NoteEditor.tsx`, loaded with the first edit) is CodeMirror with the Markdown itself as its document, so the file is always exactly what was typed, and a file with Windows line breaks keeps them.
+`live-markdown.ts` makes it look like the read view with decorations: it hides the Markdown symbols except on the lines the cursor or selection is on, and draws bullets, task boxes, code block headers and tables in place of their Markdown.
+It decorates only the lines on screen, and a key renders no React component and does not read the text, so typing takes about as long in a 500 KB note as in a small one.
+Keep it that way: no work per key that grows with the note.
+
+`highlight.ts` colours code in both, from the same CodeMirror grammars (`languages.ts`) with the `--hl-*` colours of `tokens.css`.
+A grammar loads when a fence first names its language; until then, and for a language it does not know, the code shows plain.
+
 ## Drill engine
 
 `src/drill-host` makes every drill, exercise and question of a content file playable.

@@ -194,8 +194,8 @@ function localIdentity(player: Player): { name: string; character: string } {
   return JSON.parse(readFileSync(join(player.userData, "identity.json"), "utf8"));
 }
 
-/** Opens the Hash Tracking note's source in the right sidebar of its subconcept page. */
-async function openHashNoteSource(player: Player): Promise<Locator> {
+/** Opens the Hash Tracking note's editor in the right sidebar of its subconcept page. */
+async function openHashNoteEditor(player: Player): Promise<Locator> {
   const page = pageOf(player);
   await nav(player, "Ladder");
   await page.getByRole("button", { name: "Hash Tracking" }).first().click();
@@ -203,8 +203,10 @@ async function openHashNoteSource(player: Player): Promise<Locator> {
   const open = side(player).getByRole("button", { name: "Open sidebar" });
   if (await open.count()) await open.click();
   await side(player).getByRole("tab", { name: "hash-tracking.md" }).click();
-  await side(player).getByRole("button", { name: "Source" }).click();
-  return side(player).getByLabel("Note source");
+  await side(player).getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = side(player).getByLabel("Note editor");
+  await editor.waitFor();
+  return editor;
 }
 
 before(async () => {
@@ -406,8 +408,8 @@ test("the partner's notes open read only from the sidebar", async () => {
     "Pia's note in Quin's reader",
     60_000,
   );
-  assert.equal(await side(Q).getByLabel("Note source").count(), 0, "no editor");
-  assert.equal(await side(Q).getByRole("button", { name: "Source" }).count(), 0);
+  assert.equal(await side(Q).getByLabel("Note editor").count(), 0, "no editor");
+  assert.equal(await side(Q).getByRole("button", { name: "Edit", exact: true }).count(), 0);
   await capture(Q, "partner-note");
 });
 
@@ -459,8 +461,9 @@ test("conflict copies and notes too large to sync are marked", async () => {
 
 test("the active computer: cover, takeover, switch back, and the account's name everywhere", async () => {
   // Pia types into a note on her laptop, the active computer.
-  const source = await openHashNoteSource(P);
-  const typed = `${await source.inputValue()}\nTyped on the laptop just before the switch.\n`;
+  const editor = await openHashNoteEditor(P);
+  const note = readFileSync(join(notesFolderOf(P), HASH_NOTE), "utf8");
+  const typed = `${note.replace(/^---\n[\s\S]*?\n---\n/, "")}\nTyped on the laptop just before the switch.\n`;
 
   // Her desk computer, set up locally as "Somebody", signs in: it starts inactive, under the
   // cover, and shows the account's name, not its own.
@@ -492,7 +495,7 @@ test("the active computer: cover, takeover, switch back, and the account's name 
   await capture(P2, "inactive-on-start");
 
   // The edit lands on the laptop's note, then the desk takes over at once.
-  await source.fill(typed);
+  await editor.fill(typed);
   await action.click();
   await coverIn(P, "handing-off");
   await capture(P, "handing-off");
@@ -510,7 +513,7 @@ test("the active computer: cover, takeover, switch back, and the account's name 
     "the laptop's last edit on the desk",
   );
   // Under the cover the laptop kept its open note and the text in it.
-  assert.equal(await source.inputValue(), typed);
+  assert.match((await editor.textContent()) ?? "", /just before the switch/);
   // Skipping placement in the laptop's setup declined it for the account: the desk offers none.
   await untilCondition(async () => {
     const ranked = await desk.evaluate(() => window.prepair.getRanked());
@@ -556,7 +559,7 @@ test("the active computer: cover, takeover, switch back, and the account's name 
   await cover(P).getByRole("button", { name: "Use this computer" }).click();
   await cover(P).waitFor({ state: "detached", timeout: 30_000 });
   assert.equal(await coverIn(P2, "inactive"), "prepair is active on Laptop");
-  assert.equal(await source.inputValue(), typed);
+  assert.match((await editor.textContent()) ?? "", /just before the switch/);
   await capture(P, "switched-back");
   // The desk's LeetCode username reached the laptop.
   await openSettingsOn(P, "LeetCode");
