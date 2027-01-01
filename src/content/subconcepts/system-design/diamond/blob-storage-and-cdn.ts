@@ -958,66 +958,6 @@ export default {
         "For the manager's photo, a short expiry on a fixed key is accepted with a note that it costs more trips to the origin.",
       ],
     },
-    {
-      id: "spot-object-storage",
-      type: "trigger",
-      title: "Eight unlabelled requirements",
-      subskills: ["bytes-and-metadata", "multipart", "cdn"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Name the building block it calls for and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Climbers post images or video of their routes, and a clip can run to 300 MB.",
-          answer: "Object storage for the bytes, with the details in the database",
-          subconcept: "system-design.building-blocks.blob-storage-and-cdn",
-          why: '"Images or video" of that size are files, not rows.',
-        },
-        {
-          text: "Architects share large files, building models of up to 8 GB, with their clients.",
-          answer: "Object storage for the bytes, with the details in the database",
-          subconcept: "system-design.building-blocks.blob-storage-and-cdn",
-          why: '"Large files": the bytes go straight to an object store, through signed URLs and in parts.',
-        },
-        {
-          text: "Engineers upload inspection reports from sites where the signal comes and goes, and an upload must resume where it stopped.",
-          answer: "Multipart upload that tracks which parts arrived",
-          subconcept: "system-design.building-blocks.blob-storage-and-cdn",
-          why: '"Upload" with "resume": parts acknowledged one by one, and only the missing ones sent again.',
-        },
-        {
-          text: "Our course videos are watched by users around the world, and viewers in Asia wait seconds for playback to start.",
-          answer: "A CDN in front of the object store",
-          subconcept: "system-design.building-blocks.blob-storage-and-cdn",
-          why: '"Users around the world" waiting on distance: serve from edges near them.',
-        },
-        {
-          text: "The same data is requested again and again: every visitor loads the same top-ten list, and the database is struggling.",
-          answer: "A cache",
-          subconcept: "system-design.core-concepts.caching",
-          why: "Repeated reads of a small value from the database, which SD-D2.1 covers.",
-        },
-        {
-          text: "The product reviews table no longer fits on one database server: too much data for one machine.",
-          answer: "Sharding",
-          subconcept: "system-design.core-concepts.sharding",
-          why: "Rows, not files, outgrowing one database, which SD-D2.3 covers.",
-        },
-        {
-          text: "Making three resolutions of each uploaded video takes too long to do in the request.",
-          answer: "A queue and background workers",
-          subconcept: "system-design.building-blocks.queues-and-streams",
-          why: "The bytes are already stored; the slow part is work that can leave the request, which SD-D3.2 covers.",
-        },
-        {
-          text: "Profiles are served across regions, and a user who edits theirs must see the edit straight away.",
-          answer: "Replication with read-your-own-writes",
-          subconcept: "system-design.core-concepts.replication-and-cap",
-          why: '"Across regions" with a consistency need on small rows, which SD-D2.2 covers.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

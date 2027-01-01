@@ -6,14 +6,7 @@ import { contentPath, type Subconcept } from "../../src/content/schema";
 import { readCurriculum } from "./curriculum";
 import { calcChecks, executionChecks, type Failure } from "./execution";
 import { contentFiles, type Loaded, loadContent, ROOT } from "./load";
-import {
-  authoringChecks,
-  inV1,
-  linkAgreement,
-  mapEntries,
-  repeatedStatements,
-  ruleChecks,
-} from "./rules";
+import { authoringChecks, inV1, linkAgreement, mapEntries, ruleChecks } from "./rules";
 
 const started = performance.now();
 const args = process.argv.slice(2);
@@ -29,12 +22,8 @@ const loaded = new Map<string, Loaded>(
 );
 // Every subconcept by id, for the checks that compare files with each other. A file named on
 // the command line stands in for the tree's file with the same id.
-const byId = new Map<string, { file: string; subconcept: Subconcept }>();
-for (const [file, l] of loaded) {
-  if (l.ok) byId.set(l.subconcept.id, { file, subconcept: l.subconcept });
-}
-const all = new Map([...byId].map(([id, { subconcept }]) => [id, subconcept]));
-const repeated = repeatedStatements([...byId.values()]);
+const all = new Map<string, Subconcept>();
+for (const l of loaded.values()) if (l.ok) all.set(l.subconcept.id, l.subconcept);
 
 async function checkFile(file: string): Promise<Failure[]> {
   const l = loaded.get(file);
@@ -43,7 +32,7 @@ async function checkFile(file: string): Promise<Failure[]> {
   const s = l.subconcept;
   try {
     const failures = ruleChecks(s, file, map, outlines);
-    failures.push(...authoringChecks(s), ...linkAgreement(s, all), ...(repeated.get(file) ?? []));
+    failures.push(...authoringChecks(s), ...linkAgreement(s, all));
     failures.push(...(await (s.track === "dsa" ? executionChecks(s) : calcChecks(s))));
     return failures;
   } catch (e) {

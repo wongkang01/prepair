@@ -47,7 +47,6 @@
 // 15. Predict follow-ups: copying the change a question quotes is not a prediction; outcome
 //     follow-ups take an outcome; an edit cannot replace a line with more than three lines over
 //     the recorded change, and the limit on screen is the one marked by.
-// 16. Trigger words: pasting the statement back is not naming the deciding words.
 // 17. Multiple choice: options reach the page in a fresh random order; answers are option texts.
 // 18. Scratch runs: refused for a trace or predict item before an attempt; a new run cancels the
 //     one before; scratch runs never wait behind marking or hold it up; cancel works.
@@ -88,13 +87,15 @@
 //
 // Ways a placement probe sized to its time can go wrong (0.2.4), exercised below:
 // 30. For any tier of either track and any seed: the items drawn are estimated to take more than
-//     the share of the probe's time they may fill; a probe lacks a trace, a trigger or its one
-//     coding item, or has an oral defence; its parts are not traces, then triggers, then the
-//     coding item; the same seed draws other items the second time; a tier's probe is shorter
+//     the share of the probe's time they may fill; a probe lacks a trace or its one
+//     coding item, or has an oral defence; its parts are not traces, then scenarios, then the
+//     coding item; it has more parts than the server takes (20); the same seed draws other items the second time; a tier's probe is shorter
 //     than the one below it, or a longer probe holds no more estimated work.
 //
 // 56. A scenario drill in a game: it is drawn as the coding problem (the pool spaced reviews
-//     draw on too), or is never drawn in the slot it shares with trigger drills.
+//     draw on too); a tier with three or more never draws one of them, or a tier with fewer
+//     serves the same one in every game; a place with no scenario to fill it stays empty instead
+//     of holding a trace; the score's shares do not add up once traces stand in for scenarios.
 //
 // Ways the marking of answer tables can go wrong, each exercised below:
 // 31. A right value is rejected for how it is written: a zero added or missing (`2.50`, `.8`),
@@ -176,12 +177,7 @@ import {
   PLACEMENT_FILL,
   planGame,
 } from "../src/drill-host/game";
-import {
-  asksForWords,
-  type ContentItem,
-  contentItems,
-  decidingPhrases,
-} from "../src/drill-host/items";
+import { type ContentItem, contentItems } from "../src/drill-host/items";
 import { AttemptLog, type AttemptRecord } from "../src/drill-host/log";
 import { typedOutput } from "../src/drill-host/mark";
 import { PythonPool } from "../src/drill-host/pool";
@@ -194,7 +190,7 @@ import type {
   JudgeRequest,
   RunOutput,
 } from "../src/drill-host/types";
-import { PLACEMENT_MINUTES, PLACEMENT_TIERS } from "../src/shared/ladder";
+import { GAMES, PLACEMENT_MINUTES, PLACEMENT_TIERS } from "../src/shared/ladder";
 import {
   looseCell,
   looseOutput,
@@ -1258,65 +1254,6 @@ describe("failure modes from the review", () => {
     );
   });
 
-  test("16. trigger words", async () => {
-    let asked = 0;
-    let right = 0;
-    let rejectedWithFeedback = 0;
-    let sampleOk = false;
-    for (const { s, item } of allItems("trigger")) {
-      if (!asksForWords(item.prompt)) continue;
-      const r = await fresh.submit({
-        subconceptId: s.id,
-        ref: item.ref,
-        answer: {
-          kind: "trigger",
-          statements: item.statements.map((st) => ({ choice: st.answer, words: st.text })),
-        },
-        durationMs: 0,
-      });
-      item.statements.forEach((st, i) => {
-        if (decidingPhrases(st).length === 0) return;
-        asked += 1;
-        const part = r.parts.find((p) => p.id === `statement-${i + 1}.words`);
-        if (part?.mark === "right") right += 1;
-        else if (part?.mark === "wrong" && part.feedback) rejectedWithFeedback += 1;
-      });
-      // Confirm on one real item that naming the deciding words passes where pasting fails.
-      if (!sampleOk) {
-        const longIdx = item.statements.findIndex(
-          (st) => decidingPhrases(st).length > 0 && st.text.split(/\s+/).length >= 12,
-        );
-        const st = longIdx >= 0 ? item.statements[longIdx] : undefined;
-        if (st) {
-          const phrase = decidingPhrases(st)[0] ?? "";
-          const named = await fresh.submit({
-            subconceptId: s.id,
-            ref: item.ref,
-            answer: {
-              kind: "trigger",
-              statements: item.statements.map((cur, idx) => ({
-                choice: cur.answer,
-                words: idx === longIdx ? phrase : "",
-              })),
-            },
-            durationMs: 0,
-          });
-          const pastedMark = r.parts.find((p) => p.id === `statement-${longIdx + 1}.words`)?.mark;
-          const namedMark = named.parts.find(
-            (p) => p.id === `statement-${longIdx + 1}.words`,
-          )?.mark;
-          sampleOk = pastedMark === "wrong" && namedMark === "right";
-        }
-      }
-    }
-    mode(
-      "trigger words",
-      "pasting the statement back almost never passes and gets feedback, while naming the deciding words passes",
-      `pasted statements right ${right}/${asked}; wrong with feedback ${rejectedWithFeedback}; sample named vs pasted ok ${sampleOk}`,
-      asked > 500 && right <= 5 && rejectedWithFeedback === asked - right && sampleOk,
-    );
-  });
-
   test("17. multiple-choice order", async () => {
     const items = allItems("multipleChoice");
     const at = new Map<number, number>();
@@ -2193,43 +2130,6 @@ describe("failure modes from the review", () => {
       "right wrong",
     );
 
-    // Trigger words: a plural typed singular still names the deciding word.
-    const plural = allItems("trigger").flatMap(({ s, item }) =>
-      asksForWords(item.prompt)
-        ? item.statements.flatMap((st, i) => {
-            const phrase = decidingPhrases(st).find((p) =>
-              /^[a-z]{4,}s$/i.test(p.split(" ").at(-1) ?? ""),
-            );
-            return phrase ? [{ s, item, i, phrase }] : [];
-          })
-        : [],
-    )[0];
-    if (!plural) throw new Error("no trigger statement has a plural deciding word");
-    const words = [plural.phrase.replace(/s$/, ""), "xylophone quartz"];
-    const triggers = await Promise.all(
-      words.map((w) =>
-        fresh.submit({
-          subconceptId: plural.s.id,
-          ref: plural.item.ref,
-          answer: {
-            kind: "trigger",
-            statements: plural.item.statements.map((st, i) => ({
-              choice: st.answer,
-              words: i === plural.i ? w : "",
-            })),
-          },
-          durationMs: 0,
-        }),
-      ),
-    );
-    check(
-      `deciding words "${words[0]}" for "${plural.phrase}"`,
-      triggers
-        .map((r) => r.parts.find((p) => p.id === `statement-${plural.i + 1}.words`)?.mark)
-        .join(" "),
-      "right wrong",
-    );
-
     mode(
       "variations of a right answer",
       "the report's two answers are right, the output note shows on its own part only, and near misses, the mistakes items teach and wrong values in a right form stay wrong",
@@ -2612,7 +2512,8 @@ describe("placement probes", () => {
             continue;
           }
           const order = plan.parts.map((part) => part.category).join(",");
-          if (!/^(trace,)+(trigger,)+coding$/.test(order)) problems.push(`${where}: ${order}`);
+          if (!/^(trace,)+(trigger,)*coding$/.test(order)) problems.push(`${where}: ${order}`);
+          if (plan.parts.length > 20) problems.push(`${where}: ${plan.parts.length} parts`);
           const seconds = plan.items.reduce((n, c) => n + (c ? itemSeconds(c.item) : 0), 0);
           if (seconds > most) problems.push(`${where}: ${Math.round(seconds)} s of ${most} s`);
           const again = planGame("placement", track, tier, seed, all);
@@ -2632,62 +2533,69 @@ describe("placement probes", () => {
         below = { minutes, work };
         const [[common = "none"] = []] = [...shapes].sort((a, b) => b[1] - a[1]);
         seen.push(
-          `${track} ${tier} ${minutes} min, about ${(work / 60).toFixed(1)} min of work, most often ${common} (trace/trigger/coding)`,
+          `${track} ${tier} ${minutes} min, about ${(work / 60).toFixed(1)} min of work, most often ${common} (trace/scenario/coding)`,
         );
       }
     }
     mode(
       "probe sizes",
-      `over ${SEEDS} seeds a tier, a probe's items fill at most ${PLACEMENT_FILL * 100}% of its time, with a trace, a trigger and one coding item, the same for the same seed, and more work in a longer probe`,
+      `over ${SEEDS} seeds a tier, a probe's items fill at most ${PLACEMENT_FILL * 100}% of its time, with a trace and one coding item, the same for the same seed, and more work in a longer probe`,
       problems.length > 0 ? problems.slice(0, 10).join("; ") : seen.join("; "),
       problems.length === 0,
     );
     expect(problems).toEqual([]);
   });
 
-  test("56. scenario drills are drawn in the trigger slot only", () => {
+  test("56. scenario drills in games", () => {
     const all = [...subconcepts.values()].map((entry) => entry.subconcept);
     const key = (c: Candidate) => `${c.subconcept.code} ${c.item.ref.id}`;
     const isScenario = (c: Candidate) => c.item.kind === "code" && c.item.scenario;
     const problems: string[] = [];
-    const shares: string[] = [];
+    const seen: string[] = [];
     for (const tier of PLACEMENT_TIERS.dsa) {
-      const pool = candidates(all.filter((s) => s.track === "dsa" && s.tier === tier));
-      const unseen = new Set(pool.filter(isScenario).map(key));
-      const total = unseen.size;
-      const drawn = { trigger: 0, scenario: 0 };
+      const own = candidates(all.filter((s) => s.track === "dsa" && s.tier === tier));
+      const scenarios = new Set(own.filter(isScenario).map(key));
+      const enough = scenarios.size >= 3;
+      const drawn = new Set<string>();
       for (const kind of ["placement", "promotion", "defence"] as const) {
         // Only probes must show every scenario; the other games draw on far larger pools.
         for (let seed = 1; seed <= (kind === "placement" ? 300 : 40); seed++) {
           const plan = planGame(kind, "dsa", tier, seed, all);
+          const where = `${kind} ${tier} seed ${seed}`;
           if (!plan.ok) {
-            problems.push(`${kind} ${tier} seed ${seed}: ${plan.why}`);
+            problems.push(`${where}: ${plan.why}`);
             continue;
+          }
+          const total = plan.parts.reduce((sum, part) => sum + part.weight, 0);
+          if (Math.abs(total - (kind === "placement" ? 80 : 100)) > 1e-6) {
+            problems.push(`${where}: the shares add up to ${total}`);
+          }
+          if (kind !== "placement") {
+            const { trace, trigger, coding } = GAMES[kind];
+            const held = plan.parts.filter((part) => part.category !== "defence").length;
+            if (held !== trace + trigger + coding) problems.push(`${where}: ${held} parts`);
           }
           plan.parts.forEach((part, i) => {
             const c = plan.items[i];
             if (!c) return;
-            if (isScenario(c) && part.category !== "trigger") {
-              problems.push(`${kind} ${tier} seed ${seed}: ${key(c)} is the ${part.category} part`);
+            if (isScenario(c) !== (part.category === "trigger")) {
+              problems.push(`${where}: ${key(c)} is the ${part.category} part`);
             }
-            if (kind !== "placement" || part.category !== "trigger") return;
-            drawn.trigger += 1;
-            if (!isScenario(c)) return;
-            drawn.scenario += 1;
-            unseen.delete(key(c));
+            if (!scenarios.has(key(c))) return;
+            if (kind === "placement") drawn.add(key(c));
+            if (!enough) problems.push(`${where}: ${key(c)}, one of only ${scenarios.size}`);
           });
         }
       }
-      if (unseen.size > 0) problems.push(`no ${tier} probe drew ${[...unseen].join(", ")}`);
-      if (total > 0) {
-        const share = Math.round((100 * drawn.scenario) / drawn.trigger);
-        shares.push(`${tier} ${total} scenario drills, ${share}% of a probe's trigger slots`);
+      if (enough && drawn.size < scenarios.size) {
+        problems.push(`${tier} probes drew ${drawn.size} of ${scenarios.size} scenarios`);
       }
+      seen.push(`${tier} ${scenarios.size} scenarios, ${drawn.size} drawn by its probes`);
     }
     mode(
       "scenario drills in games",
-      "every scenario drill is drawn by its tier's probes, always as a trigger part and never as the coding problem",
-      problems.length > 0 ? problems.slice(0, 10).join("; ") : shares.join("; "),
+      "a tier with three or more scenario drills draws them all, one with fewer uses traces in their place, no game is short of a part, and the shares add up",
+      problems.length > 0 ? problems.slice(0, 10).join("; ") : seen.join("; "),
       problems.length === 0,
     );
     expect(problems).toEqual([]);

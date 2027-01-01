@@ -686,60 +686,6 @@ export default {
         "A sum that is too big must lose its largest value, and a sum that is too small must lose its smallest.",
       ],
     },
-    {
-      id: "ends-or-lookup",
-      type: "trigger",
-      title: "Both ends or a lookup",
-      subskills: ["needs-sorted", "ends-and-condition"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Parcel weights are listed sorted from lightest to heaviest. Say whether some pair of parcels weighs exactly 30 kg together.",
-          answer: "Converging pointers",
-          subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Sorted" together with "pair": the sum of the two ends says which end to move.',
-        },
-        {
-          text: "A puzzle board shows a row of number tiles, some of them blank. Say whether the row is a palindrome when blank tiles are ignored.",
-          answer: "Converging pointers",
-          subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Palindrome": compare the two ends and move both inward, stepping past blanks.',
-        },
-        {
-          text: "A music app stores a playlist as a list. Reverse it in place, without making a second list.",
-          answer: "Converging pointers",
-          subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Reverse it in place": swap the two ends and move both inward.',
-        },
-        {
-          text: "Parcels sit on a belt sorted by weight, and a robot can only pick from both ends of the belt. Pack them two to a crate under a weight limit, using as few crates as possible.",
-          answer: "Converging pointers",
-          subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"From both ends" on sorted input: the heaviest parcel left either shares a crate with the lightest or goes alone.',
-        },
-        {
-          text: "Receipts are listed in the order they were printed. Find a pair with difference equal to an overcharge, and return the indices of both receipts.",
-          answer: "Complement and index lookup",
-          subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Pair with difference" on unsorted input, and "return the indices": sorting would lose the positions, so a value-to-index dictionary, DSA-G2.3.',
-        },
-        {
-          text: "A chat filter must remove all occurrences of a banned word from a list of words, in place.",
-          answer: "Read and write pointers",
-          subconcept: "dsa.two-pointers.read-and-write-pointers",
-          why: '"Remove all occurrences" and "in place": both pointers move the same way, one reading and one writing, DSA-G3.2.',
-        },
-        {
-          text: "From a list of parcel weights, find three numbers that sum to exactly 50 kg.",
-          answer: "Sorting and sort-first problems",
-          subconcept: "dsa.recursion.divide-and-conquer-sorting",
-          why: '"Three numbers that sum to" needs a sort first and a converging search inside a loop, DSA-P1.2.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

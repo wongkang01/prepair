@@ -793,66 +793,6 @@ export default {
         },
       ],
     },
-    {
-      id: "pick-the-algorithm",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["choose-algorithm", "redefine-distance"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Each relay in a network forwards a signal along one-way links with their own delays. Choose the relay to start from so that the minimum time for a signal to reach every node is as small as possible.",
-          answer: "Weighted shortest paths",
-          subconcept: "dsa.graphs.weighted-shortest-paths",
-          why: '"Minimum time for a signal to reach every node" with different non-negative delays: Dijkstra from each candidate relay.',
-        },
-        {
-          text: "A delivery van may make at most 3 stops before it must charge. List every depot it can reach that way, with the lowest toll to each.",
-          answer: "Weighted shortest paths",
-          subconcept: "dsa.graphs.weighted-shortest-paths",
-          why: '"At most 3 stops" limits the number of edges, so Bellman-Ford with one round per edge allowed, each read from a copy. Count the rounds from the stops with care.',
-        },
-        {
-          text: "A hiking map gives the climb of each trail. Pick a route between two huts that will minimise the largest step up.",
-          answer: "Weighted shortest paths",
-          subconcept: "dsa.graphs.weighted-shortest-paths",
-          why: '"Minimise the largest step": Dijkstra with max in place of plus.',
-        },
-        {
-          text: "Some currency exchanges pay a bonus, recorded as a negative fee. Find the cheapest route from pounds to yen.",
-          answer: "Weighted shortest paths",
-          subconcept: "dsa.graphs.weighted-shortest-paths",
-          why: '"Cheapest route" with a negative fee is a negative edge, so Bellman-Ford, not Dijkstra.',
-        },
-        {
-          text: "Every hop between two stations is one move. Find the minimum number of moves from Ashford to Brill.",
-          answer: "Graph traversal and connectivity",
-          subconcept: "dsa.graphs.adjacency-list-traversal",
-          why: '"Minimum number of moves" when every hop costs the same is breadth-first search, DSA-M1.1. A heap would add a log factor for nothing.',
-        },
-        {
-          text: "A banquet menu lists, for each dish, the sauces and stocks it depends on, and each takes some minutes to make. Give a cooking order that works.",
-          answer: "Topological sort",
-          subconcept: "dsa.graphs.topological-sort",
-          why: '"Depends on" asks for an order, DSA-M1.2. The minutes do not change the order.',
-        },
-        {
-          text: "A word game scores each guess by the minimum edits to turn one string into another, inserting, deleting or changing one letter at a time.",
-          answer: "Two-dimensional DP",
-          subconcept: "dsa.dynamic-programming.grid-dp",
-          why: '"Minimum edits to turn one string into another" is a table over prefixes of the two words, DSA-M3.2. Each cell reads three fixed neighbours, so no heap is needed.',
-        },
-        {
-          text: "Several queues of orders are each sorted by time. Merge k sorted queues into one stream in time order.",
-          answer: "Heap scheduling and k-way merge",
-          subconcept: "dsa.heaps.heap-scheduling-and-k-way-merge",
-          why: '"Merge k sorted" is a heap of the head of each queue, DSA-M7.1. There is no graph.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

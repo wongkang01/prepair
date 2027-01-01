@@ -1457,15 +1457,6 @@ button.cl {
 .drill details.changed[open] summary {
   margin-bottom: var(--s6);
 }
-/* A trigger's pattern and its deciding words share a row where the pane has the width. */
-.drill .pickrow {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--s8);
-}
-.drill .pickrow select {
-  width: 100%;
-}
 .drill .options {
   display: grid;
 }

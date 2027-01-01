@@ -35,7 +35,7 @@
 //   computers".
 // - Probe size by tier (0.2.4): a probe runs for another time than its tier's (12 minutes at
 //   Bronze, 15 at Silver, up to 30 at Master); the work drawn is estimated to take longer than
-//   that time; a probe lacks a trace, a trigger or its one coding item; a higher tier's longer
+//   that time; a probe lacks a trace or its one coding item; a higher tier's longer
 //   probe holds no more work than a lower tier's; the same seed draws different items twice; the
 //   offer or Setup names a time the game does not run for: "placement", and failure mode 30 of
 //   drills.test.ts, which draws every tier's probe for many seeds.
@@ -87,12 +87,18 @@
 //   saved as typing pauses, and once more as time runs out): "promotion miss".
 // - The result is lost after a restart, or shown again once the player has continued:
 //   "promotion miss".
+// - Today's next work is not the player's: it names a subconcept of a tier they are not in, one
+//   they finished or one they never chose while another is under way, or the wrong step of it;
+//   Start opens another row than the one named; lessons read are forgotten by a restart; or a
+//   subconcept shows as mastered that the log does not say is: "Today's next work".
 // - Navigation, Settings, the account sheet or the assistant stay usable during a game or due
 //   work: "promotion pass" and "reimplementation and spaced review".
 // - The coding part's Run does nothing: "promotion pass".
-// - A trace or triggers part splits its height evenly between the program and the questions, so
-//   the program is cut short while the questions have room to spare; a trace's question sits low
-//   in the pane instead of straight under its program: "promotion pass".
+// - A trace part's program is cut short while there is room to spare, or its question sits low in
+//   the pane instead of straight under the program: "promotion pass".
+// - An update that removes an item, or a whole kind of item, while a game is open loses the
+//   game's other answers, stops it from opening or finishing, or scores the removed part:
+//   "an item removed during a game".
 // - With no header on the pane, a kind of part is left without its Lock in: every test locks in
 //   each part through the screen (lockInAll). Or a coding part's Lock in is off screen under a
 //   long editor: "promotion pass".
@@ -120,7 +126,14 @@
 // which builds first. Needs Claude Code signed in, and the network once for the backend binary.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type {
@@ -129,6 +142,7 @@ import type {
   GameResult,
   GameReview,
   GameView,
+  ItemRef,
   LadderSnapshot,
 } from "../src/shared/ipc";
 import type { Attempt, GamePart } from "../src/shared/ladder";
@@ -254,10 +268,8 @@ async function lockInAll(
 }
 
 /**
- * The trace or triggers part on screen gives its stem the height it needs before the questions
- * (app.css `.drill.staged`). Under scrolling questions (triggers) the stem is cut short only once
- * they are down to their minimum share. Under one question at a time (a trace) the question starts
- * straight under the program, which is cut short only when the two fill the pane.
+ * The trace on screen (app.css `.drill.staged`): its question starts straight under the program,
+ * which is cut short only when the two fill the pane.
  */
 async function stemComesFirst(p: Player): Promise<void> {
   const layout = await pageOf(p).evaluate(() => {
@@ -268,26 +280,16 @@ async function stemComesFirst(p: Player): Promise<void> {
     return {
       display: getComputedStyle(drill).display,
       stemCut: stem.scrollHeight - stem.clientHeight,
-      questions: questions.clientHeight,
-      least: Math.max(0.34 * drill.clientHeight, 150),
-      stepped: questions.classList.contains("stepped"),
       gap: questions.getBoundingClientRect().top - stem.getBoundingClientRect().bottom,
       spare: drill.getBoundingClientRect().bottom - questions.getBoundingClientRect().bottom,
     };
   });
   assert.ok(layout, "a stem over questions");
   assert.equal(layout.display, "flex", "a column, not .ws's grid");
-  if (layout.stepped) {
-    assert.ok(layout.gap <= 16, `the question starts ${layout.gap}px under the program`);
-    assert.ok(
-      layout.stemCut <= 1 || layout.spare <= 2,
-      `the program is cut by ${layout.stemCut}px with ${layout.spare}px to spare under the question`,
-    );
-    return;
-  }
+  assert.ok(layout.gap <= 16, `the question starts ${layout.gap}px under the program`);
   assert.ok(
-    layout.stemCut <= 1 || layout.questions <= layout.least + 1,
-    `the stem is cut by ${layout.stemCut}px while the questions have ${layout.questions}px (least ${layout.least}px)`,
+    layout.stemCut <= 1 || layout.spare <= 2,
+    `the program is cut by ${layout.stemCut}px with ${layout.spare}px to spare under the question`,
   );
 }
 
@@ -342,6 +344,32 @@ function seedLog(player: Player, attempts: Attempt[]): void {
     attempts.map((a) => `${JSON.stringify(a)}\n`).join(""),
   );
 }
+
+/** Adds attempts to a solo player's log while their app is closed. */
+function addToLog(player: Player, attempts: Attempt[]): void {
+  appendFileSync(
+    join(player.userData, "ladder-attempts.jsonl"),
+    attempts.map((a) => `${JSON.stringify(a)}\n`).join(""),
+  );
+}
+
+/** A drill, exercise or question answered all right. */
+const solved = (subconceptId: string, ref: string, at: number): Attempt => {
+  const [section, itemId = ""] = ref.split("/");
+  return {
+    id: `${subconceptId.split(".").at(-1)}-${itemId}`,
+    at,
+    subconceptId,
+    contentVersion: "e2e",
+    kind: "item",
+    section: section as ItemRef["section"],
+    itemId,
+    got: 1,
+    of: 1,
+    correct: true,
+    complete: true,
+  };
+};
 
 /** Every attempt in every log under the player's user data folder. */
 function logOf(player: Player): Attempt[] {
@@ -559,16 +587,6 @@ async function reviewOnScreen(
   await row(0).click();
   assert.equal(await page.locator('.qnav [data-mark="wrong"]').count(), 0, "the trace is right");
   await shot(p, "place-review-trace");
-  // The trigger slot holds a trigger drill or a scenario, which shows as the coding part does.
-  const trigger = review.parts.findIndex((x) => x.item.kind === "trigger");
-  if (trigger !== -1) {
-    await row(trigger).click();
-    await page.locator('[data-testid="review-part"] [data-mark="wrong"]').first().waitFor();
-    await page.locator('[data-testid="review-part"] .rec').first().waitFor();
-    await stemComesFirst(p);
-    await shot(p, "place-review-triggers");
-  }
-
   const coding = parts.length - 1;
   await row(coding).click();
   await page.locator('.gb-split[data-testid="review-part"]').waitFor();
@@ -686,7 +704,7 @@ test("placement", async () => {
   const view = await pageOf(p).evaluate(() => window.prepair.getGame());
   assert.ok(view);
   const parts = partsOf(p, view.id);
-  // A Bronze probe runs 12 minutes and holds traces, then triggers, then one coding item.
+  // A Bronze probe runs 12 minutes and holds traces, then scenarios, then one coding item.
   assert.match(parts.map((x) => x.category).join(","), /^(trace,)+(trigger,)+coding$/);
   assert.equal(view.endsAt - view.startedAt, 12 * MINUTE);
   assertUnlabelled(view, parts);
@@ -813,7 +831,7 @@ test("placement", async () => {
   await quit(p);
   passed(
     "placement review",
-    "no review was served while a probe ran; after it, the review gave each part's answer, marks and subconcept with the result's credits; parts never reached showed their answers and scored 0; on screen a right trace, wrong triggers and a failing solution showed their marks, the failed test's call and expected value and the reference solution; it survived a restart, and Practise led to the subconcept after a confirmation",
+    "no review was served while a probe ran; after it, the review gave each part's answer, marks and subconcept with the result's credits; parts never reached showed their answers and scored 0; on screen a right trace and a failing solution showed their marks, the failed test's call and expected value and the reference solution; it survived a restart, and Practise led to the subconcept after a confirmation",
   );
   passed(
     "retake placement",
@@ -995,7 +1013,7 @@ test("promotion pass", async () => {
   const parts = partsOf(p, view.id);
   assert.deepEqual(
     parts.map((x) => x.category),
-    ["trace", "trace", "trace", "trigger", "trigger", "coding", "defence"],
+    ["trace", "trace", "trace", "trace", "trigger", "coding", "defence"],
   );
   assertUnlabelled(view, parts);
   // Cumulative: some items come from tiers below Gold.
@@ -1037,7 +1055,7 @@ test("promotion pass", async () => {
 
   await answerAll(p, view, rightAnswers(view, parts));
   await reload(p);
-  const named: Record<number, string> = { 0: "game-trace", 3: "game-trigger", 6: "game-defence" };
+  const named: Record<number, string> = { 0: "game-trace", 6: "game-defence" };
   await lockInAll(p, parts.length, 0, async (part) => {
     if (part === 5) {
       // Lock in stays on screen over an editor taller than the pane (made so here, whatever the
@@ -1065,8 +1083,7 @@ test("promotion pass", async () => {
     }
     const name = named[part];
     if (name) await shot(p, name);
-    // Parts 0 to 4 are the three traces and the two triggers, of which a scenario has no stem.
-    if (part < 5 && view.parts[part]?.item.kind !== "code") await stemComesFirst(p);
+    if (part < 4) await stemComesFirst(p);
   });
   assert.equal(await outcome(p), "promoted");
   await shot(p, "res-promoted");
@@ -1330,6 +1347,56 @@ test("Claude Code not ready", async () => {
   );
 });
 
+test("an item removed during a game", async () => {
+  // Version 0.2.6 left a game open with two answers; its second item is gone since, kind and all.
+  const p = solo("removed");
+  const HASH = "dsa.arrays.hash-tracking";
+  loadAnswers([HASH]);
+  const right = played[HASH]?.["drills/first-repeat"]?.right;
+  assert.ok(right);
+  const gameId = "removed-item-game";
+  const part = { subconceptId: HASH, section: "drills" as const, weight: 40 };
+  seedLog(p, [
+    {
+      id: gameId,
+      at: T,
+      contentVersion: "e2e",
+      kind: "placement",
+      phase: "start",
+      gameId,
+      track: "dsa",
+      tier: "bronze",
+      seed: 1,
+      durationMs: 10 * MINUTE,
+      parts: [
+        { ...part, category: "trace", itemId: "first-repeat" },
+        { ...part, category: "trigger", itemId: "name-the-trigger" },
+      ],
+    },
+  ]);
+  const removed = { kind: "trigger", statements: [{ choice: "Hash tracking", words: "before" }] };
+  writeFileSync(
+    join(p.userData, "game.json"),
+    JSON.stringify({ gameId, answers: [right, removed] }),
+  );
+  await start(p, T + MINUTE, "window");
+  const game = await pageOf(p).evaluate(() => window.prepair.getGame());
+  assert.deepEqual(game?.parts[0]?.answer, right, "the other answer is kept");
+  assert.equal(game?.parts[1]?.answer, null);
+  const result = await finishGame(p, gameId);
+  assert.deepEqual(
+    result.parts.map((x) => x.credit),
+    [1, null],
+    "the removed part is not scored",
+  );
+  assert.equal(result.percent, 100);
+  await quit(p);
+  passed(
+    "an item removed during a game",
+    "a game left open by the version before kept the answer to the item that stayed, scored it alone and finished at 100 percent",
+  );
+});
+
 test("option order, concurrent answers and immediate drill", async () => {
   const p = solo("stable");
   const sdSub = "system-design.networking-fundamentals.request-lifecycle";
@@ -1437,7 +1504,7 @@ test("option order, concurrent answers and immediate drill", async () => {
 });
 
 test("a scenario in a game", async () => {
-  // Ways this can fail: the editor does not open for a trigger part, its code cannot be run before
+  // Ways this can fail: the editor does not open for a scenario part, its code cannot be run before
   // it is locked in, the marks do not come from its hidden tests, or the review hides them.
   const p = solo("scenario");
   const gameId = "scenario-game";
@@ -1506,7 +1573,118 @@ test("a scenario in a game", async () => {
   await quit(p);
   passed(
     "a scenario in a game",
-    "a scenario drill opened in the editor as a trigger part with no label, ran before it was locked in, scored by its hidden tests, and its review named the failed test's call",
+    "a scenario drill opened in the editor as a scenario part with no label, ran before it was locked in, scored by its hidden tests, and its review named the failed test's call",
+  );
+});
+
+test("Today's next work", async () => {
+  const VALUES = "dsa.values-and-control-flow.values-types-and-operators";
+  const LOOPS = "dsa.values-and-control-flow.loops-and-accumulators";
+  const HASH = "dsa.arrays.hash-tracking";
+  loadAnswers([VALUES, LOOPS, HASH]);
+  const refs = (id: string, section: string) =>
+    Object.keys(played[id] ?? {}).filter((ref) => ref.startsWith(`${section}/`));
+  // A player who tried a Gold drill first, then was placed in Bronze.
+  const p = solo("next");
+  const [hashDrill] = refs(HASH, "drills");
+  assert.ok(hashDrill);
+  seedLog(p, [solved(HASH, hashDrill, T - DAY)]);
+  await start(p, T);
+  const game = await startGame(p, "dsa", "placement");
+  await finishGame(p, game.id);
+  await reload(p);
+  await pageOf(p).getByRole("button", { name: "Continue" }).click();
+  assert.match(rankText(await ladderOf(p)), /^bronze 1/);
+
+  /** Checks the card, then that Start opens the row it is about. */
+  const nextIs = async (title: string, detail: string, row: RegExp, name: string) => {
+    const page = pageOf(p);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("button", { name: "Today" })
+      .click();
+    const card = page.locator(".panel.up");
+    await card
+      .locator(".t", { hasText: title })
+      .waitFor({ timeout: 5000 })
+      .catch(() => undefined);
+    assert.equal(await card.locator(".t").textContent(), title);
+    assert.equal(await card.locator(".muted").first().textContent(), detail);
+    await shot(p, name);
+    await card.getByRole("button", { name: "Start" }).click();
+    await page.getByRole("heading", { level: 1, name: title.split(":")[0] ?? "" }).waitFor();
+    assert.match((await page.locator(".imeta .where").textContent()) ?? "", row);
+    assert.equal(await page.getByText(/^This section opens/).count(), 0, "the row is open");
+  };
+  /** Closes the app, adds to the log, and opens it again a minute later. */
+  let minute = 0;
+  const later = async (attempts: Attempt[]) => {
+    await quit(p);
+    p.firstRun = false;
+    addToLog(p, attempts);
+    minute += 1;
+    await start(p, T + minute * MINUTE);
+  };
+  const at = () => T + minute * MINUTE + 1000;
+
+  // Nothing done in Bronze: its first subconcept, from the first lesson, not the Gold one.
+  const primer = "Values, Operators and Conditionals: primer";
+  await nextIs(primer, "Values and Control Flow, step 1 of 7", /^Learn, 1 of/, "next-primer");
+  await pageOf(p).getByRole("button", { name: "Mark as read" }).click();
+  await nextIs(primer, "Values and Control Flow, step 1 of 7", /^Learn, 2 of/, "next-lesson");
+  await later([]);
+  await nextIs(primer, "Values and Control Flow, step 1 of 7", /^Learn, 2 of/, "next-restart");
+
+  // The subconcept worked on last comes first, at the first thing left to do in it.
+  const drills = refs(LOOPS, "drills");
+  await later(drills.slice(0, 1).map((ref) => solved(LOOPS, ref, at())));
+  await nextIs(
+    "Loops and Accumulators: subproblem drills",
+    "Values and Control Flow, step 2 of 7",
+    new RegExp(`^Drills, 2 of ${drills.length}`),
+    "next-drills",
+  );
+  await later(drills.slice(1).map((ref) => solved(LOOPS, ref, at())));
+  await nextIs(
+    "Loops and Accumulators: recall match",
+    "Values and Control Flow, step 4 of 7",
+    /^Recall match, 1 of 1/,
+    "next-recall",
+  );
+  await later([mastery("next-mastery", LOOPS, at())]);
+  await nextIs(
+    "Loops and Accumulators: exercises",
+    "Values and Control Flow, step 5 of 7",
+    /^Exercises, 1 of/,
+    "next-exercises",
+  );
+  // Finished: back to the first one that is not.
+  await later(refs(LOOPS, "exercises").map((ref) => solved(LOOPS, ref, at())));
+  await nextIs(primer, "Values and Control Flow, step 1 of 7", /^Learn, 2 of/, "next-after-finish");
+
+  // The Ladder shows what the log says: one subconcept mastered, one under way.
+  await pageOf(p)
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Ladder" })
+    .click();
+  await pageOf(p).locator(".cl .st7").first().waitFor();
+  const steps = await pageOf(p)
+    .locator(".cl:has(.st7)")
+    .evaluateAll((nodes) =>
+      nodes.map((n) => [
+        n.querySelector("span")?.textContent,
+        n.querySelectorAll(".st7 .on").length,
+      ]),
+    );
+  assert.deepEqual(steps, [
+    ["Values, Operators and Conditionals", 0],
+    ["Loops and Accumulators", 7],
+  ]);
+  await shot(p, "next-ladder");
+  await quit(p);
+  passed(
+    "Today's next work",
+    "a player placed in Bronze after trying a Gold drill was sent to Bronze's first lesson, then followed through a second subconcept's drills, recall match and exercises to the row Start opened, and back to the first one, with lessons read kept over a restart and only the mastered subconcept shown as mastered",
   );
 });
 
@@ -1551,7 +1729,7 @@ test("weekly drops and the rank defence", async () => {
   const parts = partsOf(p, view.id);
   assert.deepEqual(
     parts.map((x) => x.category),
-    ["trace", "trace", "trigger", "coding", "defence"],
+    ["trace", "trace", "trace", "coding", "defence"],
   );
   await setClock(p, T + WEEK + 5 * MINUTE);
   assert.equal(rankText(await ladderOf(p)), "gold 1 30");

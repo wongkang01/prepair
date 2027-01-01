@@ -47,13 +47,10 @@ Each outline also gives a content ID, which is the dotted slug path that the app
 | trace | Step through code and report the state after each step. | Follow one request across a diagram or a timeline and report the state after each hop. |
 | predict | Give the output of a snippet without running it. | Give the outcome of a failure or of a sequence of requests. |
 | implement | Write one sub-step in the app editor, checked by hidden tests. | Produce one artefact, such as an endpoint list, a schema, a shard key or a retry policy. |
-| trigger | Name the pattern for a problem statement shown without a label. | Name the building block or pattern for a requirement shown without a label. |
 | scenario | Write the few lines a described need calls for, checked by hidden tests, with no word of which building block to use. | None. |
 
-A DSA subconcept has a trigger drill or a scenario drill, or both.
-Telling patterns apart is a trigger drill; choosing a building block and using it is a scenario drill.
-Trigger statements are written for prepair in its own words.
-Every trigger drill mixes in statements from other subconcepts, so the player has to tell them apart.
+No drill asks the player to match a statement to a label from a list: the options give the answer away.
+Choosing a building block and using it is a scenario drill, and telling patterns apart is left to the recall match, the multiple-choice questions and the unlabelled reviews and games.
 
 ### LeetCode problems and where repetition comes from
 
@@ -150,7 +147,7 @@ Challenger comes after v1, and it is marked "post-v1" in the map and in the outl
 | System design | Gold to Master | 29 | 0 | Challenger | 8 | 0 |
 | Both | | 85 | 91 | | 18 | 17 |
 
-- Every v1 subconcept has a complete outline: triggers, subskills, the four drill types, a visualisation line, a free primer or the "primer written in-app" marker, a subtier, and a problem or question set.
+- Every v1 subconcept has a complete outline: triggers, subskills, drills, a visualisation line, a free primer or the "primer written in-app" marker, a subtier, and a problem or question set.
 - No v1 subconcept depends on Hello Interview Premium or LeetCode Premium, and the build that produced this file checks both.
 - The path from Bronze to Diamond uses 65 LeetCode problems, under the budget of fewer than 100, and Master adds 26.
 - The outlines are not the shipped content.
@@ -584,7 +581,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Match arguments to parameters, including default values and keyword arguments.
   3. Trace a call: evaluate arguments, create a frame, run the body, return to the caller.
   4. State which names are local and which are global at a given line.
-- Drills: trace (a function that calls another function); predict (the output when a result is printed twice or never returned); implement (a function body from a docstring with examples); trigger (find the line where `None` enters a calculation); scenario (write one function that prints and one that returns with a default, and fix a list that remembers earlier calls).
+- Drills: trace (a function that calls another function); predict (the output when a result is printed twice or never returned); implement (a function body from a docstring with examples); scenario (write one function that prints and one that returns with a default, and fix a list that remembers earlier calls).
 - Visualisation (`frames`): A new frame is pushed for each call with its parameters bound; each step runs one line, and the frame is popped with its return value shown.
 - Primer: [Python tutorial: More Control Flow Tools](https://docs.python.org/3/tutorial/controlflow.html).
 - Draft from vault notes: `python-functions-and-modules`, `function-design-recipe`.
@@ -603,7 +600,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Read a traceback bottom-up and name the line and the exception type.
   3. Predict which of `IndexError`, `KeyError`, `TypeError`, `ValueError`, `NameError` or `ZeroDivisionError` a snippet raises.
   4. Find an off-by-one error by tracing the first and last iteration.
-- Drills: trace (a loop that fails on its last iteration); predict (the exception type and the line it is raised on); implement (the one-line fix for a given traceback); trigger (name the error class from a description of the symptom).
+- Drills: trace (a loop that fails on its last iteration); predict (the exception type and the line it is raised on); implement (the one-line fix for a given traceback).
 - Visualisation (`frames`): Stepping stops on the failing line, with the frame showing the values that caused the exception.
 - Primer: [Python tutorial: Errors and Exceptions](https://docs.python.org/3/tutorial/errors.html).
 - Draft from vault notes: `python-errors-and-debugging`.
@@ -649,7 +646,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   4. Predict the behaviour of a mutable default argument across several calls.
   5. Explain why `[[0] * n] * m` creates one row referenced m times.
   6. Distinguish a shallow copy from a deep copy by which inner objects are shared.
-- Drills: trace (three nested calls that share one list, then writes into an aliased grid); predict (the output of a function with a `[]` default called three times, and `a[0] is b[0]` after a slice copy and after `copy.deepcopy`); implement (build an m by n grid with independent rows); trigger (decide whether a surprising output comes from rebinding, mutation or a shared inner object).
+- Drills: trace (three nested calls that share one list, then writes into an aliased grid); predict (the output of a function with a `[]` default called three times, and `a[0] is b[0]` after a slice copy and after `copy.deepcopy`); implement (build an m by n grid with independent rows).
 - Visualisation (`frames`): Frames stack on the left and objects sit on the right; each step pushes or pops a frame, moves an arrow, or changes an object.
 - Primer: [Python Programming FAQ](https://docs.python.org/3/faq/programming.html); [Python library: copy](https://docs.python.org/3/library/copy.html).
 - Draft from vault notes: `python-memory-model`, `python-mutability-and-references`.
@@ -791,7 +788,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   3. State the cost of common operations: `in` on a list against a set, `append` against `insert(0, x)`, and slicing.
   4. Give the worst-case input for a piece of code.
   5. State space complexity separately from time complexity.
-- Drills: trace (count the exact number of inner iterations for a small n); predict (the Big-O of five snippets); implement (replace a list membership test with a set); trigger (name the line that makes a function quadratic).
+- Drills: trace (count the exact number of inner iterations for a small n); predict (the Big-O of five snippets); implement (replace a list membership test with a set).
 - Visualisation (`sequence` + `frames`): Each step runs one inner iteration and increments an operation counter, so the player sees the total grow for two input sizes.
 - Primer: primer written in-app.
 - Reference: [Python wiki: TimeComplexity](https://wiki.python.org/moin/TimeComplexity).
@@ -818,7 +815,7 @@ Each subconcept has at most three LeetCode problems, and an easy comes before a 
   3. Choose between `lo <= hi` and `lo < hi` and explain what `lo` means when each loop ends.
   4. Find a boundary (the first element that is at least the target) as well as an exact match.
   5. Explain O(log n) by counting how many times n can be halved.
-- Drills: trace (`lo`, `mid` and `hi` at every iteration for a target that is absent); predict (which loop condition and update pair never terminates); implement (the update of `lo` and `hi` for a first-true search); trigger (pick "sorted" statements out of a mixed list).
+- Drills: trace (`lo`, `mid` and `hi` at every iteration for a target that is absent); predict (which loop condition and update pair never terminates); implement (the update of `lo` and `hi` for a first-true search).
 - Visualisation (`sequence`): Cells outside `lo..hi` are greyed out; each step computes `mid`, compares, and discards half of the remaining cells.
 - Primer: Hello Interview: [Binary Search Overview](https://www.hellointerview.com/learn/code/binary-search/overview); [Python library: bisect](https://docs.python.org/3/library/bisect.html).
 - Draft from vault notes: `binary-search`.
@@ -842,7 +839,7 @@ This subconcept is mechanics, so it has no LeetCode problem.
   3. Give the best and worst case of each and the input that causes it.
   4. Use `sorted` with a key, and say that Python's sort is stable and O(n log n).
   5. Recognise when sorting first turns a hard question into a single scan.
-- Drills: trace (the list after each pass of insertion sort); predict (which of three sorts finishes first on nearly sorted input); implement (the inner loop of insertion sort); trigger (spot statements where sorting first is the key step).
+- Drills: trace (the list after each pass of insertion sort); predict (which of three sorts finishes first on nearly sorted input); implement (the inner loop of insertion sort).
 - Visualisation (`sequence`): The sorted region is shaded; each step is one comparison or one swap, with the two cells involved highlighted.
 - Primer: primer written in-app.
 - Reference: [Python how-to: Sorting Techniques](https://docs.python.org/3/howto/sorting.html).
@@ -866,7 +863,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   4. Answer two-collection questions with set operations and a deduplicated result.
   5. Compare the set solution with sorting and with brute force for given constraints.
   6. Say when a set is not enough: counts or positions need a dictionary.
-- Drills: trace (set contents after each element); predict (output when the add comes before the check); implement (the two lines inside the scan loop); trigger (pick the hash tracking statements out of six).
+- Drills: trace (set contents after each element); predict (output when the add comes before the check); implement (the two lines inside the scan loop).
 - Visualisation (`sequence` + `mapping`): A pointer moves across the array; each step is either a membership check against the set or an insertion into it.
 - Primer: primer written in-app.
 - Reference: [Python tutorial: Data Structures](https://docs.python.org/3/tutorial/datastructures.html).
@@ -889,7 +886,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   3. Make a second pass over the input, in order, to find the first element with a given count.
   4. Use a fixed array of 26 counts for lowercase letters and say when it beats a dictionary.
   5. Explain why counting is O(n) and sorting to compare is O(n log n).
-- Drills: trace (the count dictionary after each character); predict (`Counter(a) == Counter(b)` and `Counter(a) - Counter(b)` for given strings); implement (build a frequency map without `Counter`); trigger (separate "need counts" statements from "need membership" ones).
+- Drills: trace (the count dictionary after each character); predict (`Counter(a) == Counter(b)` and `Counter(a) - Counter(b)` for given strings); implement (build a frequency map without `Counter`).
 - Visualisation (`sequence` + `mapping`): A pointer moves across the string; each step increments one row of the count table, and a second pass highlights the row being read.
 - Primer: primer written in-app.
 - Reference: [Python library: collections](https://docs.python.org/3/library/collections.html).
@@ -911,7 +908,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   3. Explain why checking before storing prevents an element from pairing with itself.
   4. Keep two dictionaries to verify a one-to-one mapping in both directions.
   5. Compare with the sorted two-pointer solution and say which one keeps the original indices.
-- Drills: trace (the dictionary and the lookup result at each index); predict (the output when the store comes before the check and the target is twice an element); implement (the lookup-then-store step); trigger (decide between a set, a count dictionary and an index dictionary).
+- Drills: trace (the dictionary and the lookup result at each index); predict (the output when the store comes before the check and the target is twice an element); implement (the lookup-then-store step).
 - Visualisation (`sequence` + `mapping`): Each step computes the partner of the current cell, looks it up in the value-to-index table, and either returns or inserts the current cell.
 - Primer: primer written in-app.
 - Draft from vault notes: `hash-table`.
@@ -932,7 +929,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   3. Use the sorted order to justify O(n) time and O(1) space against the O(n^2) pair check.
   4. Handle skipping characters or elements that should be ignored.
   5. Say why this needs sorted input and what to use when the input is not sorted.
-- Drills: trace (`left`, `right` and the compared values at every step); predict (the result when the loop uses `<=` instead of `<`); implement (the pointer move for a sum that is too small or too large); trigger (choose between converging pointers and complement lookup).
+- Drills: trace (`left`, `right` and the compared values at every step); predict (the result when the loop uses `<=` instead of `<`); implement (the pointer move for a sum that is too small or too large).
 - Visualisation (`sequence`): Two labelled pointers start at the ends; each step shows the value computed from the pair and moves exactly one pointer inward.
 - Primer: Hello Interview: [Two-Pointer Overview](https://www.hellointerview.com/learn/code/two-pointers/overview); Hello Interview: [Two Sum (Sorted Array)](https://www.hellointerview.com/learn/code/two-pointers/two-sum); Hello Interview: [Container With Most Water](https://www.hellointerview.com/learn/code/two-pointers/container-with-most-water).
 
@@ -953,7 +950,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   3. Walk two sequences with one pointer each and advance the correct one.
   4. Merge from the back when the destination array has spare room at the end.
   5. Explain why the result is O(1) extra space.
-- Drills: trace (the array and both pointers after each step); predict (what is left beyond the write pointer); implement (the keep-or-skip step); trigger (separate same-direction pointer statements from converging ones).
+- Drills: trace (the array and both pointers after each step); predict (what is left beyond the write pointer); implement (the keep-or-skip step).
 - Visualisation (`sequence`): A read pointer advances every step and a write pointer advances only when a cell is kept, with the finished prefix shaded.
 - Primer: Hello Interview: [Move Zeroes](https://www.hellointerview.com/learn/code/two-pointers/move-zeroes); Hello Interview: [Sort Colors](https://www.hellointerview.com/learn/code/two-pointers/sort-colors).
 
@@ -974,7 +971,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   4. Build a new list by appending to a tail pointer.
   5. Reverse a list with `prev`, `curr` and `nxt`, saving `nxt` before overwriting `curr.next`.
   6. Compare with an array: O(1) insert or delete once positioned, and O(n) to reach a position.
-- Drills: trace (every `next` reference after each line of a deletion and of a reversal); predict (the list that results when `nxt` is not saved); implement (the four lines of the reversal loop); trigger (decide whether a statement needs the previous node, a dummy head or a reversal).
+- Drills: trace (every `next` reference after each line of a deletion and of a reversal); predict (the list that results when `nxt` is not saved); implement (the four lines of the reversal loop).
 - Visualisation (`linked-list`): Nodes are boxes joined by arrows with labelled pointers; each step moves one pointer or redirects one arrow.
 - Primer: Hello Interview: [Linked List Overview](https://www.hellointerview.com/learn/code/linked-list/overview); Hello Interview: [Swap Nodes in Pairs](https://www.hellointerview.com/learn/code/linked-list/swap-nodes-in-pairs).
 - Draft from vault notes: `linked-list`, `array-vs-linked-list`.
@@ -1001,7 +998,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   4. Break a multi-step list problem into known steps: find the middle, reverse the second half, then compare or interleave.
   5. Cut the list at the middle so that no cycle is left behind.
   6. Compare with storing visited nodes in a set: same time, O(1) space instead of O(n).
-- Drills: trace (the positions of both pointers at each step on a list with a cycle); predict (which node is "the middle" for an even length under two loop conditions); implement (the loop that finds the middle); trigger (choose between a seen set and two pointers when space is limited).
+- Drills: trace (the positions of both pointers at each step on a list with a cycle); predict (which node is "the middle" for an even length under two loop conditions); implement (the loop that finds the middle).
 - Visualisation (`linked-list`): Two labelled pointers advance at different speeds along the nodes, and a cycle is drawn as an arrow back to an earlier node.
 - Primer: Hello Interview: [Linked List Cycle](https://www.hellointerview.com/learn/code/linked-list/linked-list-cycle); Hello Interview: [Palindrome Linked List](https://www.hellointerview.com/learn/code/linked-list/palindrome-linked-list); Hello Interview: [Remove Nth Node From End of List](https://www.hellointerview.com/learn/code/linked-list/remove-nth-node-from-end-of-list); Hello Interview: [Reorder List](https://www.hellointerview.com/learn/code/linked-list/reorder-list).
 - Draft from vault notes: `linked-list`.
@@ -1027,7 +1024,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   3. Use the stack as "the things still waiting to be resolved".
   4. Process a token stream with a stack and say what each entry means.
   5. Push the unfinished outer context on an opener and restore it on a closer.
-- Drills: trace (the stack after each character or token); predict (the result for input that ends with unmatched openers, and the output for doubly nested input); implement (the closer branch); trigger (separate "most recent first" statements from ones that need a queue).
+- Drills: trace (the stack after each character or token); predict (the result for input that ends with unmatched openers, and the output for doubly nested input); implement (the closer branch).
 - Visualisation (`sequence`): A pointer moves across the input and a vertical stack gains or loses one cell per step, with the compared pair highlighted.
 - Primer: Hello Interview: [Stack Overview](https://www.hellointerview.com/learn/code/stack/overview); Hello Interview: [Valid Parentheses](https://www.hellointerview.com/learn/code/stack/valid-parentheses); Hello Interview: [Decode String](https://www.hellointerview.com/learn/code/stack/decode-string).
 - Draft from vault notes: `stack-and-queue`.
@@ -1050,7 +1047,7 @@ This subconcept exists for tracing across files and has no LeetCode problem.
   2. Distinguish `import m` from `from m import x`, and predict what each name refers to after a reassignment.
   3. Predict what runs under `if __name__ == "__main__":` when a file is imported and when it is run.
   4. Trace a call chain that crosses three files and say which module's globals each function sees.
-- Drills: trace (a three-file program, give the printed output in order); predict (whether a change to a module-level list is visible to another importer); implement (move a test call under the main guard); trigger (find the file in which a name is actually bound).
+- Drills: trace (a three-file program, give the printed output in order); predict (whether a change to a module-level list is visible to another importer); implement (move a test call under the main guard).
 - Visualisation (`frames`): Each module has its own global frame; each step runs one line, and an import pushes the imported module's top-level code.
 - Primer: [Python tutorial: Modules](https://docs.python.org/3/tutorial/modules.html).
 - Draft from vault notes: `python-functions-and-modules`.
@@ -1099,7 +1096,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   4. State the quicksort worst case and the input that triggers it.
   5. Compare the two on stability and extra space.
   6. Recognise when sorting first makes a pair or triple search possible, and reuse the converging pair search inside a loop with duplicate skipping.
-- Drills: trace (the sub-lists at each level of merge sort on eight elements, then the fixed index and both pointers through one outer iteration of a triple search); predict (the array after one partition step, and the output when duplicate skipping is removed); implement (the merge of two sorted lists); trigger (decide when sorting first is allowed because the original positions are not needed).
+- Drills: trace (the sub-lists at each level of merge sort on eight elements, then the fixed index and both pointers through one outer iteration of a triple search); predict (the array after one partition step, and the output when duplicate skipping is removed); implement (the merge of two sorted lists).
 - Visualisation (`sequence` + `tree`): The array splits into a tree of sub-arrays one level per step going down, and merges back one pair per step going up.
 - Primer: primer written in-app.
 - Reference: Hello Interview: [3-Sum](https://www.hellointerview.com/learn/code/two-pointers/3-sum); Hello Interview: [Triangle Numbers](https://www.hellointerview.com/learn/code/two-pointers/valid-triangle-number).
@@ -1151,7 +1148,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   4. Recurse on two trees at once to compare structure.
   5. Separate what a call returns to its parent from what it contributes to a best-so-far answer.
   6. Explain why recomputing height at every node is O(n^2) and the combined version is O(n).
-- Drills: trace (write the returned value beside every node, and the best so far after each node finishes); predict (the result when the empty-tree value is 1 instead of 0, and when the two-branch value is returned by mistake); implement (the combining line for height, then the update of the best); trigger (decide whether the information flows up from children or down from ancestors).
+- Drills: trace (write the returned value beside every node, and the best so far after each node finishes); predict (the result when the empty-tree value is 1 instead of 0, and when the two-branch value is returned by mistake); implement (the combining line for height, then the update of the best).
 - Visualisation (`tree` + `frames`): When a call returns, its value is written beside the node; each step shows a parent combining its children, and a best-so-far box updates when a node joins two branches.
 - Primer: Hello Interview: [Return Values](https://www.hellointerview.com/learn/code/depth-first-search/return-values); Hello Interview: [Maximum Depth of Binary Tree](https://www.hellointerview.com/learn/code/depth-first-search/maximum-depth-of-binary-tree); Hello Interview: [Diameter of a Binary Tree](https://www.hellointerview.com/learn/code/depth-first-search/diameter-of-a-binary-tree); Hello Interview: [Calculate Tilt](https://www.hellointerview.com/learn/code/depth-first-search/calculate-tilt); Hello Interview: [Longest Univalue Path](https://www.hellointerview.com/learn/code/depth-first-search/longest-univalue-path).
 - Draft from vault notes: `tree`, `recursion`.
@@ -1176,7 +1173,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   3. Use a helper function when the public signature cannot carry the extra parameter.
   4. Undo a change to a shared path list after the recursive calls return.
   5. Decide whether a problem needs values passed down, values returned up, or both.
-- Drills: trace (the parameter value in every frame on one root-to-leaf path); predict (the paths collected when the shared list is appended without copying); implement (the leaf check and the two recursive calls); trigger (label statements as "down", "up" or "both").
+- Drills: trace (the parameter value in every frame on one root-to-leaf path); predict (the paths collected when the shared list is appended without copying); implement (the leaf check and the two recursive calls).
 - Visualisation (`tree` + `frames`): Each frame shows the value it received from its parent, and the current root-to-node path is highlighted on the tree.
 - Primer: Hello Interview: [Passing Values Down and Helper Functions](https://www.hellointerview.com/learn/code/depth-first-search/global-variables); Hello Interview: [Path Sum](https://www.hellointerview.com/learn/code/depth-first-search/path-sum); Hello Interview: [Path Sum II](https://www.hellointerview.com/learn/code/depth-first-search/path-sum-2).
 - Draft from vault notes: `tree`, `recursion`.
@@ -1219,7 +1216,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   3. Explain why the first leaf reached by BFS is the shallowest.
   4. Record the first or last node of each level.
   5. Compare with DFS on space: O(w) for the widest level against O(h).
-- Drills: trace (the queue contents at the start of each level); predict (the output when the level size is re-read inside the loop); implement (the inner loop for one level); trigger (choose BFS or DFS for a described tree question).
+- Drills: trace (the queue contents at the start of each level); predict (the output when the level size is re-read inside the loop); implement (the inner loop for one level).
 - Visualisation (`tree` + `sequence`): The queue is drawn beside the tree; each step removes one node from the front, marks it, and adds its children to the back.
 - Primer: Hello Interview: [Breadth-First Search Introduction](https://www.hellointerview.com/learn/code/breadth-first-search/introduction); Hello Interview: [Breadth-First Search Fundamentals](https://www.hellointerview.com/learn/code/breadth-first-search/fundamentals); Hello Interview: [Level Order Sum](https://www.hellointerview.com/learn/code/breadth-first-search/level-order-sum); Hello Interview: [Rightmost Node](https://www.hellointerview.com/learn/code/breadth-first-search/rightmost-node); Hello Interview: [Zigzag Level Order](https://www.hellointerview.com/learn/code/breadth-first-search/zigzag-level-order); Hello Interview: [Maximum Width of Binary Tree](https://www.hellointerview.com/learn/code/breadth-first-search/maximum-width-of-binary-tree).
 - Draft from vault notes: `tree-traversal`, `breadth-first-search`.
@@ -1242,7 +1239,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   2. Answer a range sum as the difference of two prefix values and get the indices right.
   3. Explain the trade: O(n) once, then O(1) per query, for O(n) extra space.
   4. Derive the sum to the right of an index from the total and the prefix.
-- Drills: trace (the prefix array for a given input); predict (the result of a range query with an off-by-one index); implement (the query function); trigger (spot statements with repeated range sums).
+- Drills: trace (the prefix array for a given input); predict (the result of a range query with an off-by-one index); implement (the query function).
 - Visualisation (`sequence`): The prefix array fills one cell per step under the input, and a query highlights the two prefix cells that are subtracted.
 - Primer: Hello Interview: [Prefix Sum Overview](https://www.hellointerview.com/learn/code/prefix-sum/overview); Hello Interview: [Count Vowels in Substrings](https://www.hellointerview.com/learn/code/prefix-sum/count-vowels).
 
@@ -1261,7 +1258,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   2. Identify the entering and leaving indices without an off-by-one error.
   3. Keep window state in a number, a set or a count dictionary as the question requires.
   4. Explain why sliding is O(n) and recomputing each window is O(n k).
-- Drills: trace (the window sum and bounds after each slide); predict (the number of windows for given n and k); implement (the slide step); trigger (separate fixed-length statements from variable-length ones).
+- Drills: trace (the window sum and bounds after each slide); predict (the number of windows for given n and k); implement (the slide step).
 - Visualisation (`sequence` + `mapping`): A bracket of width k moves one cell per step, with the leaving and entering cells highlighted and the window state updated.
 - Primer: Hello Interview: [Fixed Length Sliding Window](https://www.hellointerview.com/learn/code/sliding-window/fixed-length); Hello Interview: [Maximum Sum of Subarrays of Size K](https://www.hellointerview.com/learn/code/sliding-window/maximum-sum-of-subarrays-of-size-k); Hello Interview: [Max Points You Can Obtain From Cards](https://www.hellointerview.com/learn/code/sliding-window/maximum-points-you-can-obtain-from-cards); Hello Interview: [Max Sum of Distinct Subarrays Length k](https://www.hellointerview.com/learn/code/sliding-window/maximum-sum-of-distinct-subarrays-with-length-k).
 
@@ -1281,7 +1278,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   3. State the greedy choice in one sentence and the one piece of state it depends on.
   4. Give an argument for why the local choice never rules out the best overall answer.
   5. Produce a small counterexample for a greedy rule that does not work.
-- Drills: trace (the tracked state and the best after every element); predict (the result when the best starts at 0 and every input is negative, and the output of a plausible but wrong rule); implement (the update step); trigger (decide whether a statement is safe for a single pass or needs every option explored).
+- Drills: trace (the tracked state and the best after every element); predict (the result when the best starts at 0 and every input is negative, and the output of a plausible but wrong rule); implement (the update step).
 - Visualisation (`sequence`): A pointer moves across the input while a variables strip shows the tracked state and the best so far, and the step where the best changes is marked.
 - Primer: Hello Interview: [Greedy Algorithms Overview](https://www.hellointerview.com/learn/code/greedy/overview); Hello Interview: [Best Time to Buy and Sell Stock](https://www.hellointerview.com/learn/code/greedy/best-time-to-buy-and-sell-stock); Hello Interview: [Jump Game](https://www.hellointerview.com/learn/code/greedy/jump-game).
 - Draft from vault notes: `time-complexity-and-big-o`.
@@ -1303,7 +1300,7 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
   3. Keep a heap of size k and say why a min-heap gives the k largest.
   4. Push tuples so that the heap orders by the right key, and combine a count dictionary with a heap.
   5. Give the cost of push and pop as O(log n), and compare O(n log k) with sorting.
-- Drills: trace (the heap array after each push and pop); predict (the root after a sequence of operations); implement (keep the k largest while scanning); trigger (pick "top anything" statements out of a mixed list).
+- Drills: trace (the heap array after each push and pop); predict (the root after a sequence of operations); implement (keep the k largest while scanning).
 - Visualisation (`tree` + `sequence`): The heap is shown as a tree and as its backing array; each step is one swap during a sift up or a sift down.
 - Primer: Hello Interview: [Heap Overview](https://www.hellointerview.com/learn/code/heap/overview); [Python library: heapq](https://docs.python.org/3/library/heapq.html); Hello Interview: [Kth Largest Element in an Array](https://www.hellointerview.com/learn/code/heap/kth-largest-element-in-an-array); Hello Interview: [K Closest Points to Origin](https://www.hellointerview.com/learn/code/heap/k-closest-points-to-origin); Hello Interview: [Find K Closest Elements](https://www.hellointerview.com/learn/code/heap/find-k-closest-elements).
 - Draft from vault notes: `binary-heap`, `priority-queue`, `heapsort`.
@@ -1331,7 +1328,7 @@ The problems of Gold and Platinum come back here in spaced review, without their
   3. Update the answer at the right moment: after shrinking for "longest", while shrinking for "shortest".
   4. Explain O(n) by noting that each pointer moves forward at most n times.
   5. Recognise when negative numbers break the shrink rule.
-- Drills: trace (`start`, `end`, the state and the best after each step); predict (the answer when `if` replaces `while` in the shrink); implement (the shrink loop); trigger (fixed window, variable window, or prefix sums for a "contiguous" statement).
+- Drills: trace (`start`, `end`, the state and the best after each step); predict (the answer when `if` replaces `while` in the shrink); implement (the shrink loop).
 - Visualisation (`sequence` + `mapping`): A bracket spans `start..end`; each step either extends the right edge and updates the state or moves the left edge until the window is valid.
 - Primer: Hello Interview: [Variable Length Sliding Window](https://www.hellointerview.com/learn/code/sliding-window/variable-length); Hello Interview: [Longest Substring Without Repeating Characters](https://www.hellointerview.com/learn/code/sliding-window/longest-substring-without-repeating-characters); Hello Interview: [Longest Repeating Character Replacement](https://www.hellointerview.com/learn/code/sliding-window/longest-repeating-character-replacement).
 
@@ -1352,7 +1349,7 @@ The problems of Gold and Platinum come back here in spaced review, without their
   3. Merge by extending the end with `max`.
   4. Sort by end time and keep the interval that finishes first, and explain why that leaves the most room.
   5. Choose between sorting by start and sorting by end for a given question.
-- Drills: trace (the kept list after each interval, for a merge and for a schedule); predict (the result when the end is overwritten without `max`); implement (the overlap test); trigger (label statements as "merge" or "schedule").
+- Drills: trace (the kept list after each interval, for a merge and for a schedule); predict (the result when the end is overwritten without `max`); implement (the overlap test).
 - Visualisation (`intervals`): Intervals are bars on a number line; each step takes the next bar and extends the last kept bar, starts a new one, or drops it.
 - Primer: Hello Interview: [Intervals Overview](https://www.hellointerview.com/learn/code/intervals/overview); Hello Interview: [Can Attend Meetings](https://www.hellointerview.com/learn/code/intervals/can-attend-meetings); Hello Interview: [Merge Intervals](https://www.hellointerview.com/learn/code/intervals/merge-intervals); Hello Interview: [Insert Interval](https://www.hellointerview.com/learn/code/intervals/insert-interval); Hello Interview: [Non-Overlapping Intervals](https://www.hellointerview.com/learn/code/intervals/non-overlapping-intervals).
 
@@ -1372,7 +1369,7 @@ The problems of Gold and Platinum come back here in spaced review, without their
   3. State the order the stack keeps, increasing or decreasing, and why.
   4. Explain O(n): each index is pushed once and popped at most once.
   5. Handle circular input by scanning twice.
-- Drills: trace (the stack and the answer array after each element); predict (which indices are left on the stack at the end); implement (the pop loop); trigger (spot "next" and "previous" statements in a mixed list).
+- Drills: trace (the stack and the answer array after each element); predict (which indices are left on the stack at the end); implement (the pop loop).
 - Visualisation (`sequence`): The stack of waiting indices sits under the array; each step pops every index the new element resolves, fills its answer cell, then pushes.
 - Primer: Hello Interview: [Monotonic Stack](https://www.hellointerview.com/learn/code/stack/monotonic-stack); Hello Interview: [Daily Temperatures](https://www.hellointerview.com/learn/code/stack/daily-temperatures).
 
@@ -1392,7 +1389,7 @@ The problems of Gold and Platinum come back here in spaced review, without their
   4. Recognise that an answer lies in a numeric range and that feasibility flips exactly once across it.
   5. Write the feasibility check as a separate O(n) function, and choose the two ends of the range.
   6. Give O(n log R) for a search over a range of size R.
-- Drills: trace (`lo`, `mid`, `hi` and the half judged sorted at each step, then the verdict of the check at each step of a search over answers); predict (the result when the comparison uses `<` instead of `<=`, and the result with an upper bound that is too small); implement (the half-selection branch, or the feasibility check); trigger (decide whether "not fully sorted" still allows binary search, and spot "smallest value such that" statements that never mention sorting).
+- Drills: trace (`lo`, `mid`, `hi` and the half judged sorted at each step, then the verdict of the check at each step of a search over answers); predict (the result when the comparison uses `<` instead of `<=`, and the result with an upper bound that is too small); implement (the half-selection branch, or the feasibility check).
 - Visualisation (`sequence`): The array is shown with its two sorted runs shaded, or the candidate answers form a number line; each step names the sorted half or runs the check on `mid`, and discards one side.
 - Primer: Hello Interview: [Search in Rotated Sorted Array](https://www.hellointerview.com/learn/code/binary-search/search-in-rotated-sorted-array); Hello Interview: [Apple Harvest (Koko Eating Bananas)](https://www.hellointerview.com/learn/code/binary-search/apple-harvest).
 
@@ -1414,7 +1411,7 @@ The problems of Gold and Platinum come back here in spaced review, without their
   4. Start from the border and work inward when the question is about reaching the edge.
   5. Choose breadth-first search when the question asks for the fewest steps, and put every source in the queue before starting.
   6. Give O(rows x cols) time for both traversals.
-- Drills: trace (the order in which cells are visited from a start cell, then the queue and the distance grid after each level); predict (the island count when marking is delayed); implement (the neighbour loop with bounds checks); trigger (decide whether a grid statement needs depth-first search, breadth-first search or a plain scan).
+- Drills: trace (the order in which cells are visited from a start cell, then the queue and the distance grid after each level); predict (the island count when marking is delayed); implement (the neighbour loop with bounds checks).
 - Visualisation (`grid` + `sequence`): The current cell is outlined and visited cells are filled, and for breadth-first search the queue and the distance in each cell are shown; each step processes one cell.
 - Primer: Hello Interview: [Matrices](https://www.hellointerview.com/learn/code/depth-first-search/matrices); Hello Interview: [Flood Fill](https://www.hellointerview.com/learn/code/depth-first-search/flood-fill); Hello Interview: [Number of Islands](https://www.hellointerview.com/learn/code/depth-first-search/number-of-islands); Hello Interview: [Surrounded Regions](https://www.hellointerview.com/learn/code/depth-first-search/surrounded-regions); Hello Interview: [Pacific Atlantic Water Flow](https://www.hellointerview.com/learn/code/depth-first-search/pacific-atlantic-water-flow); Hello Interview: [Breadth-First Search: Graphs Overview](https://www.hellointerview.com/learn/code/breadth-first-search/graphs-overview); Hello Interview: [Rotting Oranges](https://www.hellointerview.com/learn/code/breadth-first-search/rotting-oranges); Hello Interview: [01-Matrix](https://www.hellointerview.com/learn/code/breadth-first-search/01-matrix); Hello Interview: [Minimum Knight Moves](https://www.hellointerview.com/learn/code/breadth-first-search/minimum-knight-moves).
 
@@ -1454,7 +1451,7 @@ The problems of Gold and Platinum come back here in spaced review, without their
   3. Seed the dictionary with a zero prefix and explain what it stands for.
   4. Transform the input so that the same idea applies: map 0 to -1, or take remainders.
   5. Explain why a sliding window fails when values can be negative.
-- Drills: trace (the running prefix, the lookup and the dictionary after each element); predict (the count when the seed entry is missing); implement (the lookup-then-store step); trigger (choose between a window and prefix-with-map for a "contiguous" statement).
+- Drills: trace (the running prefix, the lookup and the dictionary after each element); predict (the count when the seed entry is missing); implement (the lookup-then-store step).
 - Visualisation (`sequence` + `mapping`): A pointer moves across the array; each step updates the running sum, looks up the needed earlier sum in the table, then records the current sum.
 - Primer: Hello Interview: [Subarray Sum Equals K](https://www.hellointerview.com/learn/code/prefix-sum/subarray-sum-equals-k).
 
@@ -1473,7 +1470,7 @@ The problems of Gold and Platinum come back here in spaced review, without their
   3. Set the base cases and the order of evaluation.
   4. Write the solution top-down with memoisation and bottom-up with a table.
   5. Reduce the table to a few variables when the recurrence looks back a fixed distance.
-- Drills: trace (the table one cell at a time, naming the cells each one reads); predict (the result with a wrong base case); implement (the recurrence line); trigger (separate "count or optimise over choices" statements from greedy ones).
+- Drills: trace (the table one cell at a time, naming the cells each one reads); predict (the result with a wrong base case); implement (the recurrence line).
 - Visualisation (`grid` + `tree`): The table fills one cell per step with arrows to the cells it reads, beside the recursion tree with repeated subproblems collapsed.
 - Primer: Hello Interview: [Dynamic Programming Fundamentals](https://www.hellointerview.com/learn/code/dynamic-programming/fundamentals); Hello Interview: [Solving a Question with Dynamic Programming](https://www.hellointerview.com/learn/code/dynamic-programming/solving-a-question-with-dp); Hello Interview: [Counting Bits](https://www.hellointerview.com/learn/code/dynamic-programming/counting-bits); Hello Interview: [Decode Ways](https://www.hellointerview.com/learn/code/dynamic-programming/decode-ways).
 - Draft from vault notes: `dynamic-programming`.
@@ -1502,7 +1499,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   4. Treat a puzzle as a graph: define a state, generate its neighbours on the fly, and use breadth-first search for the fewest moves.
   5. Implement union-find with path compression, and choose it when edges arrive over time and only connectivity matters.
   6. Give O(V + E) for a traversal.
-- Drills: trace (the visited set and the stack or queue after each node, then the parent array after each union); predict (the behaviour on a cyclic graph with no visited set, and the number of components after a list of edges); implement (build the adjacency list, or `find` with path compression); trigger (recognise a graph hidden in a statement about friends, rooms, routes or moves).
+- Drills: trace (the visited set and the stack or queue after each node, then the parent array after each union); predict (the behaviour on a cyclic graph with no visited set, and the number of components after a list of edges); implement (build the adjacency list, or `find` with path compression).
 - Visualisation (`graph` + `sequence`): Nodes change from unvisited to in-progress to done; each step follows one edge, generates one new state, or redirects one parent pointer, with the stack or queue shown beside the graph.
 - Primer: Hello Interview: [Depth-First Search: Graphs Overview](https://www.hellointerview.com/learn/code/depth-first-search/graphs-overview); Hello Interview: [Adjacency List](https://www.hellointerview.com/learn/code/depth-first-search/adjacency-list); Hello Interview: [Copy Graph](https://www.hellointerview.com/learn/code/depth-first-search/copy-graph); Hello Interview: [Graph Valid Tree](https://www.hellointerview.com/learn/code/depth-first-search/graph-valid-tree); Hello Interview: [Bus Routes](https://www.hellointerview.com/learn/code/breadth-first-search/bus-routes); [CP-Algorithms: Disjoint Set Union](https://cp-algorithms.com/data_structures/disjoint_set_union.html).
 - Draft from vault notes: `graph`, `depth-first-search`, `breadth-first-search`, `state-space-search`.
@@ -1524,7 +1521,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   3. Detect a cycle when fewer than all nodes are output.
   4. Write the DFS version with three node states.
   5. Explain why a valid order exists only for a graph with no directed cycle.
-- Drills: trace (the in-degree table and the queue after each removal); predict (the output length on a graph with a cycle); implement (the in-degree update loop); trigger (spot ordering constraints in a statement that never says "graph").
+- Drills: trace (the in-degree table and the queue after each removal); predict (the output length on a graph with a cycle); implement (the in-degree update loop).
 - Visualisation (`graph` + `mapping`): Each node shows its in-degree; each step removes a node with in-degree zero, appends it to the order, and decrements its neighbours.
 - Primer: Hello Interview: [Topological Sort](https://www.hellointerview.com/learn/code/graphs/topological-sort); Hello Interview: [Course Schedule](https://www.hellointerview.com/learn/code/graphs/course-schedule); Hello Interview: [Course Schedule II](https://www.hellointerview.com/learn/code/graphs/course-schedule-ii).
 - Draft from vault notes: `topological-sort`.
@@ -1545,7 +1542,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   3. Explain why Dijkstra fails with a negative edge.
   4. Change what "distance" means, such as the largest edge on the path, and keep the same algorithm.
   5. Give O((V + E) log V) for heap-based Dijkstra.
-- Drills: trace (the distance table and the heap after each pop); predict (the result on a graph with one negative edge); implement (the relaxation step); trigger (choose the algorithm from the weights and constraints in a statement).
+- Drills: trace (the distance table and the heap after each pop); predict (the result on a graph with one negative edge); implement (the relaxation step).
 - Visualisation (`graph` + `mapping`): Each node shows its best known distance; each step pops the closest unsettled node from the heap and relaxes its outgoing edges.
 - Primer: [CP-Algorithms: Dijkstra Algorithm](https://cp-algorithms.com/graph/dijkstra.html); [CP-Algorithms: Bellman-Ford Algorithm](https://cp-algorithms.com/graph/bellman_ford.html).
 - Draft from vault notes: `shortest-path-problem`, `dijkstra`, `bellman-ford`.
@@ -1567,7 +1564,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   4. Backtrack on a grid by marking a cell on entry and unmarking it on exit.
   5. Prune a branch as soon as it cannot lead to a valid answer.
   6. Estimate the size of the output, and explain the exponential or factorial bound.
-- Drills: trace (the current path at each node of the tree, in visiting order); predict (the results when the path is appended without copying, and when a grid cell is not unmarked); implement (the loop with choose and un-choose); trigger (separate "return all" statements from "count" or "best" ones that suit DP, and decide whether order matters).
+- Drills: trace (the current path at each node of the tree, in visiting order); predict (the results when the path is appended without copying, and when a grid cell is not unmarked); implement (the loop with choose and un-choose).
 - Visualisation (`tree` + `grid`): The solution-space tree grows one node per step, with the current path shown as a list or as marked cells on a grid; a backtrack step removes the last choice.
 - Primer: Hello Interview: [Backtracking Overview](https://www.hellointerview.com/learn/code/backtracking/overview); Hello Interview: [Solution Space Trees](https://www.hellointerview.com/learn/code/backtracking/solution-space-trees); Hello Interview: [Subsets](https://www.hellointerview.com/learn/code/backtracking/subsets); Hello Interview: [Combination Sum](https://www.hellointerview.com/learn/code/backtracking/combination-sum); Hello Interview: [Generate Parentheses](https://www.hellointerview.com/learn/code/backtracking/generate-parentheses); Hello Interview: [Word Search](https://www.hellointerview.com/learn/code/backtracking/word-search).
 
@@ -1589,7 +1586,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   4. Tell a subsequence, which may skip elements, from a subarray, which may not.
   5. Keep one value per state when the allowed choice depends on the previous choice.
   6. Give the complexity as the number of states times the number of choices.
-- Drills: trace (the table with the choice that produced each cell); predict (the answer when unreachable states start at 0); implement (the inner loop over choices); trigger (decide between greedy and DP by looking for a counterexample).
+- Drills: trace (the table with the choice that produced each cell); predict (the answer when unreachable states start at 0); implement (the inner loop over choices).
 - Visualisation (`grid`): The table fills one cell per step, with arrows to every earlier cell that was tried and the winning one highlighted.
 - Primer: Hello Interview: [Longest Increasing Subsequence](https://www.hellointerview.com/learn/code/dynamic-programming/longest-increasing-subsequence); Hello Interview: [Word Break](https://www.hellointerview.com/learn/code/dynamic-programming/word-break).
 - Draft from vault notes: `dynamic-programming`.
@@ -1612,7 +1609,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   4. Write the two cases for two sequences: the last characters match, or they do not.
   5. Fill the table in an order that guarantees the dependencies are ready, and reduce it to one row.
   6. Tell grid DP, where moves are restricted, from grid search, where they are not.
-- Drills: trace (the table row by row, for a grid and for two short strings); predict (the value of a cell from its neighbours); implement (the recurrence for one cell, with the match and mismatch branches); trigger (decide between breadth-first search and DP for a grid statement, and recognise two-sequence statements about diffs or similarity).
+- Drills: trace (the table row by row, for a grid and for two short strings); predict (the value of a cell from its neighbours); implement (the recurrence for one cell, with the match and mismatch branches).
 - Visualisation (`grid`): A table is laid over the grid, or has one string on each axis; it fills one cell per step, with arrows from the neighbours it reads.
 - Primer: Hello Interview: [Unique Paths](https://www.hellointerview.com/learn/code/dynamic-programming/unique-paths); Hello Interview: [Maximal Square](https://www.hellointerview.com/learn/code/dynamic-programming/maximal-square).
 - Draft from vault notes: `dynamic-programming`, `longest-common-subsequence`.
@@ -1634,7 +1631,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   3. Tell 0/1 knapsack, where each item is used once, from unbounded knapsack, and set the loop direction to match.
   4. Tell counting combinations from counting ordered sequences by the order of the two loops.
   5. Explain why the running time depends on the numeric capacity.
-- Drills: trace (the one-dimensional table after each item); predict (the answer when the capacity loop runs upward in the 0/1 case); implement (the inner loop); trigger (turn "partition" and "assign signs" statements into a subset-sum target).
+- Drills: trace (the one-dimensional table after each item); predict (the answer when the capacity loop runs upward in the 0/1 case); implement (the inner loop).
 - Visualisation (`grid`): One row per item and one column per capacity; each step fills a cell from the cell above it and the cell reached by taking the item.
 - Primer: [CP-Algorithms: Knapsack Problem](https://cp-algorithms.com/dynamic_programming/knapsack.html).
 - Draft from vault notes: `knapsack-problem`, `dynamic-programming`.
@@ -1655,7 +1652,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   3. Precompute last positions to decide where a part can end.
   4. Give an exchange argument or a "stays ahead" argument for the rule.
   5. Fall back to DP when no safe greedy rule is found.
-- Drills: trace (the current end, the farthest reach and the count after each index); predict (the result of a rule that always takes the longest single jump); implement (the commit step); trigger (decide between greedy and DP for a reach or cover statement).
+- Drills: trace (the current end, the farthest reach and the count after each index); predict (the result of a rule that always takes the longest single jump); implement (the commit step).
 - Visualisation (`sequence`): The current range and the farthest reach are drawn as brackets over the array, and the step where a jump is committed is marked.
 - Primer: Hello Interview: [Gas Station](https://www.hellointerview.com/learn/code/greedy/gas-station).
 
@@ -1675,7 +1672,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   3. Give O(L) per operation, independent of the number of words.
   4. Search with a wildcard by branching into every child.
   5. Compare with a hash set of words and say what the set cannot answer.
-- Drills: trace (the nodes created by inserting three words); predict (the results of `search` and `starts_with` for a prefix that is not a stored word); implement (`insert`); trigger (pick out statements with many prefix queries).
+- Drills: trace (the nodes created by inserting three words); predict (the results of `search` and `starts_with` for a prefix that is not a stored word); implement (`insert`).
 - Visualisation (`tree`): The trie grows one node per step during an insert, and a lookup highlights the path it follows, with end-of-word nodes marked.
 - Primer: Hello Interview: [Trie Overview](https://www.hellointerview.com/learn/code/trie/overview); Hello Interview: [Implement Trie Methods](https://www.hellointerview.com/learn/code/trie/implement-trie); Hello Interview: [Prefix Matching](https://www.hellointerview.com/learn/code/trie/prefix-matching).
 
@@ -1695,7 +1692,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   3. Order heap entries by a tuple with a tie-breaker.
   4. Hold one item back for a step when a cooldown applies.
   5. Give O(n log k) for a k-way merge.
-- Drills: trace (the heap after each pop and push); predict (the processing order when the tie-breaker is missing); implement (the pop-then-push-successor step); trigger (spot "repeatedly take the best available" statements).
+- Drills: trace (the heap after each pop and push); predict (the processing order when the tie-breaker is missing); implement (the pop-then-push-successor step).
 - Visualisation (`tree` + `sequence`): The sources are drawn as rows with a pointer in each; each step pops the heap root and pushes the next item from the same row.
 - Primer: Hello Interview: [Merge K Sorted Lists](https://www.hellointerview.com/learn/code/heap/merge-k-sorted-lists).
 - Draft from vault notes: `priority-queue`.
@@ -1745,7 +1742,7 @@ Challenger level: 1.
   2. Keep a monotonic deque of candidates for a window maximum.
   3. Turn "exactly k" into "at most k" minus "at most k - 1".
   4. Explain trapped water with left and right running maxima, and then with two pointers.
-- Drills: trace (the deque or the counts at each step); predict (the result when the deque stores values instead of indices); implement (the deque maintenance); trigger (name the two ideas a hard window statement combines).
+- Drills: trace (the deque or the counts at each step); predict (the result when the deque stores values instead of indices); implement (the deque maintenance).
 - Visualisation (`sequence` + `mapping`): The window bracket moves as before, with a deque or a have-and-need table updated on every step.
 - Primer: Hello Interview: [Trapping Rain Water](https://www.hellointerview.com/learn/code/two-pointers/trapping-rain-water).
 
@@ -1767,7 +1764,7 @@ Challenger level: 1.
   3. Reduce a matrix problem to one histogram per row.
   4. Store indices to measure lengths.
   5. Save the sign and the partial result when an expression opens a bracket.
-- Drills: trace (the stack and the best area after each bar); predict (the width computed for a given pop); implement (the pop-and-measure step); trigger (recognise a histogram hidden in a matrix statement).
+- Drills: trace (the stack and the best area after each bar); predict (the width computed for a given pop); implement (the pop-and-measure step).
 - Visualisation (`sequence`): Bars are drawn to scale above the stack of indices; each pop shades the rectangle that is being measured.
 - Primer: Hello Interview: [Largest Rectangle in Histogram](https://www.hellointerview.com/learn/code/stack/largest-rectangle-in-histogram); Hello Interview: [Longest Valid Parentheses](https://www.hellointerview.com/learn/code/stack/longest-valid-parentheses).
 
@@ -1786,7 +1783,7 @@ Challenger level: 1.
   2. Remove stale heap entries lazily.
   3. Reverse fixed-size groups of a list and reconnect each group to its neighbours.
   4. Track the current maximum beside a min-heap that holds one item per list.
-- Drills: trace (both heaps after each insertion); predict (the median after a given sequence); implement (the rebalance step); trigger (spot statements that need a running order statistic).
+- Drills: trace (both heaps after each insertion); predict (the median after a given sequence); implement (the rebalance step).
 - Visualisation (`tree` + `linked-list`): Two heaps are drawn facing each other with their sizes; each step is one push, one pop, or one move between them.
 - Primer: Hello Interview: [Merge K Sorted Lists](https://www.hellointerview.com/learn/code/heap/merge-k-sorted-lists); Hello Interview: [Find Median from Data Stream](https://www.hellointerview.com/learn/code/heap/find-median-from-data-stream) (gated); Hello Interview: [Employee Free Time](https://www.hellointerview.com/learn/code/intervals/employee-free-time).
 
@@ -1807,7 +1804,7 @@ Challenger level: 2.
   2. Pair binary search on the answer with a greedy or a two-pointer check.
   3. Count the items at or below a candidate value without listing them.
   4. Prove that the feasibility test is monotonic.
-- Drills: trace (the partition and the four boundary values at each step); predict (the verdict of the check for a given candidate); implement (the counting function); trigger (find the monotonic question inside a hard statement).
+- Drills: trace (the partition and the four boundary values at each step); predict (the verdict of the check for a given candidate); implement (the counting function).
 - Visualisation (`sequence`): Two arrays are shown with a movable cut in each, or a number line of candidate answers with the count below the candidate.
 - Primer: Hello Interview: [Split Array Largest Sum](https://www.hellointerview.com/learn/code/binary-search/split-array-largest-sum) (gated).
 
@@ -1827,7 +1824,7 @@ Challenger level: 2.
   3. Memoise a DFS over a graph with no directed cycle.
   4. Use Dijkstra or binary search with BFS for "minimise the maximum along the path".
   5. Derive graph edges from a rule instead of from a given edge list.
-- Drills: trace (the first two BFS levels under the chosen node type); predict (the number of states); implement (the edge-building step); trigger (state what the nodes and edges are for a given hard statement).
+- Drills: trace (the first two BFS levels under the chosen node type); predict (the number of states); implement (the edge-building step).
 - Visualisation (`graph` + `grid`): The graph is drawn with the chosen node type; each step expands one node, and an extended state is shown as a label on the node.
 - Primer: Hello Interview: [Bus Routes](https://www.hellointerview.com/learn/code/breadth-first-search/bus-routes).
 
@@ -1848,7 +1845,7 @@ Challenger level: 2.
   3. Choose the next cell to fill so that the branching factor stays small.
   4. Remove duplicate search states.
   5. Bound the search and explain what the pruning saves.
-- Drills: trace (the constraint sets after each placement); predict (the number of solutions for a small board); implement (the constraint check and its undo); trigger (identify the constraint sets a statement needs).
+- Drills: trace (the constraint sets after each placement); predict (the number of solutions for a small board); implement (the constraint check and its undo).
 - Visualisation (`grid` + `tree`): The board shows the placed items and the cells they attack, beside the search tree; each step places or removes one item.
 - Primer: Hello Interview: [N-Queens](https://www.hellointerview.com/learn/code/backtracking/n-queens) (gated).
 
@@ -1868,7 +1865,7 @@ Challenger level: 2.
   2. Drop a negative branch before combining.
   3. Design a serial format that records empty children.
   4. Give each node one of a few states and decide greedily from the leaves upward.
-- Drills: trace (the tuple returned by every node); predict (the answer when negative branches are kept); implement (the combining step); trigger (list the facts a parent needs from each child).
+- Drills: trace (the tuple returned by every node); predict (the answer when negative branches are kept); implement (the combining step).
 - Visualisation (`tree` + `frames`): Each finished node shows the tuple it returned, and the global best updates when a node joins both branches.
 - Primer: Hello Interview: [Diameter of a Binary Tree (the medium-level form of the same idea)](https://www.hellointerview.com/learn/code/depth-first-search/diameter-of-a-binary-tree).
 
@@ -1889,7 +1886,7 @@ Challenger level: 3.
   3. Add a dimension for a resource that is used up.
   4. Handle wildcard patterns with a two-string table.
   5. Speed up a transition by tracking the best and second-best values of the previous row.
-- Drills: trace (the table together with the lookups it makes); predict (the value of one cell from its dependencies); implement (the transition); trigger (state the state and the last decision for a hard statement).
+- Drills: trace (the table together with the lookups it makes); predict (the value of one cell from its dependencies); implement (the transition).
 - Visualisation (`grid` + `intervals`): The table fills one cell per step, and for job scheduling the jobs are drawn as bars with the previous compatible job highlighted.
 - Primer: Hello Interview: [Maximum Profit in Job Scheduling](https://www.hellointerview.com/learn/code/dynamic-programming/maximum-profit-in-job-scheduling); Hello Interview: [Paint House II](https://www.hellointerview.com/learn/code/dynamic-programming/paint-house-ii) (gated); Hello Interview: [Minimum Window Subsequence](https://www.hellointerview.com/learn/code/dynamic-programming/minimum-window-subsequence) (gated).
 
@@ -1909,7 +1906,7 @@ Challenger level: 3.
   2. Track the minimum frequency without scanning.
   3. Keep three or more structures consistent in every method.
   4. Defend the cost of every operation, including eviction.
-- Drills: trace (every structure after each call); predict (the key that is evicted); implement (the frequency bump); trigger (list the structures a set of required operations calls for).
+- Drills: trace (every structure after each call); predict (the key that is evicted); implement (the frequency bump).
 - Visualisation (`linked-list` + `mapping`): Frequency buckets are drawn as rows of linked nodes beside the key table; each step moves one node between buckets.
 - Primer: primer written in-app.
 
@@ -1931,7 +1928,7 @@ It draws unlabelled problems from every easy and medium problem above, with a ta
   2. Write a correct solution inside the time target.
   3. Test by hand on one normal case and one edge case before submitting.
   4. Give the time and space complexity without being asked.
-- Drills: trace (a full solution read at speed, find the one bug); predict (the output for the edge case most likely to fail); implement (a complete easy in 10 minutes); trigger (ten unlabelled statements in five minutes).
+- Drills: trace (a full solution read at speed, find the one bug); predict (the output for the edge case most likely to fail); implement (a complete easy in 10 minutes).
 - Visualisation (`sequence`): No new visualisation; after a round, the player may replay the visualisation of the subconcept the problem came from.
 - Primer: primer written in-app.
 
@@ -2012,7 +2009,7 @@ It covers the fundamentals that every later design assumes: how a request travel
   3. Count the round trips before the first byte of the response and say which ones a second request avoids.
   4. State what TCP guarantees and what those guarantees cost.
   5. State what UDP offers, and choose a transport from a requirement.
-- Drills: trace (put eight shuffled steps of a page load in order, then follow one lost and retransmitted segment); predict (the symptom when DNS fails against when the server is down, and what a receiver sees under each transport when a packet is lost); implement (pick the transport for six workloads); trigger (assign a described symptom to a layer).
+- Drills: trace (put eight shuffled steps of a page load in order, then follow one lost and retransmitted segment); predict (the symptom when DNS fails against when the server is down, and what a receiver sees under each transport when a packet is lost); implement (pick the transport for six workloads).
 - Visualisation (`lanes`): Client, DNS resolver and server each have a lane; each step sends, drops, acknowledges or retransmits one message and labels the layer that produced it.
 - Primer: Hello Interview: [Networking Essentials for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/networking-essentials).
 - Draft from vault notes: `internet-protocol-stack`, `dns`, `socket`, `computer-network`, `tcp-vs-udp`.
@@ -2033,7 +2030,7 @@ It covers the fundamentals that every later design assumes: how a request travel
   3. Explain statelessness: each request carries everything the server needs.
   4. Explain how a cookie or a token gives a stateless protocol a logged-in user.
   5. Say what a persistent connection changes and what it does not.
-- Drills: trace (a login followed by two authenticated requests, with the headers each one carries); predict (the status code for eight scenarios); implement (write the response for a failed validation); trigger (classify a failure as the client's fault or the server's).
+- Drills: trace (a login followed by two authenticated requests, with the headers each one carries); predict (the status code for eight scenarios); implement (write the response for a failed validation).
 - Visualisation (`lanes`): Client and server lanes exchange a request and a response per step, with the header table of each message shown.
 - Primer: Hello Interview: [Networking Essentials for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/networking-essentials).
 - Draft from vault notes: `http`.
@@ -2057,7 +2054,7 @@ This subconcept is written out in full under [Worked example 2](#worked-example-
   4. Put each input in the right place: path, query string, body, or the auth token.
   5. Model relationships as nested or flat resources.
   6. Hear when REST is the wrong default and name the alternative.
-- Drills: trace (a sequence of requests, give the status code and the server state after each); predict (which calls are safe and which are idempotent); implement (write the endpoints for a set of entities); trigger (choose the API style for a requirement).
+- Drills: trace (a sequence of requests, give the status code and the server state after each); predict (which calls are safe and which are idempotent); implement (write the endpoints for a set of entities).
 - Visualisation (`system`): Client, API server and database are joined by arrows; each step moves one request or response along an arrow and shows the rows it changes.
 - Primer: Hello Interview: [API Design for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/api-design).
 - Draft from vault notes: `express-and-rest-api`, `http`.
@@ -2087,7 +2084,7 @@ This subconcept is written out in full under [Worked example 2](#worked-example-
   4. Tell authentication from authorisation, and take the caller's identity from the verified token.
   5. Check permission on every request against the resource being touched.
   6. Explain what rate limiting protects and what the client sees when it is limited.
-- Drills: trace (two pages fetched with offsets while a row is inserted between them, then a request through token verification and the permission check); predict (the response to a repeated request that carries the same idempotency key, and which of six requests are rejected); implement (the response shape of a paginated list); trigger (name the pattern a requirement calls for).
+- Drills: trace (two pages fetched with offsets while a row is inserted between them, then a request through token verification and the permission check); predict (the response to a repeated request that carries the same idempotency key, and which of six requests are rejected); implement (the response shape of a paginated list).
 - Visualisation (`system`): A request passes an authentication step and an authorisation step, and a retried request is answered from the idempotency table; each step shows one check or one table row.
 - Primer: Hello Interview: [API Design for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/api-design).
 - Draft from vault notes: `express-and-rest-api`, `network-security-goals`.
@@ -2109,7 +2106,7 @@ This subconcept is written out in full under [Worked example 2](#worked-example-
   3. Compare the cost of creating, switching and communicating for each.
   4. Explain the trade between isolation and cheap sharing.
   5. Say which variables two threads of one program share.
-- Drills: trace (two threads and a second process writing to a variable, and who sees each write); predict (what survives when one thread raises an unhandled error against when one process is killed); implement (choose threads or processes for four designs); trigger (hear "isolated" and "shared" in a requirement).
+- Drills: trace (two threads and a second process writing to a variable, and who sees each write); predict (what survives when one thread raises an unhandled error against when one process is killed); implement (choose threads or processes for four designs).
 - Visualisation (`frames` + `lanes`): Each process is a box with its own heap, and each thread has its own stack inside it; each step is one write, shown in every place that can see it.
 - Primer: [Operating Systems: Three Easy Pieces, chapter 4, The Process (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf); [Operating Systems: Three Easy Pieces, chapter 26, Concurrency: An Introduction (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf); [Python library: threading](https://docs.python.org/3/library/threading.html); [Python library: multiprocessing](https://docs.python.org/3/library/multiprocessing.html).
 - Draft from vault notes: `process`, `thread`, `interprocess-communication`, `process-scheduling`.
@@ -2131,7 +2128,7 @@ This subconcept is written out in full under [Worked example 2](#worked-example-
   3. Mark the critical section of a function.
   4. Protect it with a lock and state what the lock guarantees.
   5. Explain why the bug appears rarely and why testing may not find it.
-- Drills: trace (an interleaving of two threads step by step, with the shared value after each step); predict (the possible final values of a counter after two threads each add 100 times); implement (place the lock around the smallest correct section); trigger (find the shared mutable state in a description).
+- Drills: trace (an interleaving of two threads step by step, with the shared value after each step); predict (the possible final values of a counter after two threads each add 100 times); implement (place the lock around the smallest correct section).
 - Visualisation (`lanes`): Two thread lanes run beside a shared variable; each step runs one read, add or write from one lane, in an order the player chooses.
 - Primer: [Operating Systems: Three Easy Pieces, chapter 26, Concurrency: An Introduction (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf); [Operating Systems: Three Easy Pieces, chapter 28, Locks (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-locks.pdf); [Python library: threading](https://docs.python.org/3/library/threading.html).
 - Draft from vault notes: `critical-section-problem`.
@@ -2152,7 +2149,7 @@ This subconcept is written out in full under [Worked example 2](#worked-example-
   3. Write a query with `WHERE`, `JOIN` and `GROUP BY`.
   4. Explain normalisation as storing each fact once, and name the anomaly it prevents.
   5. Use constraints to make an invalid state impossible to store.
-- Drills: trace (the rows a join produces from two small tables); predict (the result of a `GROUP BY` with a `HAVING` clause); implement (the schema for three related entities); trigger (name the relationship type in a described requirement).
+- Drills: trace (the rows a join produces from two small tables); predict (the result of a `GROUP BY` with a `HAVING` clause); implement (the schema for three related entities).
 - Visualisation (`mapping`): Two tables are shown as rows; each step of a join pairs one row from each side and adds a row to the result.
 - Primer: Hello Interview: [Data Modeling for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/data-modeling); [PostgreSQL documentation: The SQL Language](https://www.postgresql.org/docs/current/tutorial-sql.html).
 - Draft from vault notes: `relational-model`, `relational-database-and-sql`, `entity-relationship-model`, `database-normalization`.
@@ -2174,7 +2171,7 @@ This subconcept is written out in full under [Worked example 2](#worked-example-
   3. Describe the database after a crash between two updates, with and without a transaction.
   4. Show two concurrent transactions that lose an update.
   5. Say when a transaction is needed and when it is not.
-- Drills: trace (the table state after each statement of a transaction that rolls back); predict (the balance after two interleaved transfers without isolation); implement (wrap two updates in a transaction); trigger (hear "all or nothing" in a requirement).
+- Drills: trace (the table state after each statement of a transaction that rolls back); predict (the balance after two interleaved transfers without isolation); implement (wrap two updates in a transaction).
 - Visualisation (`lanes` + `mapping`): Two transaction lanes run beside a table; each step runs one statement, and uncommitted changes are drawn differently from committed ones.
 - Primer: [PostgreSQL documentation: Transactions](https://www.postgresql.org/docs/current/tutorial-transactions.html).
 - Draft from vault notes: `database-transaction-and-acid`, `write-ahead-logging-and-recovery`, `serializability`.
@@ -2200,7 +2197,7 @@ Platinum takes one service and makes it concurrent, then makes it more than one 
   3. Choose threads or an event loop for I/O-bound work and processes for CPU-bound work in Python, and explain the global interpreter lock.
   4. Bound the speedup from more cores by the fraction of the work that is serial.
   5. Name the costs of more threads: memory, switching, and harder reasoning.
-- Drills: trace (three tasks with waits on one core, then on two cores, and the finish time of each); predict (the speedup of a job that is 25 percent serial on 8 cores); implement (choose a concurrency model for six workloads); trigger (decide from a description whether multithreading helps at all).
+- Drills: trace (three tasks with waits on one core, then on two cores, and the finish time of each); predict (the speedup of a job that is 25 percent serial on 8 cores); implement (choose a concurrency model for six workloads).
 - Visualisation (`lanes`): Each core is a lane and tasks are coloured blocks with gaps where they wait; each step advances time and shows which task holds each core.
 - Primer: primer written in-app.
 - Reference: [Python library: threading](https://docs.python.org/3/library/threading.html); [Python library: asyncio](https://docs.python.org/3/library/asyncio.html); [Python library: multiprocessing](https://docs.python.org/3/library/multiprocessing.html).
@@ -2225,7 +2222,7 @@ Platinum takes one service and makes it concurrent, then makes it more than one 
   4. State the four conditions that must all hold for a deadlock.
   5. Build a wait-for graph and find the cycle.
   6. Prevent deadlock by acquiring locks in one global order, or with a timeout and a retry.
-- Drills: trace (a buffer of size 2 with one producer and two consumers, then two transfers that lock two accounts in opposite order); predict (the failure when `if` replaces `while` around a wait, and whether a given schedule deadlocks); implement (limit a function to ten concurrent callers); trigger (choose a lock, a semaphore, a condition variable or a queue, and name the condition a fix removes).
+- Drills: trace (a buffer of size 2 with one producer and two consumers, then two transfers that lock two accounts in opposite order); predict (the failure when `if` replaces `while` around a wait, and whether a given schedule deadlocks); implement (limit a function to ten concurrent callers).
 - Visualisation (`lanes` + `graph`): Thread lanes run beside the shared queue or the locks; each step lets one thread run until it blocks, and a wait-for graph gains an edge until a cycle closes.
 - Primer: [Operating Systems: Three Easy Pieces, chapter 30, Condition Variables (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-cv.pdf); [Operating Systems: Three Easy Pieces, chapter 31, Semaphores (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-sema.pdf); [Operating Systems: Three Easy Pieces, chapter 32, Common Concurrency Problems (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-bugs.pdf); [Python library: threading](https://docs.python.org/3/library/threading.html).
 - Draft from vault notes: `semaphore`, `condition-variable`, `deadlock`, `critical-section-problem`.
@@ -2247,7 +2244,7 @@ Platinum takes one service and makes it concurrent, then makes it more than one 
   4. Compare round robin, least connections and hashing, and match each to a workload.
   5. Compare layer 4 with layer 7 by what each can see and what each costs.
   6. Say what an API gateway adds at the edge: routing, authentication and rate limiting.
-- Drills: trace (three requests from one user landing on two instances, with and without a shared session store, then six requests through round robin with one unhealthy instance); predict (what users see when one of three instances dies); implement (list what must move out of a given server, and choose the algorithm for three workloads); trigger (decide between scaling up and scaling out, and hear when a requirement needs layer 7 routing).
+- Drills: trace (three requests from one user landing on two instances, with and without a shared session store, then six requests through round robin with one unhealthy instance); predict (what users see when one of three instances dies); implement (list what must move out of a given server, and choose the algorithm for three workloads).
 - Visualisation (`system` + `keyspace`): One server becomes several behind a balancer; each step assigns one request to an instance, with a running count per instance, a mark on unhealthy ones, and the place where the request finds its state.
 - Primer: Hello Interview: [Networking Essentials for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/networking-essentials); Hello Interview: [Key Technologies](https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies); Hello Interview: [API Gateway Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/api-gateway).
 - Draft from vault notes: `web-application-architecture`.
@@ -2269,7 +2266,7 @@ Platinum takes one service and makes it concurrent, then makes it more than one 
   3. Use exponential backoff with jitter and explain what each part prevents.
   4. Walk a circuit breaker through closed, open and half-open.
   5. Show how retries at several layers multiply load.
-- Drills: trace (a call chain three services deep where the bottom one slows down); predict (the number of calls that reach the bottom when each of three layers retries three times); implement (a retry policy for a described call); trigger (decide which of five calls are safe to retry).
+- Drills: trace (a call chain three services deep where the bottom one slows down); predict (the number of calls that reach the bottom when each of three layers retries three times); implement (a retry policy for a described call).
 - Visualisation (`lanes` + `system`): Caller and callee lanes show requests, timeouts and retries on a time axis, with the breaker state drawn above the caller.
 - Primer: Hello Interview: [Networking Essentials for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/networking-essentials).
 - Multiple-choice recall: distractors are built on the ideas that every call is safe to retry; that retrying at once helps a struggling service; that an open circuit breaker keeps sending requests.
@@ -2290,7 +2287,7 @@ Platinum takes one service and makes it concurrent, then makes it more than one 
   3. Choose gRPC for typed, efficient calls between internal services.
   4. Compare polling, long polling, server-sent events and WebSockets by direction and by connection cost.
   5. Explain why long-lived connections make load balancing and deploys harder.
-- Drills: trace (the messages exchanged under polling, long polling, SSE and WebSockets for the same three events); predict (the number of requests per minute under each); implement (choose a protocol for five features); trigger (hear the phrase in a requirement that rules REST out).
+- Drills: trace (the messages exchanged under polling, long polling, SSE and WebSockets for the same three events); predict (the number of requests per minute under each); implement (choose a protocol for five features).
 - Visualisation (`lanes`): Client and server lanes show the message pattern of one protocol at a time, and the player steps through the same three events under each.
 - Primer: Hello Interview: [Networking Essentials for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/networking-essentials); Hello Interview: [API Design for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/api-design).
 - Draft from vault notes: `express-and-rest-api`.
@@ -2311,7 +2308,7 @@ Platinum takes one service and makes it concurrent, then makes it more than one 
   3. State what each index costs on writes and in storage.
   4. Order the columns of a composite index and apply the leftmost-prefix rule.
   5. Choose indexes from the `WHERE` and `ORDER BY` of the real queries.
-- Drills: trace (the path of a lookup down a three-level B-tree); predict (which of four queries can use a given composite index); implement (propose indexes for a query list); trigger (decide whether a slow query is an indexing problem).
+- Drills: trace (the path of a lookup down a three-level B-tree); predict (which of four queries can use a given composite index); implement (propose indexes for a query list).
 - Visualisation (`tree` + `mapping`): A B-tree is drawn above the table; each step follows one pointer down a level and finally highlights the row it reaches.
 - Primer: [Use The Index, Luke: Anatomy of an SQL Index](https://use-the-index-luke.com/sql/anatomy); [PostgreSQL documentation: Indexes](https://www.postgresql.org/docs/current/indexes.html); [PostgreSQL documentation: Multicolumn Indexes](https://www.postgresql.org/docs/current/indexes-multicolumn.html).
 - Draft from vault notes: `database-index`, `b-plus-tree`, `hash-table-index`.
@@ -2332,7 +2329,7 @@ Platinum takes one service and makes it concurrent, then makes it more than one 
   3. Default to a relational database and state what is given up with each departure.
   4. Explain denormalisation as faster reads paid for with harder writes.
   5. Add a search-optimised store for text queries and keep it fed from the primary store.
-- Drills: trace (the reads needed to render one page under a normalised and a denormalised model, then a write and its arrival in a search index); predict (what must be updated when a duplicated field changes, and which query becomes impossible after a move to a key-value store); implement (model an entity as rows and as a document); trigger (match five access patterns to a store type).
+- Drills: trace (the reads needed to render one page under a normalised and a denormalised model, then a write and its arrival in a search index); predict (what must be updated when a duplicated field changes, and which query becomes impossible after a move to a key-value store); implement (model an entity as rows and as a document).
 - Visualisation (`mapping` + `system`): The same entity is shown stored three ways, and a primary store feeds a search index; each step of a query highlights the rows or documents that must be read.
 - Primer: Hello Interview: [Data Modeling for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/data-modeling); Hello Interview: [Key Technologies](https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies); Hello Interview: [DynamoDB Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/dynamodb).
 - Draft from vault notes: `relational-vs-document-database`, `mongodb-document-database`, `database-normalization`.
@@ -2360,7 +2357,7 @@ Diamond introduces the delivery framework, the core concepts and the key technol
   4. List the core entities, then derive the API from the functional requirements.
   5. Describe a design, as a list of components and the calls between them, that serves each endpoint in turn.
   6. Pick deep dives from the non-functional requirements and manage the clock.
-- Drills: trace (turn daily users into requests per second, then give the path of each API call across a displayed diagram); predict (which requirement a given diagram fails to serve); implement (requirements, entities, API and a component list for a named product); trigger (turn a vague quality word into a measurable requirement, and name the parts of a diagram that the requirements do not justify).
+- Drills: trace (turn daily users into requests per second, then give the path of each API call across a displayed diagram); predict (which requirement a given diagram fails to serve); implement (requirements, entities, API and a component list for a named product).
 - Visualisation (`system`): A requirements panel sits beside the diagram, which is built one endpoint at a time; each step adds one requirement or the components one endpoint needs, and plays its request across them.
 - Primer: Hello Interview: [System Design in a Hurry](https://www.hellointerview.com/learn/system-design/in-a-hurry/introduction); Hello Interview: [How to Prepare for System Design Interviews](https://www.hellointerview.com/learn/system-design/in-a-hurry/how-to-prepare); Hello Interview: [System Design Delivery Framework](https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery).
 - Draft from vault notes: `software-architecture`.
@@ -2383,7 +2380,7 @@ Diamond introduces the delivery framework, the core concepts and the key technol
   3. Choose an eviction policy and a time to live.
   4. Name the failure modes: stampede, stale data and hot keys, with one fix for each.
   5. Say what should not be cached.
-- Drills: trace (a miss, a hit, an update and an expiry on one key); predict (what a reader sees between a database write and the invalidation); implement (the read path); trigger (decide whether a slow read needs a cache or an index).
+- Drills: trace (a miss, a hit, an update and an expiry on one key); predict (what a reader sees between a database write and the invalidation); implement (the read path).
 - Visualisation (`system`): A request goes from service to cache to database; each step shows a hit or a miss, the value stored, and its remaining time to live.
 - Primer: Hello Interview: [Caching for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/caching).
 - Draft from vault notes: `locality-of-reference`.
@@ -2405,7 +2402,7 @@ Diamond introduces the delivery framework, the core concepts and the key technol
   3. State the choice a network partition forces: refuse requests or serve possibly stale data.
   4. Choose consistency or availability per feature and give the business reason.
   5. Name the levels between strong and eventual consistency.
-- Drills: trace (a write to the leader followed by a read from a lagging follower); predict (what each side of a partition does under each choice); implement (assign a consistency need to every feature of a product); trigger (hear which features cannot tolerate a stale read).
+- Drills: trace (a write to the leader followed by a read from a lagging follower); predict (what each side of a partition does under each choice); implement (assign a consistency need to every feature of a product).
 - Visualisation (`system` + `lanes`): A leader and two followers each hold a copy of a value; each step applies a write, replicates it to one follower, or cuts a link.
 - Primer: Hello Interview: [CAP Theorem for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/cap-theorem).
 - Multiple-choice recall: distractors are built on the ideas that a system keeps both consistency and availability during a partition; that followers are always up to date; that the choice is made once for the whole system.
@@ -2426,7 +2423,7 @@ Diamond introduces the delivery framework, the core concepts and the key technol
   4. Name the costs: hot spots, cross-shard queries, cross-shard transactions and resharding.
   5. Show that hashing modulo N moves almost every key when N changes, and that a ring moves only the keys of one arc.
   6. Explain what virtual nodes fix.
-- Drills: trace (ten writes distributed under two candidate keys, then eight keys on a four-node ring when a fifth node joins); predict (which query becomes cross-shard under each key, and how many keys move under modulo hashing and under the ring); implement (choose a shard key for a described workload); trigger (decide whether a design needs sharding at all).
+- Drills: trace (ten writes distributed under two candidate keys, then eight keys on a four-node ring when a fifth node joins); predict (which query becomes cross-shard under each key, and how many keys move under modulo hashing and under the ring); implement (choose a shard key for a described workload).
 - Visualisation (`keyspace`): Keys land on shards or on a ring, with a load bar per node; each step places one key, or adds or removes one node and highlights exactly the keys that change owner.
 - Primer: Hello Interview: [Sharding in System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/sharding); Hello Interview: [Consistent Hashing for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/consistent-hashing).
 - Draft from vault notes: `hash-function`.
@@ -2448,7 +2445,7 @@ Diamond introduces the delivery framework, the core concepts and the key technol
   4. Split a large upload into parts and resume it by tracking the parts.
   5. Keep the metadata row in step with object storage by acting on the completion event.
   6. Say why file bytes should not pass through the application servers.
-- Drills: trace (an upload with a presigned URL, then a first and a second download through a CDN); predict (what the database row for an uploaded file contains); implement (the upload flow as numbered steps); trigger (spot the requirement that calls for object storage).
+- Drills: trace (an upload with a presigned URL, then a first and a second download through a CDN); predict (what the database row for an uploaded file contains); implement (the upload flow as numbered steps).
 - Visualisation (`system`): Client, service, object store and CDN are joined by arrows; each step moves one message, and the bytes visibly bypass the service.
 - Primer: Hello Interview: [Key Technologies](https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies); [Amazon S3 User Guide: Download and upload objects with presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html); [Amazon S3 User Guide: Uploading and copying objects using multipart upload](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html).
 - Multiple-choice recall: distractors are built on the ideas that file bytes belong in the database; that uploads must pass through the application servers; that a CDN always holds the newest version.
@@ -2470,7 +2467,7 @@ Diamond introduces the delivery framework, the core concepts and the key technol
   4. Tell a queue from a stream: a stream keeps its history and many groups can read it.
   5. Choose a partition key so that related messages stay in order, and scale consumers with a consumer group.
   6. Explain what happens when producers outrun consumers.
-- Drills: trace (one message through delivery, a worker crash, redelivery and acknowledgement); predict (the effect of a duplicate delivery on a consumer that is not idempotent); implement (move one slow step of a request behind a queue); trigger (choose a queue or a stream for a requirement).
+- Drills: trace (one message through delivery, a worker crash, redelivery and acknowledgement); predict (the effect of a duplicate delivery on a consumer that is not idempotent); implement (move one slow step of a request behind a queue).
 - Visualisation (`system` + `sequence`): Messages sit in a queue between a producer and workers; each step delivers, acknowledges, times out or redelivers one message.
 - Primer: Hello Interview: [Key Technologies](https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies); Hello Interview: [Kafka Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/kafka).
 - Multiple-choice recall: distractors are built on the ideas that a queue delivers each message exactly once; that a queue makes the work itself faster; that a queue and a stream are the same thing.
@@ -2496,7 +2493,7 @@ It replaces three first-draft outlines that each covered one product.
   4. Make the common read path fast with a key lookup, a cache and a CDN.
   5. Keep large files out of the application servers with object storage, presigned URLs and chunked uploads.
   6. Separate the read path that can be stale from the write path that must be consistent.
-- Drills: trace (one read and one write across a displayed design); predict (the effect of a cache outage on the database, and the result of two orders for the last item); implement (the short-code scheme, the file metadata schema, or the order transaction); trigger (name the earlier subconcepts that a product statement calls for).
+- Drills: trace (one read and one write across a displayed design); predict (the effect of a cache outage on the database, and the result of two orders for the last item); implement (the short-code scheme, the file metadata schema, or the order transaction).
 - Visualisation (`system`): The finished design is displayed with its read path and its write path; each step moves one request and shows a cache hit or miss, a chunk arriving, or a row changing.
 - Primer: Hello Interview: [System Design Delivery Framework](https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery).
 - Multiple-choice recall: distractors are built on the ideas that a hash of the URL needs no collision check; that every redirect must reach the database; that a failed upload must restart from the beginning; that two orders for the last item cannot overlap.
@@ -2529,7 +2526,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
   4. Apply write fixes in order: a suitable store, then partitioning, then queues, then batching.
   5. Absorb a burst with a queue and decide what to drop when the queue is not enough.
   6. Split a hot key, and explain what resharding involves.
-- Drills: trace (a post fanned out to follower feeds, then a burst arriving at a queue in front of a store with fixed write capacity); predict (the write cost of fan-out for an account with 50 million followers, and how long a backlog takes to drain); implement (the hybrid fan-out rule, or a batching rule); trigger (decide which scaling step a described symptom calls for).
+- Drills: trace (a post fanned out to follower feeds, then a burst arriving at a queue in front of a store with fixed write capacity); predict (the write cost of fan-out for an account with 50 million followers, and how long a backlog takes to drain); implement (the hybrid fan-out rule, or a batching rule).
 - Visualisation (`system` + `keyspace`): A new post spreads to follower feed entries one batch per step, and writes that arrive faster than the store accepts them fill a queue; each step shows which store answers a read or how deep the queue is.
 - Primer: primer written in-app.
 - Reference: Hello Interview: [Common Patterns](https://www.hellointerview.com/learn/system-design/in-a-hurry/patterns); Hello Interview: [Caching for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/caching); Hello Interview: [Sharding in System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/sharding).
@@ -2557,7 +2554,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
   3. Recover missed messages after a reconnect, in order.
   4. Scale servers that hold long-lived connections.
   5. Fan one event out to a very large audience.
-- Drills: trace (one message from sender to two recipients connected to different servers); predict (what a client that was offline for 30 seconds receives on reconnect); implement (the routing rule from event to connection server); trigger (decide whether a feature needs push or whether polling is enough).
+- Drills: trace (one message from sender to two recipients connected to different servers); predict (what a client that was offline for 30 seconds receives on reconnect); implement (the routing rule from event to connection server).
 - Visualisation (`system` + `lanes`): An event travels from the sender through a pub/sub layer to the connection servers and on to each client, one hop per step.
 - Primer: primer written in-app.
 - Reference: Hello Interview: [Common Patterns](https://www.hellointerview.com/learn/system-design/in-a-hurry/patterns); Hello Interview: [Networking Essentials for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/networking-essentials).
@@ -2582,7 +2579,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
   4. Explain why one transaction cannot span several services, and write a saga with a compensating action for each step.
   5. Compare a central orchestrator with services reacting to each other's events.
   6. Explain how a workflow engine persists progress and replays after a crash.
-- Drills: trace (a job from submission to completion with one worker crash, then a three-step saga that fails at step three and compensates); predict (what the user sees at each stage, and the state after a crash between steps two and three); implement (the job state machine, or the compensation list); trigger (decide whether an operation must leave the request path, and whether a flow needs a workflow engine or one database transaction).
+- Drills: trace (a job from submission to completion with one worker crash, then a three-step saga that fails at step three and compensates); predict (what the user sees at each stage, and the state after a crash between steps two and three); implement (the job state machine, or the compensation list).
 - Visualisation (`system` + `lanes`): A job moves from the API to the queue, to a worker and to the results store, and a saga runs across service lanes; each step changes one status field or runs one action or compensation.
 - Primer: primer written in-app.
 - Reference: Hello Interview: [Common Patterns](https://www.hellointerview.com/learn/system-design/in-a-hurry/patterns); Hello Interview: [Key Technologies](https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies); Hello Interview: [Temporal Deep Dive](https://www.hellointerview.com/learn/system-design/deep-dives/temporal).
@@ -2610,7 +2607,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
   3. Hold a reservation for a limited time and release it automatically.
   4. Use a distributed lock when the resource spans systems, and state its risks.
   5. Put a queue in front when contention is extreme.
-- Drills: trace (two buyers and one seat under no protection, a row lock, and a version check); predict (which buyer wins and what the loser sees); implement (the conditional update); trigger (find the contended resource in a product description).
+- Drills: trace (two buyers and one seat under no protection, a row lock, and a version check); predict (which buyer wins and what the loser sees); implement (the conditional update).
 - Visualisation (`lanes` + `mapping`): Two buyer lanes run beside one database row with a version number; each step runs one statement from one buyer.
 - Primer: primer written in-app.
 - Reference: Hello Interview: [Common Patterns](https://www.hellointerview.com/learn/system-design/in-a-hurry/patterns); [PostgreSQL documentation: Explicit Locking](https://www.postgresql.org/docs/current/explicit-locking.html); [PostgreSQL documentation: Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html); Hello Interview: [CAP Theorem for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/cap-theorem).
@@ -2634,7 +2631,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
   3. Handle objects that move often: high write rate, entries that expire.
   4. Widen the search area when there are too few results.
   5. Say when the data is small enough that none of this is needed.
-- Drills: trace (a radius query over a geohash grid); predict (which neighbouring cells must also be searched); implement (choose an index for static places and for moving objects); trigger (decide whether "location" in a requirement needs a geospatial index).
+- Drills: trace (a radius query over a geohash grid); predict (which neighbouring cells must also be searched); implement (choose an index for static places and for moving objects).
 - Visualisation (`grid` + `keyspace`): A map is divided into cells with their hash prefixes; each step of a query adds the cells that must be checked.
 - Primer: Hello Interview: [Proximity Search in System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/proximity-search); Hello Interview: [Common Patterns](https://www.hellointerview.com/learn/system-design/in-a-hurry/patterns).
 - Multiple-choice recall: distractors are built on the ideas that an ordinary index on latitude and longitude answers a radius query; that one geohash cell is enough to search; that moving objects can be indexed like static ones; that every location feature needs a geospatial index.
@@ -2657,7 +2654,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
   4. Explain an inverted index, and describe documents, shards and replicas in a search store.
   5. Explain why a new document is not searchable at once, and keep the index in step with the primary database.
   6. Choose among these stores for a workload.
-- Drills: trace (a write and a read under given replica, write and read counts, then an inverted index built for three short documents and a two-word query); predict (whether a read sees the latest write, and whether a document written one second ago is found); implement (the keys for a chat message table); trigger (name the store that a described access pattern points to).
+- Drills: trace (a write and a read under given replica, write and read counts, then an inverted index built for three short documents and a two-word query); predict (whether a read sees the latest write, and whether a document written one second ago is found); implement (the keys for a chat message table).
 - Visualisation (`keyspace` + `mapping`): A ring of replicas each holds a version of one row, and an inverted index maps each term to a document list; each step sends one read or write to some replicas, or adds the terms of one document.
 - Primer: Hello Interview: [DynamoDB Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/dynamodb); Hello Interview: [Cassandra Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/cassandra); Hello Interview: [Elasticsearch Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/elasticsearch); [PostgreSQL documentation: High Availability, Load Balancing, and Replication](https://www.postgresql.org/docs/current/high-availability.html).
 - Draft from vault notes: `b-plus-tree`, `database-transaction-and-acid`.
@@ -2680,7 +2677,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
   4. Compare fixed window, sliding window and token bucket, and keep counters in a shared store with atomic updates.
   5. Choose between failing open and failing closed.
   6. Build a cache from a hash map and a recency list, and distribute it with consistent hashing.
-- Drills: trace (sorted-set commands that maintain a leaderboard, then twelve requests through a token bucket); predict (the outcome when a lock holder pauses beyond the expiry, and the burst that a fixed window lets through at its boundary); implement (the token refill rule); trigger (decide whether a need is met by an in-memory store or needs a durable one).
+- Drills: trace (sorted-set commands that maintain a leaderboard, then twelve requests through a token bucket); predict (the outcome when a lock holder pauses beyond the expiry, and the burst that a fixed window lets through at its boundary); implement (the token refill rule).
 - Visualisation (`mapping` + `keyspace`): The key space is shown with the value structure of each key, and a token bucket fills over time; each step runs one command or one request.
 - Primer: Hello Interview: [Redis Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/redis); Hello Interview: [API Gateway Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/api-gateway).
 - Multiple-choice recall: distractors are built on the ideas that an in-memory store keeps its data through a crash; that a lock with an expiry is always safe; that a fixed window never lets through more than its limit; that each server can count rate limits on its own.
@@ -2713,7 +2710,7 @@ Challenger level: 1.
   3. Run matching as a multi-step process with timeouts.
   4. Partition by region.
   5. Propose and order the deep dives without being asked.
-- Drills: trace (a ride request from fare estimate to an accepted match, including one driver who declines); predict (what happens when two requests pick the same driver); implement (the driver lock with expiry); trigger (name the three patterns the question combines).
+- Drills: trace (a ride request from fare estimate to an accepted match, including one driver who declines); predict (what happens when two requests pick the same driver); implement (the driver lock with expiry).
 - Visualisation (`system` + `grid`): Drivers move on a map grid while a request travels across the diagram; each step is one location write, one query or one lock.
 - Primer: Hello Interview: [Proximity Search in System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/proximity-search); Hello Interview: [Redis Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/redis).
 - Structured-response questions:
@@ -2733,7 +2730,7 @@ Challenger level: 1.
   3. Limit request rate per domain and respect robots rules.
   4. Deduplicate by URL and by content.
   5. Turn a deadline into a machine count.
-- Drills: trace (one URL through fetch, parse and enqueue, with one failed fetch); predict (the number of machines needed for a given page count and deadline); implement (the per-domain rate limit); trigger (find the bottleneck stage).
+- Drills: trace (one URL through fetch, parse and enqueue, with one failed fetch); predict (the number of machines needed for a given page count and deadline); implement (the per-domain rate limit).
 - Visualisation (`system`): A URL moves along the pipeline one stage per step, with the queue depth of each stage shown.
 - Primer: Hello Interview: [Data Structures for Big Data in System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/data-structures-for-big-data) (gated).
 - Structured-response questions:
@@ -2753,7 +2750,7 @@ Challenger level: 1.
   3. Route every participant of a session to the same server, or connect servers with pub/sub.
   4. Persist an operation log with periodic snapshots.
   5. Handle reconnection and state catch-up.
-- Drills: trace (two concurrent edits arriving at the server in either order); predict (the document each client shows before and after the transform); implement (the routing rule from document to server); trigger (decide what must be strongly ordered and what need not be).
+- Drills: trace (two concurrent edits arriving at the server in either order); predict (the document each client shows before and after the transform); implement (the routing rule from document to server).
 - Visualisation (`lanes`): Two client lanes and a server lane exchange operations; each step applies or transforms one operation and shows each copy of the document.
 - Primer: Hello Interview: [How Figma Built Multiplayer Editing on Simplified CRDTs](https://www.hellointerview.com/learn/system-design/in-the-wild/figma-multiplayer); Hello Interview: [Real-time Updates Pattern for System Design Interviews](https://www.hellointerview.com/learn/system-design/patterns/realtime-updates) (gated).
 - Structured-response questions:
@@ -2774,7 +2771,7 @@ Challenger level: 2.
   3. Get an exactly-once result from at-least-once delivery with deduplication and idempotent writes.
   4. Reconcile the fast path against a periodic batch recount.
   5. Store pre-aggregated results for fast queries.
-- Drills: trace (events falling into one-minute windows, with one late arrival); predict (the count when one event is delivered twice); implement (the window key); trigger (decide whether a count may be approximate).
+- Drills: trace (events falling into one-minute windows, with one late arrival); predict (the count when one event is delivered twice); implement (the window key).
 - Visualisation (`lanes` + `mapping`): Events land on a time axis divided into windows; each step adds one event to a window's counter, and a watermark line closes windows.
 - Primer: Hello Interview: [Flink Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/flink) (gated); Hello Interview: [Data Structures for Big Data in System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/data-structures-for-big-data) (gated); Hello Interview: [Time Series Databases for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/time-series-databases).
 - Structured-response questions:
@@ -2796,7 +2793,7 @@ Challenger level: 2.
   3. Explain approximate nearest-neighbour search and when it is needed.
   4. Stream a long-running model response to the client.
   5. Queue and prioritise requests for scarce compute.
-- Drills: trace (a two-keyword query across index shards and the merge of their results); predict (the index growth for a given posting rate); implement (the shard routing rule); trigger (decide between keyword search, vector search and both).
+- Drills: trace (a two-keyword query across index shards and the merge of their results); predict (the index growth for a given posting rate); implement (the shard routing rule).
 - Visualisation (`system` + `mapping`): A query fans out to index shards and the partial results merge, one shard per step.
 - Primer: Hello Interview: [Elasticsearch Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/elasticsearch); Hello Interview: [Vector Databases Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/vector-databases).
 - Structured-response questions:
@@ -2817,7 +2814,7 @@ Challenger level: 2.
   3. Replace a dual write with change data capture from the database log.
   4. Say when change data capture is the wrong tool.
   5. Explain durable execution as recorded steps that are replayed.
-- Drills: trace (a leader election, a pause of the leader, and a second election); predict (the damage a stale leader can do without a fencing token); implement (the change path from the database to a derived store); trigger (decide whether a need calls for coordination, for a queue, or for neither).
+- Drills: trace (a leader election, a pause of the leader, and a second election); predict (the damage a stale leader can do without a fencing token); implement (the change path from the database to a derived store).
 - Visualisation (`lanes` + `system`): Node lanes show who holds the lease over time; each step expires, acquires or checks a lease, with the current token number shown.
 - Primer: Hello Interview: [ZooKeeper Deep Dive for System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/zookeeper) (gated); Hello Interview: [Change Data Capture in System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/change-data-capture) (gated); Hello Interview: [Temporal Deep Dive](https://www.hellointerview.com/learn/system-design/deep-dives/temporal).
 - Structured-response questions:
@@ -2836,7 +2833,7 @@ Challenger level: 3.
   3. Model a payment or an order as a state machine driven by retries and callbacks.
   4. Reserve scarce inventory under extreme contention without overselling.
   5. Say where consistency is bought with latency and where it is not worth it.
-- Drills: trace (a payment through creation, a timeout, a retry and a late callback); predict (the ledger after a duplicate callback); implement (the state machine); trigger (name the invariant that must hold for every interleaving).
+- Drills: trace (a payment through creation, a timeout, a retry and a late callback); predict (the ledger after a duplicate callback); implement (the state machine).
 - Visualisation (`lanes` + `mapping`): Client, service and provider lanes run beside the ledger table; each step sends one message and appends or rejects one ledger row.
 - Primer: Hello Interview: [How Shopify Moved Inventory Reservations from Redis to MySQL](https://www.hellointerview.com/learn/system-design/in-the-wild/shopify-inventory-reservations); Hello Interview: [Dealing with Contention Pattern for System Design Interviews](https://www.hellointerview.com/learn/system-design/patterns/dealing-with-contention) (gated).
 - Structured-response questions:
@@ -2858,7 +2855,7 @@ Challenger level: 3.
   3. Identify the trade-off the team accepted.
   4. Propose an alternative and say when it would be the better choice.
   5. Extract one lesson that applies to an interview design.
-- Drills: trace (the request path before and after the change); predict (the failure the old design would hit at ten times the load); implement (a one-page critique); trigger (map a case study onto the interview question it resembles).
+- Drills: trace (the request path before and after the change); predict (the failure the old design would hit at ten times the load); implement (a one-page critique).
 - Visualisation (`system`): The before and after diagrams sit side by side; each step plays the same request across both.
 - Primer: Hello Interview: [In the Wild: All Posts](https://www.hellointerview.com/learn/system-design/in-the-wild).
 - Structured-response questions:
@@ -2869,7 +2866,7 @@ Challenger level: 3.
 
 ## Promotion, defence and placement games
 
-`PLAN.md` fixes the frame: a promotion game is played at 100 RR in subtier 3, it is timed, unlabelled and cumulative, it mixes tracing, trigger naming, a coding problem and an oral defence, and the pass mark is above 80 percent.
+`PLAN.md` fixes the frame: a promotion game is played at 100 RR in subtier 3, it is timed, unlabelled and cumulative, it mixes tracing, scenarios, a coding problem and an oral defence, and the pass mark is above 80 percent.
 This section says what each tier's game draws on.
 The item counts, time limits and weights are assumed.
 
@@ -2885,30 +2882,31 @@ The item counts, time limits and weights are assumed.
   It uses the patterns of the tier in a new story, so a game adds no LeetCode problems and the budget holds.
   The LeetCode sets are too small to hold back unseen problems for games.
 - A subconcept's mediums are part of its tier, so the Gold and Platinum games each include one medium-level item on that tier's patterns.
-- Tracing and trigger items are marked by the app.
+- Traces and scenarios are marked by the app.
   The oral defence is held by the examiner and marked by the judge against the rubrics of the subconcepts involved.
-- Assumed weights: tracing 25 percent, trigger naming 25 percent, coding or structured response 30 percent, oral defence 20 percent.
+- Assumed weights: tracing 25 percent, scenarios 25 percent, coding or structured response 30 percent, oral defence 20 percent.
+  Where a tier has too few scenarios, traces take their places and their share.
 
 ### DSA promotion games
 
-| Game | Time | Tracing | Trigger naming | Coding | Oral defence |
+| Game | Time | Tracing | Scenarios | Coding | Oral defence |
 | --- | --- | --- | --- | --- | --- |
-| Bronze to Silver | 25 min | Three single-function traces: a loop with an accumulator, a slice, and an alias. | Four choices of type: list, tuple, dictionary or set for described data. | One function of 10 to 15 lines in the app editor. | Explain one mutation that was visible through an alias in the player's own code or in a trace. |
-| Silver to Gold | 35 min | Two multi-class traces and one Bronze trace. | Four items: inheritance or composition, which special method, stack or queue, and the Big-O of a snippet. | One small class written to a spec with an invariant. | Give the Big-O of the class's methods and defend one design choice. |
-| Gold to Platinum | 60 min | One three-file trace and one linked list rewiring trace. | Six unlabelled statements across the Gold subconcepts, two of them distractors that look like hashing and are not. | One easy-level and one medium-level in-app problem, on two different Gold subconcepts. | Why this structure, the complexity, and one edge case, for the medium. |
-| Platinum to Diamond | 65 min | One recursion trace with the call stack and one tree traversal with returned values. | Six statements across Gold and Platinum. | One medium-level in-app problem on a Platinum subconcept, and one easy-level problem on a Gold subconcept with a 10 minute limit. | Whether the information flowed up or down the tree, and the space used by the recursion. |
-| Diamond to Master | 75 min | One stateful trace with a seeded bug. | Eight statements, including two "contiguous" statements that need different patterns. | One medium-level in-app problem on a Diamond subconcept with a 30 minute limit, and one on a Gold or Platinum subconcept with a 20 minute limit. | The invariant of the Diamond solution, and what changes if the input arrives as a stream or does not fit in memory. |
-| Master to Challenger | 90 min | One DP table or one Dijkstra trace. | Eight statements, two of which need two patterns. | Two medium-level in-app problems on different Master patterns, 30 minutes each. | Both solutions, including a rejected alternative for each. |
+| Bronze to Silver | 25 min | Three single-function traces: a loop with an accumulator, a slice, and an alias. | Two described needs, each met with a few lines of code. | One function of 10 to 15 lines in the app editor. | Explain one mutation that was visible through an alias in the player's own code or in a trace. |
+| Silver to Gold | 35 min | Two multi-class traces and one Bronze trace. | Two described needs, each met with a small class or function. | One small class written to a spec with an invariant. | Give the Big-O of the class's methods and defend one design choice. |
+| Gold to Platinum | 60 min | One three-file trace and one linked list rewiring trace. | One described need from the tiers below. | One easy-level and one medium-level in-app problem, on two different Gold subconcepts. | Why this structure, the complexity, and one edge case, for the medium. |
+| Platinum to Diamond | 65 min | One recursion trace with the call stack and one tree traversal with returned values. | Two described needs across Platinum and the tiers below. | One medium-level in-app problem on a Platinum subconcept, and one easy-level problem on a Gold subconcept with a 10 minute limit. | Whether the information flowed up or down the tree, and the space used by the recursion. |
+| Diamond to Master | 75 min | One stateful trace with a seeded bug. | One described need from the tiers below. | One medium-level in-app problem on a Diamond subconcept with a 30 minute limit, and one on a Gold or Platinum subconcept with a 20 minute limit. | The invariant of the Diamond solution, and what changes if the input arrives as a stream or does not fit in memory. |
+| Master to Challenger | 90 min | One DP table or one Dijkstra trace. | One described need from the tiers below. | Two medium-level in-app problems on different Master patterns, 30 minutes each. | Both solutions, including a rejected alternative for each. |
 
 ### System design promotion games
 
 The four parts keep their roles.
 Tracing becomes following a request across a displayed diagram or timeline, with answers typed or chosen.
-Trigger naming is multiple choice.
+Scenarios are multiple-choice questions.
 Coding becomes one structured-response question, answered in labelled fields and graded by the judge.
 There is no diagram canvas.
 
-| Game | Time | Tracing | Trigger naming | Structured response | Oral defence |
+| Game | Time | Tracing | Scenarios | Structured response | Oral defence |
 | --- | --- | --- | --- | --- | --- |
 | Gold to Platinum | 30 min | Order the steps of one request, and give the status code and server state after each of six API calls. | Five requirements: transport, API style, thread or process, and whether a transaction is needed. | Write the REST API for a small product from its entities. | Which calls are safe to retry and why, and what one race condition in the product looks like. |
 | Platinum to Diamond | 40 min | Step through a two-thread interleaving, and route six requests through a load balancer with one unhealthy instance. | Six requirements: concurrency model, balancing algorithm, protocol, index. | List what must change for a single-server service to run on several instances, with timeouts and retries. | What state had to move and why, and what the user sees when one instance dies. |
@@ -2929,7 +2927,7 @@ The defence game for Challenger is cumulative across all three levels: one hard 
 ### Rank defence games
 
 A defence game is a shorter promotion game for the tier the player holds.
-Assumed: it has half the tracing and trigger items, one coding or structured-response item, a shortened oral defence, and about half the time.
+Assumed: it has about half the traces and scenarios, one coding or structured-response item, a shortened oral defence, and about half the time.
 It draws on the same pool and follows the same rules, including the pass mark and the draw across all three subtiers.
 
 ### Placement games
@@ -2939,7 +2937,7 @@ The scheme below is assumed.
 
 - Placement is a ladder of probes, one per tier from Bronze to Master.
   A probe takes 12 minutes at Bronze, 15 at Silver, 20 at Gold, 25 at Platinum and 30 at Diamond and Master.
-- A probe has one coding or structured-response item and as many trace and trigger items as its time fits, at least one of each.
+- A probe has one coding or structured-response item and as many traces and scenarios as its time fits, at least one of them a trace.
   The items are spread across all three subtiers of the tier and across its patterns.
 - DSA placement starts at the Gold probe.
   System design placement opens only when the player's DSA rank is Gold or higher, and it also starts at the Gold probe.
@@ -2955,12 +2953,12 @@ The scheme below is assumed.
 
 | Probe | DSA content | System design content |
 | --- | --- | --- |
-| Bronze | Two single-function traces, three type choices, one 8 line function. | None. |
-| Silver | Two multi-class traces, three OOP or Big-O choices, one small method. | None. |
-| Gold | One multi-file trace, one linked list trace, three trigger statements, one easy-level in-app problem. | One request trace, one status-code trace, three requirements, one four-endpoint API. |
-| Platinum | One recursion trace, one tree trace, three trigger statements, one easy-level in-app problem on a tree. | One interleaving trace, one load balancer trace, three requirements, one structured response on making a service stateless. |
-| Diamond | One stateful trace with a seeded bug, one grid trace, three trigger statements, one medium-level in-app problem. | One trace of a read through a cache and a follower, one sharding trace, three requirements, one structured response on the read path of a small design. |
-| Master | One DP table trace, one graph trace, three trigger statements, one medium-level in-app problem on a Master pattern. | One trace through a queue and a contended write, one fan-out trace, three requirements, one structured response on the hard part of a standard design. |
+| Bronze | Two single-function traces, one or two scenarios, one 8 line function. | None. |
+| Silver | Two multi-class traces, one or two scenarios, one small method. | None. |
+| Gold | One multi-file trace, one linked list trace, one easy-level in-app problem. | One request trace, one status-code trace, three requirements, one four-endpoint API. |
+| Platinum | One recursion trace, one tree trace, one scenario, one easy-level in-app problem on a tree. | One interleaving trace, one load balancer trace, three requirements, one structured response on making a service stateless. |
+| Diamond | One stateful trace with a seeded bug, one grid trace, one medium-level in-app problem. | One trace of a read through a cache and a follower, one sharding trace, three requirements, one structured response on the read path of a small design. |
+| Master | One DP table trace, one graph trace, one medium-level in-app problem on a Master pattern. | One trace through a queue and a contended write, one fan-out trace, three requirements, one structured response on the hard part of a standard design. |
 
 ## Worked example 1: DSA-G2.1 Hash Tracking
 
@@ -3153,21 +3151,6 @@ Answer: `(1, 5)`.
 The values produced are 19, 82, 68, 100 and 1, and then 1 again.
 The seen set holds five values when 1 repeats.
 
-#### Drill 8: name the trigger (subskills 1 and 6)
-
-Each statement is shown without a label.
-The player names the pattern and the words that decided it.
-
-| Statement | Answer |
-| --- | --- |
-| A door logs every badge scan of the day as a list of badge numbers. Say whether any badge was used more than once. | Hash tracking. "More than once" with a yes or no answer is "have I seen this before". |
-| Two classes each hand in a list of student numbers. List the numbers that are on both lists, each once. | Hash tracking. "On both" is set intersection. |
-| A procedure keeps replacing a number with the sum of the squares of its digits. Say whether it ever produces a number it has produced before. | Hash tracking. A seen set over a generated sequence. |
-| Prices are given in increasing order. Say whether two of them add up to exactly 100. | Not this subconcept. "Increasing order" with "two of them" is converging pointers, DSA-G3.1. A set works but ignores the order and spends memory. |
-| Given a list of words, say which word appears most often. | Not this subconcept. "Most often" needs counts, DSA-G2.2. |
-| Return the positions of two numbers in an unsorted list that add up to a target. | Not this subconcept. "Positions" needs a dictionary from value to index, DSA-G2.3. |
-| Find the longest stretch of a string in which no character repeats. | Not this subconcept. "Longest stretch" is a variable-length window, DSA-D1.2, which keeps a set inside it. |
-
 ### Visualisation steps
 
 Views: `sequence` for the input and `mapping` for the set.
@@ -3233,7 +3216,7 @@ The subconcept has three LeetCode problems, in this order.
 - The second adds a second collection and a result that must not repeat.
 - The third is a medium, and it opens as soon as the second is done.
   It hides the trigger: the statement never says "duplicate" or "seen", and the natural first idea is to sort.
-- Three problems are enough because the eight drills above carry the repetition, and because these problems come back in spaced review without the name of the subconcept.
+- Three problems are enough because the seven drills above carry the repetition, and because these problems come back in spaced review without the name of the subconcept.
 - Problems that were considered and left out: Intersection of Two Arrays II needs counts and so belongs to the idea of DSA-G2.2, Happy Number repeats the scan of drill 7, and Valid Sudoku is the same scan run three times.
 
 ### Relation to the fixture already in the repository
@@ -3268,7 +3251,6 @@ A problem entry also needs its number, difficulty, order and the reason it is th
 
 - Its three problems reappear in spaced review from Platinum onward, without the subconcept name, for reimplementation in the app editor.
 - The Gold promotion game uses in-app problems on the same trigger, written with a different story.
-- Its trigger statements are used as distractors in the trigger drills of DSA-G2.2, DSA-G2.3, DSA-G3.1 and DSA-D1.2.
 
 ## Worked example 2: SD-G2.1 REST Resource Design
 
@@ -3406,19 +3388,6 @@ The request is "show me the second page of science fiction books published after
 | Who is asking | Token in the `Authorization` header | The server must not trust an ID the client typed. |
 | Request body | Nothing | A `GET` carries no body. |
 
-#### Drill 6: name the trigger (subskill 6)
-
-Each requirement is shown without a label.
-The player names the API style and the words that decided it.
-
-| Requirement | Answer |
-| --- | --- |
-| Outside developers will create, read and cancel invoices from their own servers. | REST. Plain create, read and update on resources, for callers who expect a conventional API. |
-| The phone app shows three fields of a profile and the web dashboard shows thirty, and both teams keep asking for new endpoints. | GraphQL. Different clients need differently shaped responses from the same data. |
-| The order service must ask the stock service to reserve items several thousand times a second inside the data centre. | RPC, such as gRPC. Internal, high rate, and shaped like a call to an action. |
-| A rider must watch the driver's position move on a map. | Not a request and response API. The server has to push, so server-sent events or WebSockets, which SD-P3.1 covers. |
-| A librarian's screen lists members and lets the librarian edit one. | REST. Nothing in the requirement argues against the default. |
-
 ### Visualisation steps
 
 View: `system`, with three components (client, API server, database) and the `loans` table drawn inside the database.
@@ -3522,7 +3491,6 @@ The player then compares the answer with the API section of the breakdown.
 ### How this subconcept returns later
 
 - Every design question from Diamond upward has an API step, and that step is marked against this rubric without naming it.
-- Its trigger statements are used as distractors in the trigger drills of SD-G2.2 and SD-P3.1.
 - The lost-response scenario returns in SD-G2.2 with an idempotency key, and in SD-P2.3 as the reason that only idempotent calls are retried.
 
 ## Unverified and open questions
@@ -3699,7 +3667,7 @@ They still serve as primers, since the page teaches the idea without the LeetCod
 
 - The 85 v1 subconcepts are at outline level, apart from the two worked examples.
   Their drills, rubrics with level 4 answers, step tables and question sets are authored later into typed content files, with the worked examples as the template.
-- Trigger statements and in-app exercise statements must be written for prepair, and only the worked examples contain any.
+- In-app exercise statements must be written for prepair, and only the worked examples contain any.
 - System design outlines name the wrong ideas for multiple-choice distractors, and only worked example 2 contains finished questions.
 - The in-app problems for promotion and placement games are not drafted.
 - The Challenger outlines have no multiple-choice lines.

@@ -325,33 +325,13 @@ const drillBase = {
   prompt: paragraphs,
 };
 
-export const TriggerStatementSchema = z.strictObject({
-  /** Written for prepair, with no pattern label. */
-  text,
-  /** The pattern or building block the statement calls for. */
-  answer: text,
-  /** Other options of the drill that also answer it. Better: labels that cannot both fit. */
-  accept: z.array(text).min(1).optional(),
-  /** The subconcept that owns the answer: this one, or the one a distractor belongs to. */
-  subconcept: contentId,
-  /** The words that decide it. */
-  why: text,
-});
-
-const TriggerDrillSchema = z.strictObject({
-  ...drillBase,
-  type: z.literal("trigger"),
-  statements: z.array(TriggerStatementSchema).min(3),
-});
-
 export const DsaDrillSchema = z.discriminatedUnion("type", [
   z.strictObject({ ...drillBase, type: z.literal("trace"), ...traceBody }),
   z.strictObject({ ...drillBase, type: z.literal("predict"), ...predictBody }),
   z.strictObject({ ...drillBase, type: z.literal("implement"), ...codeBody }),
   // A described need, and the few lines of code that meet it, with no word of which building
-  // block to use. Takes the place of a trigger drill where the skill is writing the code.
+  // block to use.
   z.strictObject({ ...drillBase, type: z.literal("scenario"), ...codeBody }),
-  TriggerDrillSchema,
 ]);
 
 /**
@@ -428,7 +408,6 @@ export const SdDrillSchema = z.discriminatedUnion("type", [
     answer: AnswerTableSchema,
     markingNotes,
   }),
-  TriggerDrillSchema,
 ]);
 
 const exerciseBase = {
@@ -1127,30 +1106,16 @@ function crossChecks(s: z.output<typeof DsaSubconceptSchema | typeof SdSubconcep
       knownSubskill(["drills", i, "subskills", j], id);
       covered.add(id);
     });
-    if (drill.type === "trigger") {
-      const own = drill.statements.filter((st) => st.subconcept === s.id).length;
-      if (own === 0) add(["drills", i, "statements"], "no statement answered by this subconcept");
-      if (own === drill.statements.length) {
-        add(["drills", i, "statements"], "no distractor from another subconcept");
-      }
-      const options = new Set(drill.statements.map((st) => st.answer));
-      drill.statements.forEach((st, j) => {
-        for (const label of st.accept ?? []) {
-          if (label === st.answer || !options.has(label)) {
-            add(["drills", i, "statements", j, "accept"], `"${label}" is not another option`);
-          }
-        }
-      });
-    }
   });
+  if (s.track === "system-design")
+    for (const q of s.questions.multipleChoice) covered.add(q.subskill);
   for (const id of subskills) {
-    if (!covered.has(id)) add(["rubric", "subskills"], `subskill "${id}" has no drill`);
+    if (!covered.has(id)) {
+      add(["rubric", "subskills"], `subskill "${id}" has no drill or multiple-choice question`);
+    }
   }
   for (const type of ["trace", "predict", "implement"] as const) {
     if (!s.drills.some((d) => d.type === type)) add(["drills"], `no ${type} drill`);
-  }
-  if (!s.drills.some((d) => d.type === "trigger" || d.type === "scenario")) {
-    add(["drills"], "no trigger or scenario drill");
   }
 
   // Views: every step and binding lines up with the declared views.
@@ -1356,7 +1321,6 @@ function crossChecks(s: z.output<typeof DsaSubconceptSchema | typeof SdSubconcep
     });
 
     s.drills.forEach((drill, i) => {
-      if (drill.type === "trigger") return;
       const table = drill.type === "implement" ? drill.answer : drill.table;
       const key = drill.type === "implement" ? "answer" : "table";
       const path = ["drills", i, key];

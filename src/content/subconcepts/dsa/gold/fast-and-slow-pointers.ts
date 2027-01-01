@@ -859,66 +859,6 @@ export default {
         },
       ],
     },
-    {
-      id: "set-or-pointers",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["against-set", "fixed-gap", "chain-steps"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it. Where memory is the deciding word, say so.",
-      ],
-      statements: [
-        {
-          text: "A tram route is stored as a singly linked list of stops on a ticket machine with memory for a few references only. Say whether following the route can go round a cycle for ever.",
-          answer: "Fast and slow pointers",
-          subconcept: "dsa.linked-lists.fast-and-slow-pointers",
-          why: '"Cycle" with memory for a few references rules out a set of visited stops, so two speeds.',
-        },
-        {
-          text: "A slideshow is a singly linked list of slides. Jump to the slide in the middle of the list without counting the slides first.",
-          answer: "Fast and slow pointers",
-          subconcept: "dsa.linked-lists.fast-and-slow-pointers",
-          why: '"Middle of the list" in one walk: `fast` at double speed.',
-        },
-        {
-          text: "A print queue is a singly linked list. Report the job that is n-th from the end, reading the queue only once.",
-          answer: "Fast and slow pointers",
-          subconcept: "dsa.linked-lists.fast-and-slow-pointers",
-          why: '"N-th from the end" in one pass is a leader `n` steps ahead of a follower.',
-        },
-        {
-          text: "A deck is held as a singly linked list of cards. Reorder the list so that the back half comes first, back to front, followed by the front half, using no second list.",
-          answer: "Fast and slow pointers, then a reversal",
-          subconcept: "dsa.linked-lists.fast-and-slow-pointers",
-          why: '"Reorder the list" breaks into known steps: find the middle, cut, reverse the back half, join.',
-        },
-        {
-          text: "A web crawler on a server with plenty of memory follows links one page at a time. Stop at the first page it has seen before, and report which page it was.",
-          answer: "Hash tracking",
-          subconcept: "dsa.arrays.hash-tracking",
-          why: '"Seen before" with memory to spare, and the repeated page is wanted: a seen set, DSA-G2.1.',
-        },
-        {
-          text: "Orders are kept in a singly linked list, oldest first. Reverse the list in place so the newest order is served first.",
-          answer: "Traversal and rewiring",
-          subconcept: "dsa.linked-lists.traversal-and-deletion",
-          why: '"Reverse the list" alone is the three-pointer loop of DSA-G4.1; no second pointer speed is needed.',
-        },
-        {
-          text: "A singly linked list holds a shopping list. Remove nodes that hold an item already bought.",
-          answer: "Traversal and rewiring",
-          subconcept: "dsa.linked-lists.traversal-and-deletion",
-          why: '"Remove nodes that" is unlinking through the node before, from a dummy head, DSA-G4.1.',
-        },
-        {
-          text: "An editor keeps every change a user makes. Undo always takes back the most recent change first.",
-          answer: "Stack",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"Most recent" first is last in, first out: a stack, DSA-S3.1.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

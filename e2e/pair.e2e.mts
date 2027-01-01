@@ -1868,7 +1868,7 @@ test("signing out mid-sync and switching accounts leaks nothing", async () => {
     existsSync(join(notesFolderOf(M1), "custom/shared.md")),
     "Ivy's local notes were not deleted on account switch",
   );
-  await playDrill(M1, "drills/name-the-trigger");
+  await playDrill(M1, "drills/missing");
   await untilLadder(
     M1,
     (s) => s.sync.state === "synced" && pendingOf(s) === 0 && rrOf(s) === 2,
@@ -1879,7 +1879,7 @@ test("signing out mid-sync and switching accounts leaks nothing", async () => {
   assert.equal(attemptOf(jayRows[0]?.attempt).kind, "item");
   assert.equal(
     (attemptOf(jayRows[0]?.attempt) as Extract<Attempt, { kind: "item" }>).itemId,
-    "name-the-trigger",
+    "missing",
   );
   const jayDir = await accountDir(M1, "jay");
   assert.equal(
@@ -1892,24 +1892,24 @@ test("signing out mid-sync and switching accounts leaks nothing", async () => {
     HASH_TRACKING,
   );
   assert.equal(jayComp.completed, 1);
-  assert.equal(jayComp.items.find((i) => i.ref.id === "name-the-trigger")?.completed, true);
+  assert.equal(jayComp.items.find((i) => i.ref.id === "missing")?.completed, true);
 
   // Ivy's server and local logs contain none of Jay's drill.
   const ivyRowsBeforeReturn = await serverAttemptsOf("ivy");
   assert.ok(
     ivyRowsBeforeReturn.every((r) => {
       const a = attemptOf(r.attempt);
-      return a.kind !== "item" || a.itemId !== "name-the-trigger";
+      return a.kind !== "item" || a.itemId !== "missing";
     }),
     "Ivy has none of Jay's attempts on the server",
   );
   assert.doesNotMatch(
     readFileSync(join(ivyDir, "ladder-attempts.jsonl"), "utf8"),
-    /name-the-trigger/,
+    /"itemId":"missing"/,
   );
   assert.doesNotMatch(
     readFileSync(join(ivyDir, "pending-attempts.jsonl"), "utf8"),
-    /name-the-trigger/,
+    /"itemId":"missing"/,
   );
 
   // Signing back in as Ivy finishes syncing Ivy's queued drill cleanly to both machines.

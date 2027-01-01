@@ -603,48 +603,6 @@ export default {
         ],
       },
     },
-    {
-      id: "choose-the-style",
-      type: "trigger",
-      title: "Five unlabelled requirements",
-      subskills: ["beyond-rest"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Name the API style and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Outside developers' servers need to create, read, update and delete invoices.",
-          answer: "REST",
-          subconcept: "system-design.api-design.rest-resource-design",
-          why: "Plain create, read, update and delete on resources, for callers who expect a conventional API.",
-        },
-        {
-          text: "A gym's front desk lists members and edits one. Design the API for it.",
-          answer: "REST",
-          subconcept: "system-design.api-design.rest-resource-design",
-          why: '"Lists members and edits one" is plain reading and updating of a resource, and nothing argues against the default.',
-        },
-        {
-          text: "The phone app and the web dashboard read the same profile data, but different clients need different fields from it.",
-          answer: "GraphQL",
-          subconcept: "system-design.communication-styles.protocol-choice",
-          why: "Differently shaped responses from the same data, which SD-P3.1 covers.",
-        },
-        {
-          text: "Inside the data centre, the order service calls the stock service to reserve items several thousand times a second. The calls are service to service, and both sides are ours.",
-          answer: "RPC, such as gRPC",
-          subconcept: "system-design.communication-styles.protocol-choice",
-          why: "Internal, high rate, and shaped like a call to an action, which SD-P3.1 covers.",
-        },
-        {
-          text: "A rider must see the driver's position move live on the map.",
-          answer: "Not a request and response API: server-sent events or WebSockets",
-          subconcept: "system-design.communication-styles.protocol-choice",
-          why: "The server has to push, which SD-P3.1 covers.",
-        },
-      ],
-    },
   ],
 
   visualisation: {

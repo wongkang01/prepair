@@ -74,11 +74,6 @@ export function emptyDraft(view: RankedItemView): Answer {
             ? view.starter
             : [...view.starter, ...(needsScratchMain(view) ? [{ path: "main.py", code: "" }] : [])],
       };
-    case "trigger":
-      return {
-        kind: "trigger",
-        statements: view.statements.map(() => ({ choice: "", words: "" })),
-      };
     case "table":
       return {
         kind: "table",

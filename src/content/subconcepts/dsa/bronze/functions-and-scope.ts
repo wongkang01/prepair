@@ -636,60 +636,6 @@ export default {
       ],
     },
     {
-      id: "where-none-enters",
-      type: "trigger",
-      title: "Where does None come from?",
-      subskills: ["return-or-print", "trace-a-call"],
-      prompt: [
-        "Each statement describes a short program and what it did.",
-        "Name the expression where the surprising value first appears, and the words that decided it. Some statements need something else.",
-      ],
-      statements: [
-        {
-          text: "A helper `def half(n): print(n / 2)` prints 4.5, as hoped. The next line, `total = half(9) + 1`, crashes with a TypeError that mentions `NoneType`.",
-          answer: "`half(9)`: it prints, then returns `None`",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Prints" is not the same as returning. The call gives back `None`, and `None + 1` fails.',
-        },
-        {
-          text: "`ranked = scores.sort()` runs without complaint. The next line, `print(ranked[0])`, expects `ranked` to hold what `sort` returns, and crashes because it is `None`.",
-          answer: "`scores.sort()`: it sorts the list in place and returns `None`",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: "A method that changes its list returns `None`, like a function with no `return`. `scores` itself is sorted.",
-        },
-        {
-          text: '`def sign(n):` returns `"plus"` when `n > 0` and `"minus"` when `n < 0`. A report built from it shows the word `None` beside a few readings.',
-          answer: "`sign(0)`: no `return` runs when `n` is 0",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: 'It "returns" only inside two branches; an input that skips both reaches the end of the body.',
-        },
-        {
-          text: "`def add_fee(p): result = p + 3` should give back the price plus a fee, but the caller's `print(add_fee(10))` prints `None`.",
-          answer: "The body of `add_fee`: it computes `result` and never returns it",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: "`result` is a local name of that call and disappears with the frame. Only `return` hands it back.",
-        },
-        {
-          text: "`def pay(hours, rate):` takes two arguments and returns `hours * rate`. The caller writes `pay(38)`, and the program stops with a TypeError before any line of `pay` runs.",
-          answer: "Not `None`: the call gives one argument for two parameters",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Takes two arguments": matching fails before the frame is created, so the error names the missing `rate`.',
-        },
-        {
-          text: "The caller's `basket` list loses its last item after `checkout(basket)` runs, though the caller never touched it. It seems to be modified inside the function.",
-          answer: "Not `None`: aliasing, the parameter refers to the caller's list (DSA-B2.3)",
-          subconcept: "dsa.sequences.mutability-and-aliasing",
-          why: '"Modified inside the function": the parameter is a second name for the caller\'s list, DSA-B2.3.',
-        },
-        {
-          text: "A price lookup crashes with a `KeyError` for a product that was added this morning.",
-          answer: "Not `None`: needs the error read first (DSA-B3.2)",
-          subconcept: "dsa.functions.reading-errors",
-          why: '"Crashes with" a named error calls for reading the traceback, DSA-B3.2.',
-        },
-      ],
-    },
-    {
       id: "waiting-room",
       type: "scenario",
       title: "A clinic's waiting room",

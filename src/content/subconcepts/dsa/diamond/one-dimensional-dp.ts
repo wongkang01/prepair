@@ -663,69 +663,6 @@ export default {
         },
       ],
     },
-    {
-      id: "count-or-greedy",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["define-state", "recurrence"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A delivery robot moves along a corridor of 60 tiles, 2 or 3 tiles per move. Report the number of ways to reach the last tile from the first.",
-          answer: "One-dimensional DP",
-          subconcept: "dsa.dynamic-programming.one-dimensional-dp",
-          why: '"Number of ways to reach" tile i, built from the last move into it: dp[i] is the number of ways to stand on tile i.',
-        },
-        {
-          text: "Ferry piers line a river, each with a landing fee. A boat goes to the next pier or skips one. Find the minimum cost to reach the last pier.",
-          answer: "One-dimensional DP",
-          subconcept: "dsa.dynamic-programming.one-dimensional-dp",
-          why: '"Minimum cost to reach": dp[i] is the cheapest way to land at pier i, a minimum over the last crossing.',
-        },
-        {
-          text: "A row of 12 seats is being booked. Guests cannot take two adjacent seats. Count the ways to choose which seats are taken.",
-          answer: "One-dimensional DP",
-          subconcept: "dsa.dynamic-programming.one-dimensional-dp",
-          why: '"Cannot take two adjacent": dp[i] counts the choices for the first i seats, from whether seat i - 1 is taken.',
-        },
-        {
-          text: "A display shows dates as runs of digits with no separators, each day written as 1 to 31. Find how many ways to decode a given run into days.",
-          answer: "One-dimensional DP",
-          subconcept: "dsa.dynamic-programming.one-dimensional-dp",
-          why: '"How many ways to decode": the last day used one digit or two, so dp[i] counts the readings of the first i digits.',
-        },
-        {
-          text: "A ticker streams share prices. After each price, report the largest drop from any earlier price so far.",
-          answer: "Single-pass greedy",
-          subconcept: "dsa.array-patterns.single-pass-greedy",
-          why: '"Largest" drop "so far" needs one running maximum and one comparison per price, DSA-P3.3. There are no choices to combine.',
-        },
-        {
-          text: "Each charging station says how many stations ahead a car can get after charging there. Can you reach the last station from the first?",
-          answer: "Single-pass greedy",
-          accept: ["Reach and partition greedy"],
-          subconcept: "dsa.array-patterns.single-pass-greedy",
-          why: '"Can you reach" needs only the farthest station reachable so far, DSA-P3.3. A yes or no about reach needs no table.',
-        },
-        {
-          text: "Each stepping stone says how far a hiker can jump from it. Find the minimum number of jumps to cross the river.",
-          answer: "Reach and partition greedy",
-          accept: ["Single-pass greedy"],
-          subconcept: "dsa.greedy.reach-and-partition-greedy",
-          why: '"Minimum number of jumps" is answered greedily by committing a jump when the current reach runs out, DSA-M4.1. A DP works but costs more.',
-        },
-        {
-          text: "A vending machine gives change in coins of 1, 7 and 10 pence. Give back 14 pence in the fewest coins.",
-          answer: "Decision DP on a sequence",
-          accept: ["One-dimensional DP"],
-          subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
-          why: '"Fewest coins" with these coins defeats greedy, which takes 10 + 1 + 1 + 1 + 1 instead of 7 + 7. It is a minimum over the last coin, DSA-M3.1.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

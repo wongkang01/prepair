@@ -702,66 +702,6 @@ export default {
         },
       ],
     },
-    {
-      id: "name-the-lookup",
-      type: "trigger",
-      title: "Set, count or index",
-      subskills: ["partner-question", "versus-two-pointers"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A fitness app stores one step total per day, in date order. Find a pair with difference of exactly 2,000 steps and return the indices of the two days.",
-          answer: "Complement and index lookup",
-          subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Pair with difference" means each day looks for an earlier total 2,000 above or below it, and "return the indices" needs positions, so a value-to-index dictionary.',
-        },
-        {
-          text: "A parcel scanner sometimes reads the same label twice. Flag any label that comes round again within k positions of its last scan, and say how many positions ago that was.",
-          answer: "Complement and index lookup",
-          subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Within k positions" needs where the label was last seen, not just whether: a dictionary from label to its latest index.',
-        },
-        {
-          text: "A school's locker list pairs students with lockers, with repeats. Check that it maps one-to-one: no student holds two lockers and no locker has two students. For any clash, name the earlier pair it clashes with.",
-          answer: "Complement and index lookup",
-          subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Maps one-to-one" needs a dictionary in each direction, so the earlier partner can be read back.',
-        },
-        {
-          text: "Coins drop into a vending machine one at a time. For each coin, say which earlier coin, if any, makes two numbers that add up to 50 with it.",
-          answer: "Complement and index lookup",
-          subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Two numbers that add up to", on input that arrives unsorted, and "which earlier coin" asks for a position, which a set cannot give.',
-        },
-        {
-          text: "A café wants the number of distinct customers who used a loyalty card this week, from the list of card numbers scanned.",
-          answer: "Hash tracking",
-          subconcept: "dsa.arrays.hash-tracking",
-          why: '"Distinct" needs only whether each card was seen, not how often or where, so a set, DSA-G2.1.',
-        },
-        {
-          text: "A teacher wants to know how many times each word appears in an essay.",
-          answer: "Frequency counting",
-          subconcept: "dsa.arrays.frequency-counting",
-          why: '"How many times" needs a count per word, DSA-G2.2.',
-        },
-        {
-          text: "Ticket prices are listed sorted from cheapest to dearest. Say whether some pair of tickets costs exactly 40 together.",
-          answer: "Converging pointers",
-          subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Sorted" together with "pair", and only yes or no is wanted, so two pointers from both ends need no dictionary, DSA-G3.1.',
-        },
-        {
-          text: "A bank lists daily balance changes, some negative. Find the number of subarrays that sum to k.",
-          answer: "Prefix sum with a hash map",
-          subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Number of subarrays that sum to k" looks up earlier running totals, not earlier single values, DSA-D9.1.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

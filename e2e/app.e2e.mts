@@ -2,7 +2,7 @@
 // It goes through first-run setup, visits every sidebar screen, the Hash Tracking subconcept
 // page and a system design subconcept page (outline, locks, rows opened in the split view, no
 // drill answers shown before an attempt), plays every Hash Tracking drill through the drill
-// engine (a wrong then a right answer for trace, predict, trigger and code, and a code run
+// engine (a wrong then a right answer for trace, predict and code, and a code run
 // stopped in an endless loop) until the recall match opens and the notes nudge shows, plays a
 // system design table, multiple-choice and form question right and wrong, and a written
 // exercise right, checks that completion survives a restart, checks navigation (history, restored
@@ -172,6 +172,31 @@ function seedNotes(): void {
   symlinkSync(outsideDir, join(notesDir, "escape"));
 }
 
+const HASH_TRACKING = "dsa.arrays.hash-tracking";
+const REQUEST_LIFECYCLE = "system-design.networking-fundamentals.request-lifecycle";
+const BIG_O = "dsa.efficiency.big-o-from-code-structure";
+const BINARY_SEARCH = "dsa.searching-and-sorting.binary-search-basics";
+
+/**
+ * The player's attempt log before the first launch: a passed recall match on each subconcept
+ * whose practice section the tests open.
+ */
+function seedMasteries(): void {
+  const attempts = [BINARY_SEARCH, BIG_O, REQUEST_LIFECYCLE].map((subconceptId, i) => ({
+    id: `e2e-mastery-${i}`,
+    at: Date.now(),
+    subconceptId,
+    contentVersion: "e2e",
+    kind: "recall",
+    percent: 100,
+    voided: false,
+  }));
+  writeFileSync(
+    join(userDataDir, "ladder-attempts.jsonl"),
+    attempts.map((a) => `${JSON.stringify(a)}\n`).join(""),
+  );
+}
+
 function disk(path: string): string {
   return readFileSync(join(notesDir, path), "utf8");
 }
@@ -314,6 +339,7 @@ before(async () => {
   mkdirSync(strayClaudeDir);
   mkdirSync(chosenClaudeDir);
   seedNotes();
+  seedMasteries();
   leetcode = await startLeetcodeStub();
   page = await launch();
 });
@@ -742,7 +768,7 @@ function secretsOf(file: string): string[] {
   return (
     [...keyed, ...cells, ...explanations, ...reference]
       .map((text) => text.replaceAll("`", "").replace(/\\(.)/g, "$1"))
-      // Short labels, such as a trigger statement's "Hash tracking", can rightly appear elsewhere.
+      // Short labels, can rightly appear elsewhere.
       .filter((text) => text.length >= 12 && text.split(" ").length >= 4)
   );
 }
@@ -765,7 +791,7 @@ async function drillPagesKeepSecrets(file: string): Promise<number> {
       await number.click();
       text += await page.locator(".ipane").innerText();
     }
-    // A trigger drill offers every answer it uses as an option to pick: those are public.
+    // A choice column offers every answer it uses as an option to pick: those are public.
     const offered = new Set(
       (await page.locator(".ipane select option").allTextContents()).map((o) =>
         o.replaceAll("`", ""),
@@ -936,16 +962,7 @@ test("a system design subconcept: outline, lessons marked read, and a drill's in
   await capture("subconcept-system-design");
 
   // Marking every Learn row read finishes Learn and nudges the player to update their notes.
-  const learnRows = await sectionRows("Learn").count();
-  await overviewRow("A REST API exposes the things").click();
-  await page.getByRole("heading", { level: 2, name: /A REST API exposes/ }).waitFor();
-  for (let i = 0; i < learnRows; i++) {
-    await page.getByRole("button", { name: "Mark as read" }).click();
-    await page.locator(".ifoot", { hasText: "Read" }).waitFor();
-    if (i < learnRows - 1) await page.getByRole("button", { name: "Next", exact: true }).click();
-  }
-  await splitOutline().getByRole("button", { name: "All sections" }).click();
-  await page.getByRole("status").filter({ hasText: "Learn is done." }).waitFor();
+  await readLessons();
   assert.match((await sectionHead("Learn").textContent()) ?? "", /100%/);
   await capture("subconcept-system-design-learn-done");
   await page.getByRole("button", { name: "Later" }).click();
@@ -961,6 +978,20 @@ test("a system design subconcept: outline, lessons marked read, and a drill's in
   assert.ok((await drill().locator(".atable select, .atable .tin").count()) >= 10);
 });
 
+/** Marks every Learn row of the open overview read, which finishes Learn. */
+async function readLessons(): Promise<void> {
+  const rows = await sectionRows("Learn").count();
+  await sectionRows("Learn").first().click();
+  for (let i = 0; i < rows; i++) {
+    await page.locator(".imeta .where", { hasText: `Learn, ${i + 1} of ${rows}` }).waitFor();
+    await page.getByRole("button", { name: "Mark as read" }).click();
+    await page.locator(".ifoot", { hasText: "Read" }).waitFor();
+    if (i < rows - 1) await page.getByRole("button", { name: "Next", exact: true }).click();
+  }
+  await splitOutline().getByRole("button", { name: "All sections" }).click();
+  await page.getByRole("status").filter({ hasText: "Learn is done." }).waitFor();
+}
+
 /** Opens a row from the split view's outline. */
 async function overviewRowInSplit(title: string): Promise<void> {
   await splitOutline().locator(".srow", { hasText: title }).click();
@@ -969,9 +1000,14 @@ async function overviewRowInSplit(title: string): Promise<void> {
 
 test("subconcept overview: progress, locked sections and collapsing", async () => {
   await openSubconcept("Hash Tracking");
-  // Sample progress has the lessons read, so Learn is finished and folded. No drill has an
-  // attempt in this fresh profile's log, so Drills is open at 0%, its first row is next, and the
-  // recall match waits for it.
+  // Nothing is done in this fresh profile, so the first lesson is next.
+  assert.equal(await sectionHead("Learn").getAttribute("aria-expanded"), "true");
+  assert.match((await sectionHead("Learn").textContent()) ?? "", /0 of \d+.*0%/);
+  await sectionRows("Learn").first().getByText("Continue").waitFor();
+  await readLessons();
+  await page.getByRole("button", { name: "Later" }).click();
+  // With the lessons read, Learn is finished and folded. No drill has an attempt in the log, so
+  // Drills is open at 0%, its first row is next, and the recall match waits for it.
   assert.equal(await sectionHead("Learn").getAttribute("aria-expanded"), "false");
   assert.equal(await sectionHead("Drills").getAttribute("aria-expanded"), "true");
   assert.match((await sectionHead("Drills").textContent()) ?? "", /0 of \d+.*0%/);
@@ -1095,7 +1131,7 @@ function drills(): number {
     join(root, "src/content/subconcepts/dsa/gold/hash-tracking.ts"),
     "utf8",
   );
-  return content.match(/^ {6}type: "(trace|predict|implement|trigger)",$/gm)?.length ?? 0;
+  return content.match(/^ {6}type: "(trace|predict|implement)",$/gm)?.length ?? 0;
 }
 
 test("the split view folds its outline away when the pane is too narrow", async () => {
@@ -1133,10 +1169,6 @@ test("the split view folds its outline away when the pane is too narrow", async 
 // ---------------------------------------------------------------------------------------------
 // Playing drills, exercises and questions through the window
 
-const HASH_TRACKING = "dsa.arrays.hash-tracking";
-const REQUEST_LIFECYCLE = "system-design.networking-fundamentals.request-lifecycle";
-const BIG_O = "dsa.efficiency.big-o-from-code-structure";
-const BINARY_SEARCH = "dsa.searching-and-sorting.binary-search-basics";
 const VALUES = "dsa.values-and-control-flow.values-types-and-operators";
 const TRAVERSAL = "dsa.linked-lists.traversal-and-deletion";
 
@@ -1220,15 +1252,6 @@ async function fillAnswer(answer: Answer): Promise<void> {
       for (const file of answer.program) {
         await drill().getByRole("tab", { name: file.path }).click();
         await drill().getByLabel(`Code, ${file.path}`).fill(file.code);
-      }
-      return;
-    case "trigger":
-      for (const [i, statement] of answer.statements.entries()) {
-        await part(`statement-${i + 1}`)
-          .locator("select")
-          .selectOption(statement.choice);
-        const words = part(`statement-${i + 1}`).locator(".tin");
-        if (await words.count()) await words.fill(statement.words);
       }
       return;
     case "table":
@@ -1375,11 +1398,6 @@ test("every Hash Tracking drill plays, wrong then right, and finishing them open
             ? { wrong: "drill-predict-wrong" }
             : `drill-${kind}`;
       await playOpen(HASH_TRACKING, first, shot);
-      if (kind === "trigger") {
-        // Trigger drills with deciding words label both marks so the player sees which is which.
-        await drill().getByText("Pattern: Right").first().waitFor();
-        await drill().getByText("Words: Right").first().waitFor();
-      }
     }
     // The row is complete in the outline as soon as the attempt is logged.
     await splitOutline().locator('.srow[aria-current="page"] .mark svg').waitFor();
@@ -1389,7 +1407,7 @@ test("every Hash Tracking drill plays, wrong then right, and finishing them open
     await next.click();
     await page.waitForFunction((m) => document.querySelector(".imeta")?.textContent !== m, meta);
   }
-  assert.deepEqual([...wrongDone].sort(), ["predict", "trace", "trigger"]);
+  assert.deepEqual([...wrongDone].sort(), ["predict", "trace"]);
   // Next after the last drill is the recall match, open now.
   assert.match((await page.locator(".imeta").textContent()) ?? "", /^Recall match,/);
   await page.getByRole("button", { name: "Start recall match" }).waitFor();
@@ -1437,7 +1455,7 @@ test("system design drills and questions play: a table, multiple choice and a fo
   assert.equal(await fits(), true);
   await capture("drill-table-stacked");
   await sidebar().getByRole("button", { name: "Close sidebar" }).click();
-  // The question set is open: its recall match is passed in sample progress.
+  // The question set is open: the log has its recall match passed.
   const firstChoice = Object.keys(played[REQUEST_LIFECYCLE] ?? {}).find((ref) =>
     ref.startsWith("multipleChoice/"),
   );
@@ -1558,15 +1576,6 @@ test("answers typed as players type them are marked right, and results say why",
   await code.press("Enter");
   await code.press("Backspace");
   assert.equal(await code.inputValue(), "def f():\n    return 1\n");
-
-  // A trigger's options read as plain text, with no backticks or curriculum codes.
-  await openRef("drills/which-kind");
-  const options = await drill().locator("select option").allTextContents();
-  assert.ok(options.length > 1);
-  assert.deepEqual(
-    options.filter((o) => o.includes("`") || /\((DSA|SD)-/.test(o)),
-    [],
-  );
 });
 
 test("an edit follow-up starts from the line it changes, typed as the listing shows it", async () => {
@@ -2140,6 +2149,8 @@ test("drill completion survives a restart: it comes from the attempt log", async
   await openSubconcept("Hash Tracking");
   assert.match((await sectionHead("Drills").textContent()) ?? "", /100%/);
   assert.doesNotMatch((await sectionHead("Recall match").textContent()) ?? "", /opens/);
+  // Folded when the match above was passed, which the log remembers too.
+  await expand("Recall match");
   assert.equal(await overviewRow("Closed book").isDisabled(), false);
   await openSubconcept("Request Lifecycle and Transport", "System design");
   await page.locator('.outline .orow[data-ref="structured/five-workloads"] .mark svg').waitFor();

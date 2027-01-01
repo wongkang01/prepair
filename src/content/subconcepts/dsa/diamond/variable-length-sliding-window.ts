@@ -858,66 +858,6 @@ export default {
         },
       ],
     },
-    {
-      id: "name-the-window",
-      type: "trigger",
-      title: "Eight contiguous statements",
-      subskills: ["grow-shrink", "negatives"],
-      prompt: [
-        "Each statement is shown without a label. Every one is about a contiguous stretch.",
-        "Say whether it needs a variable-length window, a fixed-length window or prefix sums, and give the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A genetics lab wants the longest substring with no more than two kinds of base in a DNA read.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"Longest substring with" a limit on what the stretch holds: grow on the right, and shrink on the left while it holds three kinds.',
-        },
-        {
-          text: "A support team wants the shortest subarray with at least three different error codes in a day's log.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"Shortest subarray with" a condition that stays true as the stretch grows: record the answer while shrinking.',
-        },
-        {
-          text: "A cyclist will push the bike up at most k hills on a ride. Find the longest run of consecutive road segments that needs no more pushing than that.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"At most k" of something in a contiguous run is a budget the window spends as it grows and gets back as it shrinks.',
-        },
-        {
-          text: "Parcels with positive weights pass on a belt, and a van takes a contiguous run of them, up to 900 kg. Find the longest run that fits.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"Contiguous" with a condition on the total, and every weight is positive, so dropping a parcel from the left always helps.',
-        },
-        {
-          text: "For every 7 consecutive days of step counts, a fitness app works out the total and shows the highest one.",
-          answer: "Fixed-length sliding window",
-          subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Every 7 consecutive" fixes the width, so the window slides one step at a time and never shrinks, DSA-P3.2.',
-        },
-        {
-          text: "Check whether any substring of length 6 in a password uses six different characters.",
-          answer: "Fixed-length sliding window",
-          subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Substring of length 6" is a fixed width; the state is a count of characters in the window, DSA-P3.2.',
-        },
-        {
-          text: "A shop's daily balance changes can be negative. List the first and last day of every contiguous run of days whose changes add up to exactly 250.",
-          answer: "Prefix sum with a hash map",
-          subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Contiguous" with negative numbers, and an exact total: shrinking from the left is no longer safe, so keep where each earlier prefix sum occurred in a dictionary, DSA-D9.1.',
-        },
-        {
-          text: "A sales report is asked, thousands of times a day, for the sum of the elements between day i and day j of the year.",
-          answer: "Prefix sums",
-          subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Sum of the elements between day i and day j", asked many times: build the prefix array once and answer each by subtraction, DSA-P3.1.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

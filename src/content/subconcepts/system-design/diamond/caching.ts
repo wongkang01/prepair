@@ -929,66 +929,6 @@ export default {
         "A write path that only waits for the time to live is accepted for a ten-minute limit if the player says so explicitly; it is marked down if the player claims edits show at once.",
       ],
     },
-    {
-      id: "cache-or-index",
-      type: "trigger",
-      title: "Eight slow reads",
-      subskills: ["where", "what-not"],
-      prompt: [
-        "Each symptom is shown without a label.",
-        "Name what it calls for, a cache, an index or something else, and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "The product page is read-heavy: 300 views for every edit, and the database's CPU sits at 85 percent at lunchtime.",
-          answer: "A cache with a time to live",
-          subconcept: "system-design.core-concepts.caching",
-          why: '"Read-heavy" with few edits: most reads can be served from a copy.',
-        },
-        {
-          text: "The home page shows the same top-20 list to every visitor, so the same data is requested again and again, about 2,000 times a second.",
-          answer: "A cache with a time to live",
-          subconcept: "system-design.core-concepts.caching",
-          why: '"The same data is requested again and again": one copy serves every visitor.',
-        },
-        {
-          text: "We need to reduce load on the database at the evening peak, and slightly stale is fine for follower counts.",
-          answer: "A cache with a time to live",
-          subconcept: "system-design.core-concepts.caching",
-          why: '"Reduce load on the database" and "slightly stale is fine" together are the case for a cache, here with a time to live of a few seconds to a minute.',
-        },
-        {
-          text: "Each customer's balance is shown on every page, so the same data is requested again and again, and it must be exact when a transfer is approved.",
-          answer: "Cache it for display at most; the approval reads the database",
-          subconcept: "system-design.core-concepts.caching",
-          why: '"Must be exact" when it decides something rules the cache out for that read.',
-        },
-        {
-          text: "Looking up one customer's orders takes 3 s, and the query plan shows a full table scan.",
-          answer: "An index on the customer column",
-          subconcept: "system-design.storage-fundamentals.database-indexing",
-          why: '"Full table scan" is a missing index, which SD-P4.1 covers. A cache would only hide it.',
-        },
-        {
-          text: "The report of orders placed between two dates is slow even at 3 a.m., when nothing else is running.",
-          answer: "An index on the order date",
-          subconcept: "system-design.storage-fundamentals.database-indexing",
-          why: '"Between two dates" and slow with no load: the query itself is the problem, which SD-P4.1 covers.',
-        },
-        {
-          text: "The query is slow: each user's yearly summary takes 6 s, and each user opens it once a year.",
-          answer: "An index or a precomputed summary; a cache would never hit",
-          subconcept: "system-design.storage-fundamentals.database-indexing",
-          why: '"The query is slow" with no repeat reads: nothing would be read twice from a cache.',
-        },
-        {
-          text: "Users around the world wait 900 ms for the same logo and scripts.",
-          answer: "A CDN",
-          subconcept: "system-design.building-blocks.blob-storage-and-cdn",
-          why: '"Users around the world" fetching the same files calls for copies near them, which SD-D3.1 covers.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

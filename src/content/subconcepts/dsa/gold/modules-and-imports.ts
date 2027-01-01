@@ -1118,69 +1118,6 @@ export default {
         },
       ],
     },
-    {
-      id: "where-is-it-bound",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["import-forms", "whose-globals", "runs-once", "main-guard"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the subconcept and the words that decided it. For the import ones, say in which file the name in question is actually bound, or which code runs.",
-      ],
-      statements: [
-        {
-          text: "A test file needs two helper functions from the reporting file, but the whole monthly report runs when imported, every time the tests start.",
-          answer: "Modules and imports: the report call is top-level code in the reporting file",
-          subconcept: "dsa.program-structure.modules-and-imports",
-          why: '"Runs when imported": an import runs the file\'s top-level code, so the report belongs under the main guard.',
-        },
-        {
-          text: "Checkout uses a `discount` that is defined in another file. An admin screen changes that file's `discount` while the shop is open, and checkout keeps charging the old discount.",
-          answer:
-            "Modules and imports: the `discount` checkout reads is bound in checkout's own file",
-          subconcept: "dsa.program-structure.modules-and-imports",
-          why: '"Defined in another file" but never updated: checkout bound its own name with `from ... import discount`, and the admin screen rebinds the other module\'s name.',
-        },
-        {
-          text: "A traceback points at `format_money`, imported from `utils`, but `utils.py` has no `def format_money` anywhere.",
-          answer:
-            "Modules and imports: `utils.py` binds the name with an import of its own; the `def` is in the module that import names",
-          subconcept: "dsa.program-structure.modules-and-imports",
-          why: '"Imported from" a module that does not define it: follow each `from ... import` until a file binds the name with `def`.',
-        },
-        {
-          text: "Three services read the timeout from one shared configuration module. A test raises the timeout, and two services use the new value while the third keeps the old one.",
-          answer:
-            "Modules and imports: the third service's `timeout` is bound in its own file, at import time",
-          subconcept: "dsa.program-structure.modules-and-imports",
-          why: '"Shared configuration" seen by some readers only: the two that see it look up `config.timeout`; the third copied the name with `from ... import`.',
-        },
-        {
-          text: "Every savings account should use one interest rate, shared by all instances, and changing it once should change it for every account.",
-          answer: "Classes and instances: a class attribute",
-          subconcept: "dsa.object-oriented-programming.classes-and-instances",
-          why: '"Shared by all instances" is a class attribute, DSA-S2.1. Nothing crosses a file.',
-        },
-        {
-          text: "A function that should return a sorted copy of a playlist changes the original as well.",
-          answer: "Mutability and aliasing",
-          subconcept: "dsa.sequences.mutability-and-aliasing",
-          why: '"Changes the original": the function mutates the list it was given instead of a copy, DSA-B2.3.',
-        },
-        {
-          text: "A helper defined inside `summary()` cannot be called from the code below the function; that line fails with `NameError`.",
-          answer: "Functions and scope",
-          subconcept: "dsa.functions.functions-and-scope",
-          why: '"Defined inside" a function makes the helper a local name of that call, DSA-B3.1. It is a scope question inside one file.',
-        },
-        {
-          text: "A function with a default argument for its list of tags returns tags from earlier calls as well as its own.",
-          answer: "Memory model: a mutable default argument",
-          subconcept: "dsa.python-in-depth.memory-model-and-call-frames",
-          why: '"Default argument": the default list is made once, when the `def` runs, and shared by every call, DSA-S1.1.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

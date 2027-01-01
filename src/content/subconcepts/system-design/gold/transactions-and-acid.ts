@@ -726,60 +726,6 @@ export default {
         ],
       },
     },
-    {
-      id: "hear-all-or-nothing",
-      type: "trigger",
-      title: "Seven unlabelled requirements",
-      subskills: ["when-needed", "crash"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Name what it calls for and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Publishing a lesson creates the lesson, its five quiz questions and a notice to the class, and it must be all or nothing.",
-          answer: "One transaction",
-          subconcept: "system-design.relational-data.transactions-and-acid",
-          why: '"All or nothing" across several writes is atomicity.',
-        },
-        {
-          text: "Members can transfer store credit to a friend.",
-          answer: "One transaction",
-          subconcept: "system-design.relational-data.transactions-and-acid",
-          why: '"Transfer" is two updates that must both happen, with a conditional debit so the balance cannot go below zero.',
-        },
-        {
-          text: "Once the app says a payment went through, the record must not be lost once confirmed, even if the server dies a second later.",
-          answer: "Commit before confirming: durability",
-          subconcept: "system-design.relational-data.transactions-and-acid",
-          why: '"Must not be lost once confirmed" asks for the reply to wait until the commit is durable.',
-        },
-        {
-          text: "Returning a hire bike closes the hire and frees the dock: both steps or neither.",
-          answer: "One transaction",
-          subconcept: "system-design.relational-data.transactions-and-acid",
-          why: '"Both steps or neither" is atomicity in plain words.',
-        },
-        {
-          text: "Two requests at the same time each added a song to a playlist held in the app server's memory, and only one of the songs is there.",
-          answer: "A race condition on shared state",
-          subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
-          why: '"Two requests at the same time" losing one write is SD-G3.2; inside a database it needs a lock or a conditional update, not only a transaction.',
-        },
-        {
-          text: "Every student's ID card number must be unique.",
-          answer: "A `UNIQUE` constraint",
-          subconcept: "system-design.relational-data.relational-modelling-and-sql",
-          why: '"Must be unique" is a constraint, SD-G4.1.',
-        },
-        {
-          text: "Only one person can book it: the last table at 8 pm must not go to two diners who press the button together.",
-          answer: "Contention on one resource",
-          subconcept: "system-design.correctness-patterns.dealing-with-contention",
-          why: '"Only one person can book it" is SD-M3.1, which builds on transactions with locks, version checks and holds.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

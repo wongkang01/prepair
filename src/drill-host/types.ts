@@ -76,14 +76,6 @@ export type ItemView =
       tests: number;
     })
   | (ViewBase & {
-      kind: "trigger";
-      statements: string[];
-      /** Every answer the drill uses, in alphabetical order: pick one per statement. */
-      options: string[];
-      /** True when the prompt asks for the words that decided it. */
-      words: boolean;
-    })
-  | (ViewBase & {
       kind: "table";
       /** The system design drill type the table belongs to. */
       drill: "trace" | "predict" | "implement";
@@ -162,11 +154,6 @@ export const AnswerSchema = z.discriminatedUnion("kind", [
     followUps: z.array(FollowUpAnswerSchema.nullable()).max(10),
   }),
   z.strictObject({ kind: z.literal("code"), program: ProgramAnswerSchema }),
-  z.strictObject({
-    kind: z.literal("trigger"),
-    /** One per statement, in order. */
-    statements: z.array(z.strictObject({ choice: text(500), words: text(2_000) })).max(50),
-  }),
   /** One record per row, from column id to the typed or chosen cell. */
   z.strictObject({
     kind: z.literal("table"),
@@ -269,7 +256,7 @@ export interface TestResult {
   durationMs: number;
 }
 
-/** One marked part: a checkpoint, a follow-up, a hidden test, a statement, a cell or a field. */
+/** One marked part: a checkpoint, a follow-up, a hidden test, a cell or a field. */
 export interface PartResult {
   /** Stable within the item, such as "checkpoint-2", "test-3" or "row-1.status". */
   id: string;
@@ -290,8 +277,7 @@ export interface PartResult {
 
 /**
  * What the content records for the item, released once the player has submitted. While a part is
- * unmarked, what the judge marks against stays out: `judgeLooksFor` and `markingNotes` are empty,
- * and a trigger statement whose words are unmarked has an empty `why`.
+ * unmarked, what the judge marks against stays out: `judgeLooksFor` and `markingNotes` are empty.
  */
 export type Reveal =
   | { kind: "trace" }
@@ -309,7 +295,6 @@ export type Reveal =
       }[];
     }
   | { kind: "code"; reference: Program }
-  | { kind: "trigger"; statements: { answer: string; why: string }[] }
   | { kind: "table"; markingNotes: string[] }
   /** `correct` is the right option's text; `wrongIdea` explains a wrong choice. */
   | { kind: "multipleChoice"; correct: string; wrongIdea: string | null }

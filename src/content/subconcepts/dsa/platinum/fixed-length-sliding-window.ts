@@ -746,66 +746,6 @@ export default {
         },
       ],
     },
-    {
-      id: "fixed-or-variable",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["window-state", "first-then-slide"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it. For a window, say whether its length is fixed.",
-      ],
-      statements: [
-        {
-          text: "A sensor logs one reading a minute. Flag every contiguous block of 10 readings in which the sensor went over its limit at least 3 times.",
-          answer: "Fixed-length sliding window",
-          subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Contiguous" with a block length that never changes: a fixed window whose state is a count of readings over the limit.',
-        },
-        {
-          text: "A quiz app shows questions k at a time from a long list. Count how many subarrays of size k hold no repeated topic.",
-          answer: "Fixed-length sliding window",
-          subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Subarrays of size k": the length is given, so the window slides with a count dictionary as its state.',
-        },
-        {
-          text: "A duty rota is fair if every 7 consecutive days have at least two different people on duty. Check a year of it.",
-          answer: "Fixed-length sliding window",
-          subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Every 7 consecutive" days is a window of fixed length moved one day at a time.',
-        },
-        {
-          text: "In a DNA read, count each substring of length 8 that holds at least three Gs.",
-          answer: "Fixed-length sliding window",
-          subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Substring of length 8" fixes the window; the state is the number of Gs inside it.',
-        },
-        {
-          text: "Find the longest substring with at most two different letters in a line of text.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"Longest substring with" a condition: the length is what is asked for, so the window grows and shrinks, DSA-D1.2.',
-        },
-        {
-          text: "Order sizes are all positive. Find the shortest subarray with a total of at least 100.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"Shortest subarray with" a total: no length is given, so the window shrinks while it still meets the target, DSA-D1.2.',
-        },
-        {
-          text: "A year of daily sales is fixed. Analysts send many range queries of the form 'total from day a to day b'.",
-          answer: "Prefix sums",
-          subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Many range queries" with ranges of any length: build a prefix array once, DSA-P3.1.',
-        },
-        {
-          text: "A profit and loss list holds negative numbers. Count the contiguous runs that add up to exactly zero.",
-          answer: "Prefix sum with a hash map",
-          subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Contiguous" with negative numbers and an exact total: no window length is given and a window cannot shrink safely, so count matching prefix sums, DSA-D9.1.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

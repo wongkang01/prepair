@@ -18,10 +18,11 @@ import type { Answer, ItemRef } from "./types";
 type ItemCategory = Exclude<GamePartCategory, "defence">;
 
 /**
- * Which part of a game an item can be. DSA: traces and predicts trace, trigger drills name
- * triggers and scenario drills code them, implement drills and code exercises are coding problems. System design: request and
- * timeline tables trace, trigger drills and multiple choice name triggers, structured questions
- * are the coding part. Written exercises, artefact tables and design questions are not used.
+ * Which part of a game an item can be. DSA: traces and predicts trace, scenario drills are the
+ * scenarios (category "trigger", the name logs keep), implement drills and code exercises are
+ * coding problems. System design: request and timeline tables trace, multiple choice are the
+ * scenarios, structured questions are the coding part. Written exercises, artefact tables and
+ * design questions are not used.
  */
 export function categoryOf(item: ContentItem): ItemCategory | null {
   switch (item.kind) {
@@ -30,7 +31,6 @@ export function categoryOf(item: ContentItem): ItemCategory | null {
       return "trace";
     case "table":
       return item.drill === "implement" ? null : "trace";
-    case "trigger":
     case "multipleChoice":
       return "trigger";
     case "code":
@@ -75,8 +75,6 @@ export function itemSeconds(item: ContentItem): number {
       return 5 * codeLines(item.program).length + 30 * item.checkpoints.length;
     case "predict":
       return 5 * codeLines(item.program).length + 40 * (1 + item.followUps.length);
-    case "trigger":
-      return 20 * item.statements.length;
     case "multipleChoice":
       return 45;
     case "table": {
@@ -108,8 +106,14 @@ export function itemSeconds(item: ContentItem): number {
 export const PLACEMENT_FILL = 0.8;
 /** The most of a placement probe's time its coding item may be estimated to take. */
 const PLACEMENT_CODING_SHARE = 0.5;
-/** A probe's slots after its first trigger and its coding item, repeated while anything fits. */
+/** A probe's slots after its first scenario and its coding item, repeated while anything fits. */
 const PLACEMENT_SLOTS = ["trace", "trigger", "trace"] as const;
+
+/**
+ * The fewest scenarios a tier needs for its games to use them. With one or two, every game of the
+ * tier would serve the same ones, so traces take their place.
+ */
+const MIN_SCENARIOS = 3;
 
 /** A small seeded generator (mulberry32), so a game's items follow from its seed alone. */
 function random(seed: number): () => number {
@@ -159,15 +163,18 @@ export type Plan =
 
 /**
  * The items of a `kind` game in a track's `tier`, chosen from `seed`. Promotion and defence games
- * hold the counts in GAMES and are cumulative, taking CUMULATIVE_BELOW_SHARE of their trace and
- * trigger items from the tiers below. The coding item comes from the tier (from below only when
+ * hold the counts in GAMES and are cumulative, taking CUMULATIVE_BELOW_SHARE of their traces and
+ * scenarios from the tiers below. The coding item comes from the tier (from below only when
  * the tier has none), and the oral defence is about it.
  *
  * A placement probe draws on the tier alone and is sized to its time (PLACEMENT_MINUTES) by
- * itemSeconds: a trigger item, so that a scenario drill still has room, one coding item of at most
- * PLACEMENT_CODING_SHARE of the time, then trace and trigger items in the order of
+ * itemSeconds: a scenario first, so that it still has room, one coding item of at most
+ * PLACEMENT_CODING_SHARE of the time, then traces and scenarios in the order of
  * PLACEMENT_SLOTS, each one that still fits, until one does not.
- * Every probe has a trace, a trigger and a coding item: where none fits, the shortest is taken.
+ * Every probe has a trace and a coding item: where none fits, the shortest is taken.
+ *
+ * A tier with fewer than MIN_SCENARIOS scenarios adds none of its own to a game: traces take
+ * their places and their share of the score.
  */
 export function planGame(
   kind: GameKind,
@@ -184,11 +191,16 @@ export function planGame(
         (kind === "placement" ? s.tier === tier : TIERS.indexOf(s.tier) <= level),
     ),
   );
-  const inTier = all.filter((c) => c.subconcept.tier === tier);
+  const own = all.filter((c) => c.subconcept.tier === tier);
+  const inTier =
+    own.filter((c) => c.category === "trigger").length < MIN_SCENARIOS
+      ? own.filter((c) => c.category !== "trigger")
+      : own;
   const below =
     kind === "placement" ? [] : all.filter((c) => TIERS.indexOf(c.subconcept.tier) < level);
   const next = random(seed);
   const used: Candidate[] = [];
+  /** `n` items, `share` of them from below. Traces the tier lacks come from below too. */
   const take = (category: ItemCategory, n: number, share: number): Candidate[] => {
     const here = inTier.filter((c) => c.category === category);
     const under = below.filter((c) => c.category === category);
@@ -197,7 +209,8 @@ export function planGame(
     used.push(...fromBelow);
     const fromTier = pick(here, n - fromBelow.length, next, used);
     used.push(...fromTier);
-    const more = pick(under, n - fromBelow.length - fromTier.length, next, used);
+    const short = category === "trace" ? n - fromBelow.length - fromTier.length : 0;
+    const more = pick(under, short, next, used);
     used.push(...more);
     return [...fromTier, ...fromBelow, ...more];
   };
@@ -207,7 +220,7 @@ export function planGame(
     return exercises.length > 0 ? exercises : coding;
   };
   /**
-   * A probe's items: a trigger item, one coding item, then whatever still fits `seconds`.
+   * A probe's items: a scenario, one coding item, then whatever still fits `seconds`.
    * Until a category has its first item, time for its shortest one is kept back.
    */
   const probe = (seconds: number): Record<ItemCategory, Candidate[]> => {
@@ -250,33 +263,41 @@ export function planGame(
     }
     return chosen;
   };
-  const wanted = kind === "placement" ? { trace: 1, trigger: 1, coding: 1 } : GAMES[kind];
-  const {
-    trace: traces,
-    trigger: triggers,
-    coding,
-  } = kind === "placement"
-    ? probe(PLACEMENT_MINUTES[tier] * 60 * PLACEMENT_FILL)
-    : {
-        trace: take("trace", GAMES[kind].trace, CUMULATIVE_BELOW_SHARE),
-        trigger: take("trigger", GAMES[kind].trigger, CUMULATIVE_BELOW_SHARE),
-        coding: pick(
-          codingPool(inTier).length > 0 ? codingPool(inTier) : codingPool(below),
-          GAMES[kind].coding,
-          next,
-          used,
-        ),
-      };
+  const planned = () => {
+    if (kind === "placement") return probe(PLACEMENT_MINUTES[tier] * 60 * PLACEMENT_FILL);
+    const { trace, trigger, coding } = GAMES[kind];
+    const scenarios = take("trigger", trigger, CUMULATIVE_BELOW_SHARE);
+    const pool = codingPool(inTier).length > 0 ? codingPool(inTier) : codingPool(below);
+    return {
+      trigger: scenarios,
+      trace: take("trace", trace + trigger - scenarios.length, CUMULATIVE_BELOW_SHARE),
+      coding: pick(pool, coding, next, used),
+    };
+  };
+  const { trace: traces, trigger: scenarios, coding } = planned();
+  const wanted =
+    kind === "placement"
+      ? { trace: 1, coding: 1 }
+      : {
+          trace: GAMES[kind].trace + GAMES[kind].trigger - scenarios.length,
+          coding: GAMES[kind].coding,
+        };
   const missing = [
     traces.length < wanted.trace ? `${wanted.trace - traces.length} trace` : null,
-    triggers.length < wanted.trigger ? `${wanted.trigger - triggers.length} trigger` : null,
     coding.length < wanted.coding ? `${wanted.coding - coding.length} coding` : null,
   ].filter((x) => x !== null);
   if (missing.length > 0) {
     return { ok: false, why: `Not enough content for this game: ${missing.join(", ")} short` };
   }
-  const items: (Candidate | null)[] = [...traces, ...triggers, ...coding];
-  const weight = (category: GamePartCategory, n: number) => PART_WEIGHTS[category] / n;
+  const items: (Candidate | null)[] = [...traces, ...scenarios, ...coding];
+  // Scenarios keep their share for the places they fill; the rest of it goes to the traces.
+  const filled =
+    kind === "placement" ? Math.min(scenarios.length, 1) : scenarios.length / GAMES[kind].trigger;
+  const shares: Record<ItemCategory, number> = {
+    trace: PART_WEIGHTS.trace + PART_WEIGHTS.trigger * (1 - filled),
+    trigger: PART_WEIGHTS.trigger * filled,
+    coding: PART_WEIGHTS.coding,
+  };
   const parts: GamePart[] = items.flatMap((c) =>
     c
       ? [
@@ -285,7 +306,7 @@ export function planGame(
             subconceptId: c.subconcept.id,
             section: c.item.ref.section,
             itemId: c.item.ref.id,
-            weight: weight(c.category, items.filter((x) => x?.category === c.category).length),
+            weight: shares[c.category] / items.filter((x) => x?.category === c.category).length,
           },
         ]
       : [],

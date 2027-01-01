@@ -852,67 +852,6 @@ export default {
         "Releasing outside `finally` fails the work row.",
       ],
     },
-    {
-      id: "pick-the-primitive",
-      type: "trigger",
-      title: "Eight unlabelled requirements",
-      subskills: ["mutex-or-semaphore", "condition-wait", "use-a-queue", "prevention"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Name the tool it calls for, a lock, a semaphore, a condition variable, a queue or something else, and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "The label printer driver misbehaves when more than six jobs talk to it, so allow at most six at once.",
-          answer: "A counting semaphore of six",
-          subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: '"At most six at once" is a count of holders, which is what a semaphore keeps.',
-        },
-        {
-          text: "Uploads arrive on request threads, and one thread scans each file for viruses: a producer and consumer inside one process.",
-          answer: "A thread-safe queue",
-          subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: '"Producer and consumer" in one process: `queue.Queue` does the locking and waiting.',
-        },
-        {
-          text: "A producer and consumer share a batch, and the consumer must sleep until at least 50 rows have arrived, then take them all.",
-          answer: "A condition variable, waiting in a loop until there are 50 rows",
-          subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: "A queue wakes a consumer per item; waiting for a custom condition needs a condition variable.",
-        },
-        {
-          text: "Since the second cache was added, the service hangs under load: requests stop finishing, CPU sits near zero, and nothing is logged.",
-          answer: "A deadlock: find the cycle, then fix the lock order",
-          subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: '"Hangs under load" with idle CPU means threads are blocked, not busy. A thread dump shows who waits for whom.',
-        },
-        {
-          text: "Two nightly jobs each lock a table. On bad nights both stop for good, and each is waiting for the other.",
-          answer: "A deadlock: find the cycle, then fix the lock order",
-          subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: '"Each is waiting for the other" is a cycle of two in the wait-for graph. One global order for the locks prevents it.',
-        },
-        {
-          text: "The in-memory tally of likes on each photo is right in every test, but wrong only under load, where it ends up below the number of likes in the log.",
-          answer: "A lock around the read, add and write",
-          subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
-          why: '"Wrong only under load", always short, is a lost update between threads, which SD-G3.2 covers.',
-        },
-        {
-          text: "Set a limit per user of 100 requests a minute, counted across all our servers.",
-          answer: "A rate limiter",
-          subconcept: "system-design.infrastructure-components.rate-limiter-and-distributed-cache",
-          why: '"Limit per user" over time and across servers is a rate, not a count of calls in one process, which SD-M6.1 covers.',
-        },
-        {
-          text: "Only one person can book it: two fans who click the last seat at the same moment must not both get it.",
-          answer:
-            "Contention handled where the data lives, such as a database lock or a conditional write",
-          subconcept: "system-design.correctness-patterns.dealing-with-contention",
-          why: "The fans reach different servers, so an in-process lock cannot see both, which SD-M3.1 covers.",
-        },
-      ],
-    },
   ],
 
   visualisation: {

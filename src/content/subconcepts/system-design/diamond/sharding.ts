@@ -957,66 +957,6 @@ export default {
         ],
       },
     },
-    {
-      id: "needs-sharding",
-      type: "trigger",
-      title: "Eight unlabelled requirements",
-      subskills: ["before", "modulo-vs-ring"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Decide whether it calls for sharding. If it does not, name what it does call for. Give the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "The events table is 45 TB and grows by 3 TB a month: too much data for one machine, even the largest we can rent.",
-          answer: "Sharding",
-          subconcept: "system-design.core-concepts.sharding",
-          why: '"Too much data for one machine", with no bigger machine left to move to.',
-        },
-        {
-          text: "The interviewer asks how you would partition by customer once the orders no longer fit in one database.",
-          answer: "Sharding, with the customer as the shard key",
-          subconcept: "system-design.core-concepts.sharding",
-          why: '"Partition by" names a shard key. Check that it keeps the common query on one shard.',
-        },
-        {
-          text: "One shard of the activity table sits at 95 percent CPU while the other seven idle: a hot partition.",
-          answer: "A better shard key, or splitting the hot key",
-          subconcept: "system-design.core-concepts.sharding",
-          why: '"Hot partition" means the key concentrates load. More shards under the same key would not help.',
-        },
-        {
-          text: "The cache cluster gains or loses a server most weeks. Each time we add or remove a node, the hit rate falls to almost nothing for an hour.",
-          answer: "Consistent hashing with virtual nodes",
-          subconcept: "system-design.core-concepts.sharding",
-          why: '"Add or remove a node" with almost every key moving is modulo placement. A ring moves only one arc.',
-        },
-        {
-          text: "The same data is requested again and again: the top hundred product pages take most of all reads.",
-          answer: "A cache",
-          subconcept: "system-design.core-concepts.caching",
-          why: '"Requested again and again" calls for SD-D2.1. Sharding would not reduce the reads of one hot page.',
-        },
-        {
-          text: "The query is slow: finding one customer's invoices runs a full table scan over 40 million rows.",
-          answer: "An index",
-          subconcept: "system-design.storage-fundamentals.database-indexing",
-          why: '"The query is slow" and "full table scan" call for SD-P4.1. A scan split over shards is still a scan.',
-        },
-        {
-          text: "The database must stay up during a failure of any one machine.",
-          answer: "Replication with failover",
-          subconcept: "system-design.core-concepts.replication-and-cap",
-          why: '"Must stay up during a failure" needs copies, SD-D2.2. Sharding alone leaves each slice on one machine.',
-        },
-        {
-          text: "The API gets more traffic than one server can take at lunchtime, while the database sits at 20 percent CPU.",
-          answer: "More API instances behind a load balancer",
-          subconcept: "system-design.scaling-a-service.load-balancing",
-          why: '"More traffic than one server can take", and the database is idle, so SD-P2.2 scales the tier that is short.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

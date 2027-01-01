@@ -594,66 +594,6 @@ export default {
         },
       ],
     },
-    {
-      id: "spot-range-sums",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["range-query", "trade-off"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A step counter keeps one total per day for a year. The app must show the sum of the elements between day i and day j for whichever two days the user taps.",
-          answer: "Prefix sums",
-          subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Sum of the elements between day i and day j", asked again and again on data that does not change: build once, then subtract.',
-        },
-        {
-          text: "Managers send many range queries against a month of hourly takings that never changes: the total from one hour to another.",
-          answer: "Prefix sums",
-          subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Many range queries" on fixed data is the build-once, O(1)-per-query trade.',
-        },
-        {
-          text: "A beam carries weights at evenly spaced points. Find a point where the left sum equals the right sum, so the beam can rest on it.",
-          answer: "Prefix sums",
-          subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Left sum equals the right sum": the left part is a prefix value and the right part is the total minus a prefix value.',
-        },
-        {
-          text: "A bank statement must show the running total after every transaction.",
-          answer: "Prefix sums",
-          subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Running total" after every item is the prefix array itself.',
-        },
-        {
-          text: "A river gauge logs how far the water rose or fell each hour, so some entries are negative. Report the number of subarrays that sum to k.",
-          answer: "Prefix sum with a hash map",
-          subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Number of subarrays that sum to k" counts pairs of prefix values that differ by k, which needs a dictionary of earlier prefixes, DSA-D9.1.',
-        },
-        {
-          text: "Say whether every k consecutive songs in a playlist are by different artists.",
-          answer: "Fixed-length sliding window",
-          subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Every k consecutive" with a set of artists as the state is a window that slides, DSA-P3.2. A prefix array holds sums, not sets.',
-        },
-        {
-          text: "A runner's log marks each day as a run or a rest. Find the longest stretch of days with at most k rest days.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"At most k" rest days, with no length given: the window grows, and shrinks from the left when one rest day too many enters, DSA-D1.2.',
-        },
-        {
-          text: "After each reading, a thermometer app shows the highest temperature so far.",
-          answer: "Single-pass greedy",
-          subconcept: "dsa.array-patterns.single-pass-greedy",
-          why: '"So far" asks for a running best, kept with one comparison per reading, DSA-P3.3. No range is ever summed.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

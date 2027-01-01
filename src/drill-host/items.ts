@@ -1,6 +1,6 @@
 // A subconcept's playable items in one shape, and the key-free view the renderer gets of each.
-// DSA drills and exercises and system design drills and questions all come out as one of eight
-// kinds: trace, predict, code, trigger, table, multipleChoice, form and written.
+// DSA drills and exercises and system design drills and questions all come out as one of seven
+// kinds: trace, predict, code, table, multipleChoice, form and written.
 import { randomInt } from "node:crypto";
 import type { z } from "zod";
 import type {
@@ -43,7 +43,7 @@ export type ContentItem =
     })
   | (Base & {
       kind: "code";
-      /** A scenario drill: games use it like a trigger drill, not as their coding problem. */
+      /** A scenario drill: games use it as a scenario part, not as their coding problem. */
       scenario: boolean;
       starter: Program;
       forbidden: string[];
@@ -51,16 +51,6 @@ export type ContentItem =
       reference: Program;
       alsoAccepted: Program[];
       wrong: { code: Program; why: string }[];
-    })
-  | (Base & {
-      kind: "trigger";
-      statements: {
-        text: string;
-        answer: string;
-        accept?: string[] | undefined;
-        subconcept: string;
-        why: string;
-      }[];
     })
   | (Base & {
       kind: "table";
@@ -122,9 +112,7 @@ export function contentItems(s: Subconcept): ContentItem[] {
       if (d.type === "trace") items.push({ ...base, kind: "trace", ...d });
       else if (d.type === "predict") {
         items.push({ ...base, kind: "predict", ...d, followUps: withAsks(d.followUps) });
-      } else if (d.type === "implement" || d.type === "scenario") {
-        items.push({ ...base, kind: "code", scenario: d.type === "scenario", ...d });
-      } else items.push({ ...base, kind: "trigger", statements: d.statements });
+      } else items.push({ ...base, kind: "code", scenario: d.type === "scenario", ...d });
     }
     for (const e of s.exercises) {
       const base = {
@@ -146,16 +134,13 @@ export function contentItems(s: Subconcept): ContentItem[] {
       title: d.title,
       prompt: d.prompt,
     };
-    if (d.type === "trigger") items.push({ ...base, kind: "trigger", statements: d.statements });
-    else {
-      items.push({
-        ...base,
-        kind: "table",
-        drill: d.type,
-        table: d.type === "implement" ? d.answer : d.table,
-        markingNotes: d.markingNotes,
-      });
-    }
+    items.push({
+      ...base,
+      kind: "table",
+      drill: d.type,
+      table: d.type === "implement" ? d.answer : d.table,
+      markingNotes: d.markingNotes,
+    });
   }
   const q = s.questions;
   const subskills = new Map(s.rubric.subskills.map((x) => [x.id, x]));
@@ -222,8 +207,6 @@ export function isJudged(item: ContentItem): boolean {
   switch (item.kind) {
     case "trace":
       return item.checkpoints.some((c) => c.check.kind === "judged");
-    case "trigger":
-      return asksForWords(item.prompt);
     case "table":
       return item.table.columns.some((c) => c.marking === "judged");
     case "form":
@@ -232,28 +215,6 @@ export function isJudged(item: ContentItem): boolean {
     default:
       return false;
   }
-}
-
-/**
- * The deciding words a trigger statement records, which are right without asking the judge: the
- * phrases its `why` quotes that appear in the statement itself, such as "seen before". Empty when
- * the why quotes none of the text.
- */
-export function decidingPhrases(statement: { text: string; why: string }): string[] {
-  const text = statement.text.toLowerCase();
-  return [...statement.why.matchAll(/"([^"]+)"/g)]
-    .map((m) => m[1] ?? "")
-    .filter((p) => p !== "" && text.includes(p.toLowerCase()));
-}
-
-/** True when a trigger drill's prompt asks for the words that decided each statement. */
-export function asksForWords(prompt: readonly string[]): boolean {
-  return /\bwords\b/i.test(prompt.join(" "));
-}
-
-/** The answers a trigger drill offers, sorted so their order gives nothing away. */
-export function triggerOptions(statements: readonly { answer: string }[]): string[] {
-  return [...new Set(statements.map((st) => st.answer))].sort((a, b) => a.localeCompare(b));
 }
 
 /** What the renderer may see of an item: no recorded answers, tests or explanations. */
@@ -296,14 +257,6 @@ export function publicView(
         starter: item.starter,
         forbidden: item.forbidden,
         tests: item.tests.length,
-      };
-    case "trigger":
-      return {
-        ...base,
-        kind: "trigger",
-        statements: item.statements.map((st) => st.text),
-        options: triggerOptions(item.statements),
-        words: asksForWords(item.prompt),
       };
     case "table":
       return {

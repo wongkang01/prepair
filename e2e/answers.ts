@@ -5,12 +5,7 @@
 // as JSON, and types them into the app window. `bun e2e/answers.ts --prompts <subconcept id>...`
 // prints each item's prompt keyed "section/id", so games.e2e.mts can tell which item it was served.
 import { contentFiles, loadContent } from "../scripts/content/load";
-import {
-  type ContentItem,
-  contentItems,
-  decidingPhrases,
-  triggerOptions,
-} from "../src/drill-host/items";
+import { type ContentItem, contentItems } from "../src/drill-host/items";
 import type { Answer } from "../src/drill-host/types";
 
 export const WRONG_TEXT = "I do not know.";
@@ -79,16 +74,6 @@ export function recordedAnswers(item: ContentItem): Answer[] {
     }
     case "code":
       return [item.reference, ...item.alsoAccepted].map((program) => ({ kind: "code", program }));
-    case "trigger":
-      return [
-        {
-          kind: "trigger",
-          statements: item.statements.map((st) => {
-            const phrases = decidingPhrases(st);
-            return { choice: st.answer, words: phrases.length > 0 ? phrases.join("; ") : st.why };
-          }),
-        },
-      ];
     case "table": {
       const { rows } = item.table;
       const count = alternatives(rows.flatMap((r) => Object.values(r.accept)));
@@ -198,22 +183,6 @@ export function wrongAnswers(
               },
             ]
           : []),
-      ];
-    }
-    case "trigger": {
-      const options = triggerOptions(item.statements);
-      return [
-        {
-          label: "another option and other words for every statement",
-          every: true,
-          answer: {
-            kind: "trigger",
-            statements: item.statements.map((st) => ({
-              choice: options.find((o) => o !== st.answer && !st.accept?.includes(o)) ?? "",
-              words: "xylophone quartz",
-            })),
-          },
-        },
       ];
     }
     case "table":

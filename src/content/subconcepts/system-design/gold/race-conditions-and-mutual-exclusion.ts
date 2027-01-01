@@ -800,60 +800,6 @@ export default {
         ],
       },
     },
-    {
-      id: "find-the-shared-state",
-      type: "trigger",
-      title: "Seven unlabelled reports",
-      subskills: ["race", "rare"],
-      prompt: [
-        "Each report or requirement is shown without a label.",
-        "Say what it points to, and name the shared state if there is one.",
-      ],
-      statements: [
-        {
-          text: "Two requests at the same time each edited the same album, one changing its title and one its cover photo, and only the cover change survived.",
-          answer: "Race condition on the shared album record",
-          subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
-          why: '"Two requests at the same time" mixing their writes means shared state with no section that keeps each update whole.',
-        },
-        {
-          text: "A user changed their phone number and their email in two tabs. Both saves returned success, but the profile shows the new email and the old phone number: a lost update.",
-          answer: "Race condition on the shared profile row",
-          subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
-          why: '"Lost update": each save read the whole profile and wrote it back over the other.',
-        },
-        {
-          text: "Totals in the sales report are right in every test, but wrong only under load, and never by the same amount twice.",
-          answer: "Race condition on the shared running totals",
-          subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
-          why: '"Wrong only under load" and never the same twice is how a race looks from outside.',
-        },
-        {
-          text: "The download page has a shared counter that every worker thread adds to, and on busy days it reads lower than the web server's access log.",
-          answer: "Race condition on the shared download counter",
-          subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
-          why: '"Shared counter" that falls short of the true count is the textbook lost update.',
-        },
-        {
-          text: "Each hospital's records must stay isolated from each other: a bug in one hospital's import job must never touch another hospital's data.",
-          answer: "Separate processes",
-          subconcept: "system-design.processes-and-threads.processes-versus-threads",
-          why: '"Isolated from each other" asks for isolation, SD-G3.1, not for protecting shared data.',
-        },
-        {
-          text: "Moving stock between two warehouses must be all or nothing: if the second update fails, the first must not stay.",
-          answer: "A transaction",
-          subconcept: "system-design.relational-data.transactions-and-acid",
-          why: '"All or nothing" across two updates is atomicity, SD-G4.2.',
-        },
-        {
-          text: "The crawler may run at most 6 downloads at once, however many threads want one.",
-          answer: "A counting semaphore",
-          subconcept: "system-design.concurrency.synchronisation-primitives",
-          why: '"At most 6 downloads at once" limits how many may enter, SD-P1.2, rather than letting one in at a time.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

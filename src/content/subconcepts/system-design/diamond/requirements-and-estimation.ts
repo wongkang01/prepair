@@ -1024,67 +1024,6 @@ export default {
         "An endpoint with no requirement behind it, such as `GET /members/{id}/ratings`, is marked down for subskill 4.",
       ],
     },
-    {
-      id: "interviewer-lines",
-      type: "trigger",
-      title: "Eight things an interviewer says",
-      subskills: ["functional", "non-functional", "estimation", "high-level-design"],
-      prompt: [
-        "Each line is shown without a label.",
-        "Say what you do next, or name the building block it calls for, and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Design a system like a shared family calendar. It should be fast.",
-          answer: 'Start with requirements, and turn "fast" into a number',
-          subconcept: "system-design.delivery-framework.requirements-and-estimation",
-          why: '"Design a system like" opens the framework at requirements. "Fast" is a wish until it reads like "a new event shows on the family\'s other phones within 5 seconds".',
-        },
-        {
-          text: "How many users will it have? Loads. It is going to be huge.",
-          answer: "Agree a number, then estimate only what could change a decision",
-          subconcept: "system-design.delivery-framework.requirements-and-estimation",
-          why: '"How many users" asks for scale. Pin a figure with the interviewer and work out only the rate that decides the design.',
-        },
-        {
-          text: "What should it do? Everything a calendar does, really.",
-          answer: 'Pick the top three "users can" statements and name what is out of scope',
-          subconcept: "system-design.delivery-framework.requirements-and-estimation",
-          why: '"What should it do" asks for functional requirements, and "everything" is the cue to cut.',
-        },
-        {
-          text: "Give me the high-level design, and make it scalable.",
-          answer:
-            'Draw the simplest design that serves each endpoint, and ask what "scalable" means in numbers',
-          subconcept: "system-design.delivery-framework.requirements-and-estimation",
-          why: '"Give me the high-level design" means components and calls per endpoint; "scalable" is not yet a requirement.',
-        },
-        {
-          text: "Walk me through a request: what happens when I add an event for my son?",
-          answer: "Follow `POST /events` across each component in order",
-          subconcept: "system-design.delivery-framework.requirements-and-estimation",
-          why: '"Walk me through a request" asks for one call, hop by hop.',
-        },
-        {
-          text: "Sending reminder emails takes too long to do in the request: adding an event hangs for four seconds.",
-          answer: "A queue, with the email sent in the background",
-          subconcept: "system-design.building-blocks.queues-and-streams",
-          why: '"Takes too long to do in the request" means the work leaves the request, which SD-D3.2 covers.',
-        },
-        {
-          text: "The calendar is read-heavy: each family opens it dozens of times a day and adds an event twice a week.",
-          answer: "A cache in front of the reads, once a number says one is needed",
-          subconcept: "system-design.core-concepts.caching",
-          why: '"Read-heavy" points at a cache, which SD-D2.1 covers.',
-        },
-        {
-          text: "The calendar must stay up during a failure of the machine that holds its data.",
-          answer: "A replica of the database that can take over",
-          subconcept: "system-design.core-concepts.replication-and-cap",
-          why: '"Must stay up during a failure" of the data machine means a second copy, which SD-D2.2 covers.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

@@ -694,66 +694,6 @@ export default {
         },
       ],
     },
-    {
-      id: "spot-the-order",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["edge-direction", "cycle-check"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A recipe app lists its steps and, for some pairs of steps, which one must come before the other. Print an order of tasks a cook can follow.",
-          answer: "Topological sort",
-          subconcept: "dsa.graphs.topological-sort",
-          why: '"Must come before" is an ordering constraint: an edge from the earlier step to the later one.',
-        },
-        {
-          text: "Each spreadsheet cell depends on other cells. List the cells that can never be computed.",
-          answer: "Topological sort",
-          subconcept: "dsa.graphs.topological-sort",
-          why: '"Depends on": a cell that can never be computed sits on a directed cycle or waits on one, so it is left over when the order stops.',
-        },
-        {
-          text: "A training plan lists, for each drill, its prerequisites. A new coach adds three more rules. Is it possible to finish all the drills now?",
-          answer: "Topological sort",
-          subconcept: "dsa.graphs.topological-sort",
-          why: '"Is it possible to finish all" with "prerequisites": an order exists exactly when there is no cycle.',
-        },
-        {
-          text: "A chess club records who beat whom, and the results never contradict each other. Produce a ranking in which every winner must come before each player they beat.",
-          answer: "Topological sort",
-          subconcept: "dsa.graphs.topological-sort",
-          why: "Each result says one player must come before another, an edge from winner to loser.",
-        },
-        {
-          text: "A list of pairs says which students share a dorm room. Give the number of groups of students connected by rooms.",
-          answer: "Graph traversal and connectivity",
-          subconcept: "dsa.graphs.adjacency-list-traversal",
-          why: '"Number of groups": sharing is symmetric and nothing must come first, so this is connected components, DSA-M1.1.',
-        },
-        {
-          text: "A meeting room's calendar holds booked time ranges. Merge the ranges that overlap into as few blocks as possible.",
-          answer: "Interval merging and scheduling",
-          subconcept: "dsa.intervals.sort-and-merge",
-          why: '"Merge the ranges" on a line of time is DSA-D2.1, not a set of dependencies.',
-        },
-        {
-          text: "Delivery orders come in through the evening, each with a distance. Whenever a rider is free, always process the smallest available distance first.",
-          answer: "Heap scheduling and k-way merge",
-          subconcept: "dsa.heaps.heap-scheduling-and-k-way-merge",
-          why: '"Always process the smallest available" is a heap of what has arrived, DSA-M7.1.',
-        },
-        {
-          text: "Roads between depots have tolls. Find the cheapest route from the main depot to every other depot.",
-          answer: "Weighted shortest paths",
-          subconcept: "dsa.graphs.weighted-shortest-paths",
-          why: '"Cheapest route" over weighted edges is Dijkstra, DSA-M1.3. Nothing has to come before anything.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

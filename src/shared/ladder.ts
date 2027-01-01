@@ -85,7 +85,10 @@ export const WEEK_CLOCK_FROM = Date.UTC(2026, 11, 16);
 /** A game's answers count if given by its deadline; its end may arrive this much later. */
 export const GAME_GRACE_MS = 2 * MINUTE;
 
-/** Each category's share of a game's score, split evenly between its parts. */
+/**
+ * Each category's share of a game's score, split evenly between its parts. Traces that stand in
+ * for scenarios carry their share too (planGame).
+ */
 export const PART_WEIGHTS: Readonly<Record<GamePartCategory, number>> = {
   trace: 25,
   trigger: 25,
@@ -95,10 +98,10 @@ export const PART_WEIGHTS: Readonly<Record<GamePartCategory, number>> = {
 
 /**
  * What a promotion game and a rank defence hold and how long they run. `trace` items are traces
- * or predicts (system design: request and timeline tables), `trigger` items are trigger and
- * scenario drills (system design: trigger drills and multiple choice), `coding` is an in-app problem with hidden tests (system
- * design: a structured response), and the defence is an oral defence of the coding answer,
- * marked by the judge.
+ * or predicts (system design: request and timeline tables), `trigger` items are scenario drills
+ * (system design: multiple choice), with a trace in the place of each one the tiers cannot
+ * supply, `coding` is an in-app problem with hidden tests (system design: a structured response),
+ * and the defence is an oral defence of the coding answer, marked by the judge.
  */
 export const GAMES: Readonly<
   Record<
@@ -111,7 +114,7 @@ export const GAMES: Readonly<
 };
 /**
  * How long a placement probe runs, by its tier: the lower tiers ask for less. A probe has no
- * fixed number of items: it holds one coding item and as many trace and trigger items as its
+ * fixed number of items: it holds one coding item and as many traces and scenarios as its
  * time is estimated to fit (planGame in src/drill-host/game.ts), and has no oral defence.
  */
 export const PLACEMENT_MINUTES: Readonly<Record<Tier, number>> = {
@@ -126,7 +129,7 @@ export const PLACEMENT_MINUTES: Readonly<Record<Tier, number>> = {
 /** How long a game of `kind` in `tier` runs. */
 export const gameMinutes = (kind: GameKind, tier: Tier): number =>
   kind === "placement" ? PLACEMENT_MINUTES[tier] : GAMES[kind].minutes;
-/** The share of a promotion or defence game's trace and trigger items drawn from tiers below. */
+/** The share of a promotion or defence game's traces and scenarios drawn from tiers below. */
 export const CUMULATIVE_BELOW_SHARE = 0.4;
 
 /** Placement probes in order: the tiers that have content, lowest first. */
@@ -165,6 +168,7 @@ interface Marks {
 
 /** The three ranked games. A placement game is one probe of the placement ladder. */
 export type GameKind = "placement" | "promotion" | "defence";
+/** `trigger` parts are the scenarios: the category keeps its first name, which logs hold. */
 export type GamePartCategory = "trace" | "trigger" | "coding" | "defence";
 
 /**

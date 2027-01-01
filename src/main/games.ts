@@ -113,7 +113,11 @@ export interface GamesDeps {
 }
 
 const GameKindSchema = z.enum(["placement", "promotion", "defence"]) satisfies z.ZodType<GameKind>;
-const SavedSchema = z.object({ gameId: z.string(), answers: z.array(AnswerSchema.nullable()) });
+/** An answer of a kind an update removed reads as none, so the game keeps its others. */
+const SavedSchema = z.object({
+  gameId: z.string(),
+  answers: z.array(AnswerSchema.nullable().catch(null)),
+});
 /** ranked-seen.json beside the active log: weekly drops up to this time have been shown. */
 const SeenSchema = z.object({ dropsSeenAt: z.number() });
 const TrackRankSchema = z.object({
@@ -220,8 +224,6 @@ function blankAnswer(kind: Exclude<ContentItem["kind"], "code">): Answer {
       return { kind, checkpoints: [] };
     case "predict":
       return { kind, outcome: null, followUps: [] };
-    case "trigger":
-      return { kind, statements: [] };
     case "table":
       return { kind, rows: [] };
     case "multipleChoice":
@@ -636,11 +638,10 @@ export function openGames(deps: GamesDeps): Games {
           timedOut,
           parts: open.parts.map((part, i) => {
             const s = scores[i];
-            const answered = answers[i] !== null;
             return {
               category: part.category,
               title: partTitle(open.parts, i),
-              credit: answered && s && s.of > 0 ? s.got / s.of : answered ? null : 0,
+              credit: s && s.of > 0 ? s.got / s.of : null,
               feedback: feedback[i] ?? null,
             };
           }),

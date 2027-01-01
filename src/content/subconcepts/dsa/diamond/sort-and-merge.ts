@@ -635,66 +635,6 @@ export default {
         },
       ],
     },
-    {
-      id: "merge-or-schedule",
-      type: "trigger",
-      title: "Eight statements about times and ranges",
-      subskills: ["choose-sort"],
-      prompt: [
-        "Each statement is shown without a label.",
-        'Label it "merge" or "schedule" if it is an interval question, or name the pattern it needs instead, and give the words that decided it.',
-      ],
-      statements: [
-        {
-          text: "A calendar app shades the free stretches of a person's working day between meetings, and the meetings are often overlapping.",
-          answer: "Merge",
-          subconcept: "dsa.intervals.sort-and-merge",
-          why: '"Meetings" that are "overlapping", and the free stretches are what the merged blocks leave: sort by start and merge.',
-        },
-        {
-          text: "A genome viewer gets read positions as start and end pairs, has to merge the ranges, and reports how many bases are covered at least once.",
-          answer: "Merge",
-          subconcept: "dsa.intervals.sort-and-merge",
-          why: '"Merge the ranges" asks for coverage, so sort by start and extend the last region.',
-        },
-        {
-          text: "A clinic's one nurse has a list of appointments with start and end times and needs 10 minutes between patients. What is the minimum number to remove so that the rest can all be seen?",
-          answer: "Schedule: keep as many as fit",
-          subconcept: "dsa.intervals.sort-and-merge",
-          why: '"Minimum number to remove" means keep as many as possible: sort by end, keep each that fits after the last kept end plus the 10 minutes.',
-        },
-        {
-          text: "A single meeting room has more requests than it can hold. Accept as many meetings as possible.",
-          answer: "Schedule: keep as many as fit",
-          subconcept: "dsa.intervals.sort-and-merge",
-          why: '"As many meetings as possible" in one room: keep the one that finishes first.',
-        },
-        {
-          text: "A film fan wants to watch as many festival screenings as possible, one at a time, each from start to finish.",
-          answer: "Schedule: keep as many as fit",
-          subconcept: "dsa.intervals.sort-and-merge",
-          why: "Screenings that cannot overlap and a count to maximise: sort by end.",
-        },
-        {
-          text: "Lectures come with start and end times, and each one is put in the earliest available room; a new room opens only when none is free.",
-          answer: "Heap scheduling: open rooms as needed",
-          subconcept: "dsa.heaps.heap-scheduling-and-k-way-merge",
-          why: '"Earliest available" room, asked again for every lecture, is a heap of the times rooms become free, DSA-M7.1.',
-        },
-        {
-          text: "Security guards each watch one stretch of a long fence. Choose the fewest guards that cover the whole range of the fence.",
-          answer: "Reach greedy",
-          subconcept: "dsa.greedy.reach-and-partition-greedy",
-          why: '"Cover the whole range" with the fewest pieces tracks the farthest reach, DSA-M4.1, not a merge or a schedule.',
-        },
-        {
-          text: "Five shops each send a list of sale times, already in order. Merge the k sorted lists into one timeline.",
-          answer: "K-way merge",
-          subconcept: "dsa.heaps.heap-scheduling-and-k-way-merge",
-          why: '"Merge the k sorted lists" of single times, not ranges: a heap holding the next time from each list, DSA-M7.1.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

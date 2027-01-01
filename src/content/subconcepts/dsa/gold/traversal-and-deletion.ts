@@ -940,66 +940,6 @@ export default {
         },
       ],
     },
-    {
-      id: "name-the-move",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["delete", "dummy-head", "tail-pointer", "reverse"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern, and for the linked list ones say whether the work needs the previous node, a dummy head, a tail pointer or a reversal.",
-      ],
-      statements: [
-        {
-          text: "A playlist is stored as a singly linked list of songs. Remove nodes that are shorter than thirty seconds, wherever they sit, the first song included.",
-          answer: "Traversal and rewiring: unlink through the previous node, from a dummy head",
-          subconcept: "dsa.linked-lists.traversal-and-deletion",
-          why: '"Remove nodes that" means rewiring the node before each match, and "the first song included" is the case a dummy head absorbs.',
-        },
-        {
-          text: "Support tickets sit in a singly linked list, oldest first. The team lead wants to reverse the list in place so the newest ticket is handled first, without copying any ticket.",
-          answer: "Traversal and rewiring: reversal with prev, curr and nxt",
-          subconcept: "dsa.linked-lists.traversal-and-deletion",
-          why: '"Reverse the list" in place on a singly linked list means turning each arrow round with three references.',
-        },
-        {
-          text: "Two departments each keep staff numbers in a singly linked list, sorted from low to high. Merge two sorted lists like these into one sorted list that holds each number once.",
-          answer: "Traversal and rewiring: a dummy head and a tail pointer",
-          subconcept: "dsa.linked-lists.traversal-and-deletion",
-          why: '"Merge two sorted lists" builds a new chain node by node, which is a tail pointer hanging from a dummy.',
-        },
-        {
-          text: "A singly linked list of sensor readings needs a marker node inserted after every reading above the alarm level.",
-          answer: "Traversal and rewiring: walk and rewire after the current node",
-          subconcept: "dsa.linked-lists.traversal-and-deletion",
-          why: 'A "singly linked list" changed at many places in one walk: each insert is two reference changes at the node in hand.',
-        },
-        {
-          text: "A train is a singly linked list of carriages. Find the carriage in the middle of the list in a single walk.",
-          answer: "Fast and slow pointers",
-          subconcept: "dsa.linked-lists.fast-and-slow-pointers",
-          why: '"Middle of the list" in one walk is two pointers at different speeds, DSA-G4.3.',
-        },
-        {
-          text: "On a board game each square sends the piece on to exactly one other square. Decide whether a piece starting on square 1 could go round a cycle for ever.",
-          answer: "Fast and slow pointers",
-          subconcept: "dsa.linked-lists.fast-and-slow-pointers",
-          why: '"Cycle" in a chain of references is fast and slow pointers, DSA-G4.3.',
-        },
-        {
-          text: "A Python list of letters must be reversed in place, without building a second list.",
-          answer: "Converging pointers",
-          subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Reversed in place" on an array swaps from both ends, DSA-G3.1. An array can index from the back; a singly linked list cannot.',
-        },
-        {
-          text: "In a Python list of meter readings, remove all occurrences of 0 in place and report how many readings are left.",
-          answer: "Read and write pointers",
-          subconcept: "dsa.two-pointers.read-and-write-pointers",
-          why: '"Remove all occurrences" and "in place" on an array is a read pointer and a write pointer, DSA-G3.2. A linked list would unlink instead of overwriting.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

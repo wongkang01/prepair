@@ -911,66 +911,6 @@ export default {
         "Elasticsearch as the only store of hotels fails the search row.",
       ],
     },
-    {
-      id: "name-the-store",
-      type: "trigger",
-      title: "Eight unlabelled access patterns",
-      subskills: ["choose-store"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Name the store or building block it points to, and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "The team cannot settle PostgreSQL or DynamoDB for an orders service. An order and its payment must commit together, and finance asks for a new report every month.",
-          answer: "PostgreSQL",
-          subconcept: "system-design.technology-deep-dives.core-databases-in-depth",
-          why: "Multi-row transactions and questions not known in advance favour a relational database.",
-        },
-        {
-          text: "Every query is known up front and has a partition key and sort key: one device's readings over a time range, for millions of devices.",
-          answer: "DynamoDB or Cassandra",
-          subconcept: "system-design.technology-deep-dives.core-databases-in-depth",
-          why: '"Partition key and sort key" with fixed access patterns at large scale.',
-        },
-        {
-          text: "Writes must keep flowing in every region when one data centre is cut off, and the interviewer wants tunable consistency: a like count may be stale, but a user's own settings may not.",
-          answer: "DynamoDB or Cassandra",
-          subconcept: "system-design.technology-deep-dives.core-databases-in-depth",
-          why: '"Tunable consistency" and writes in every region: Cassandra sets the level per request, and DynamoDB offers global tables and strongly consistent reads.',
-        },
-        {
-          text: "Support agents need full-text search over 20 million tickets, with spelling mistakes forgiven.",
-          answer: "A search store such as Elasticsearch, fed from the database",
-          subconcept: "system-design.technology-deep-dives.core-databases-in-depth",
-          why: '"Full-text search" with fuzzy matching is what an inverted index and analysis are for.',
-        },
-        {
-          text: 'Shoppers expect ranked results: the best match for "waterproof walking boots" first, not the newest product.',
-          answer: "A search store such as Elasticsearch, fed from the database",
-          subconcept: "system-design.technology-deep-dives.core-databases-in-depth",
-          why: '"Ranked results" by relevance need scoring, which a search store provides.',
-        },
-        {
-          text: "A running app shows a leaderboard of the month's longest distances, reordered after every run.",
-          answer: "A sorted set in Redis",
-          subconcept: "system-design.infrastructure-components.rate-limiter-and-distributed-cache",
-          why: '"Leaderboard" points to an in-memory sorted structure, SD-M6.1.',
-        },
-        {
-          text: "The query is slow: it lists one customer's orders by date, and the plan shows the whole table read.",
-          answer: "An index on customer and date",
-          subconcept: "system-design.storage-fundamentals.database-indexing",
-          why: '"The query is slow" with a full table read is SD-P4.1, not a new store.',
-        },
-        {
-          text: "Show every pharmacy within a radius of 1 km of the user.",
-          answer: "A geospatial index",
-          subconcept: "system-design.data-shape-patterns.proximity-based-services",
-          why: '"Within a radius" is SD-M4.2.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

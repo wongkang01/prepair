@@ -860,60 +860,6 @@ export default {
         'An answer of "threads, because they are cheaper" for the customer scripts fails the row: cheaper is not safer.',
       ],
     },
-    {
-      id: "isolated-or-shared",
-      type: "trigger",
-      title: "Seven unlabelled requirements",
-      subskills: ["isolation", "costs"],
-      prompt: [
-        "Each requirement or symptom is shown without a label.",
-        "Name what it calls for and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Each school on the platform runs its own grading rules, written by its own staff, and the schools must be isolated from each other: one school's rule must never see another school's marks.",
-          answer: "Separate processes",
-          subconcept: "system-design.processes-and-threads.processes-versus-threads",
-          why: '"Isolated from each other" asks for separate address spaces, which only processes give.',
-        },
-        {
-          text: "The route planner loads a 6 GB road map at start-up, and every request reads it. Each worker shares memory with the others because the machine has room for one copy of the map, not one per worker.",
-          answer: "Threads in one process",
-          subconcept: "system-design.processes-and-threads.processes-versus-threads",
-          why: '"Shares memory" with one large read-mostly object points to threads, which see it without a copy.',
-        },
-        {
-          text: "Last night a single malformed invoice crashed the billing server, and one crash takes everything down: every other customer's invoice run stopped with it.",
-          answer: "Separate processes",
-          subconcept: "system-design.processes-and-threads.processes-versus-threads",
-          why: '"One crash takes everything down" is the symptom of work that shares one process. In separate ones, a crash stays in one unit.',
-        },
-        {
-          text: "A profile of the ticket server shows it running 3,000 threads, and the CPU spends a large share of its time on each context switch between them instead of on messages.",
-          answer: "Too many threads: switching cost",
-          subconcept: "system-design.processes-and-threads.processes-versus-threads",
-          why: '"Context switch" overhead is the cost of switching that this subconcept compares. How many threads to run is taken further in SD-P1.1.',
-        },
-        {
-          text: "When a seller uploads a catalogue, spawn a worker to resize the photos so that the upload page can answer at once.",
-          answer: "A worker thread or process, chosen by what it must share and what may crash",
-          subconcept: "system-design.processes-and-threads.processes-versus-threads",
-          why: '"Spawn a worker" asks for a second unit of execution. The photos are files on disk, so a process costs little extra here and keeps a crashing image library away from the web server.',
-        },
-        {
-          text: "Two requests at the same time each added one to the page's like count, and the count went up by one.",
-          answer: "A race condition on a shared counter",
-          subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
-          why: '"Two requests at the same time" losing a write is a race, SD-G3.2.',
-        },
-        {
-          text: "The nightly risk model is CPU-heavy, and it should use all the cores of the machine.",
-          answer: "Parallelism across cores",
-          subconcept: "system-design.concurrency.concurrency-versus-parallelism",
-          why: '"CPU-heavy" and "use all the cores" are SD-P1.1 triggers.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

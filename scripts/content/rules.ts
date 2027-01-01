@@ -114,67 +114,6 @@ export function linkAgreement(s: Subconcept, all: ReadonlyMap<string, Subconcept
   return failures;
 }
 
-/** The runs of three words in a statement, lower case, punctuation dropped. */
-function shingles(text: string): Set<string> {
-  const words = text
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w !== "");
-  const out = new Set<string>();
-  for (let i = 0; i + 3 <= words.length; i++) out.add(words.slice(i, i + 3).join(" "));
-  return out;
-}
-
-/**
- * Two trigger statements that share at least this share of their three-word runs (shared runs
- * over all distinct runs) are reported. It catches a statement pasted or lightly edited from
- * another, with its sentences reordered or a few words changed; it does not catch one reworded
- * or built on the same template with new nouns. Whether a statement tells its own story is
- * still for the author and the reviewer.
- */
-export const STATEMENT_OVERLAP_LIMIT = 0.5;
-
-/**
- * Trigger statements that repeat another statement, in the same file or another, compared once
- * over every subconcept given. Failures are keyed by the file they belong to; each statement of
- * a pair names the other.
- */
-export function repeatedStatements(
-  subconcepts: readonly { file: string; subconcept: Subconcept }[],
-): Map<string, Failure[]> {
-  const statements = subconcepts.flatMap(({ file, subconcept: s }) =>
-    s.drills.flatMap((d) =>
-      d.type === "trigger"
-        ? d.statements.map((st, i) => ({
-            file,
-            field: `drills[${d.id}].statements[${i}]`,
-            where: `${s.code} drills[${d.id}].statements[${i}]`,
-            runs: shingles(st.text),
-          }))
-        : [],
-    ),
-  );
-  const failures = new Map<string, Failure[]>();
-  const report = (a: (typeof statements)[number], b: (typeof statements)[number]) => {
-    const list = failures.get(a.file) ?? [];
-    list.push({ field: a.field, message: `repeats ${b.where}; give it its own story` });
-    failures.set(a.file, list);
-  };
-  statements.forEach((a, i) => {
-    for (const b of statements.slice(i + 1)) {
-      let shared = 0;
-      for (const run of a.runs) if (b.runs.has(run)) shared += 1;
-      const total = a.runs.size + b.runs.size - shared;
-      if (total > 0 && shared / total >= STATEMENT_OVERLAP_LIMIT) {
-        report(a, b);
-        report(b, a);
-      }
-    }
-  });
-  return failures;
-}
-
 /**
  * Authoring rules the app does not depend on: no em dash or unfinished TODO anywhere, and no
  * `accept` entry that already matches its exact cell.
@@ -195,7 +134,6 @@ export function authoringChecks(s: Subconcept): Failure[] {
   walk(s, []);
   if (s.track === "system-design") {
     for (const drill of s.drills) {
-      if (drill.type === "trigger") continue;
       const key = drill.type === "implement" ? "answer" : "table";
       const table = drill.type === "implement" ? drill.answer : drill.table;
       table.rows.forEach((row, r) => {
@@ -257,12 +195,6 @@ export function ruleChecks(
   };
   linked("buildsOn", true);
   linked("followedBy", false);
-  for (const drill of s.drills) {
-    if (drill.type !== "trigger") continue;
-    for (const [i, st] of drill.statements.entries()) {
-      known(`drills[${drill.id}].statements[${i}].subconcept`, st.subconcept);
-    }
-  }
 
   for (const item of contentItems(s)) {
     if (item.kind !== "code" || !item.scenario) continue;

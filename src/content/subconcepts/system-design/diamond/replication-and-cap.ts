@@ -938,66 +938,6 @@ export default {
         ],
       },
     },
-    {
-      id: "stale-or-not",
-      type: "trigger",
-      title: "Eight unlabelled requirements",
-      subskills: ["per-feature", "partition"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Say whether a stale read is tolerable, name what the requirement calls for, and give the words that decided it.",
-      ],
-      statements: [
-        {
-          text: 'The brief asks for "read your own writes": after someone changes their profile photo, the very next page they load shows the new one.',
-          answer: "Not for the writer: read-your-writes",
-          subconcept: "system-design.core-concepts.replication-and-cap",
-          why: '"Read your own writes" is a promise to the user who wrote. Other users may still see the old photo for a moment.',
-        },
-        {
-          text: "Two people must never both be told that the same username is free. Sign-up has to be strongly consistent.",
-          answer: "No: strong consistency, refusing sign-ups during a partition",
-          subconcept: "system-design.core-concepts.replication-and-cap",
-          why: '"Never both" and "strongly consistent" rule out answering from a copy that may be behind.',
-        },
-        {
-          text: "The store locator must stay up during a failure of a whole data centre, and a stale read is acceptable: a shop's opening hours change a few times a year.",
-          answer: "Yes: eventual consistency, with copies in more than one place",
-          subconcept: "system-design.core-concepts.replication-and-cap",
-          why: '"Must stay up during a failure" needs copies elsewhere, and "a stale read is acceptable" lets them keep answering when cut off, which is choosing availability.',
-        },
-        {
-          text: "Players across regions share one leaderboard, and a rank a few seconds old is fine.",
-          answer: "Yes: eventual consistency, with copies in more than one place",
-          subconcept: "system-design.core-concepts.replication-and-cap",
-          why: '"Across regions" means long links that can fail, and a few seconds of staleness is allowed.',
-        },
-        {
-          text: "The product page is read-heavy: the same data is requested again and again, and slightly stale is fine.",
-          answer: "A cache",
-          subconcept: "system-design.core-concepts.caching",
-          why: '"Read-heavy" and "requested again and again" call for SD-D2.1 first. Followers help too, but a cache is cheaper.',
-        },
-        {
-          text: "A refund must credit the customer and take the amount back from the seller's balance, all or nothing.",
-          answer: "A transaction",
-          subconcept: "system-design.relational-data.transactions-and-acid",
-          why: '"All or nothing" is atomicity, SD-G4.2. Fresh reads alone do not make two updates happen together.',
-        },
-        {
-          text: "Two fans press buy on the last item at the same moment, and only one may get it.",
-          answer: "Contention control on the item",
-          subconcept: "system-design.correctness-patterns.dealing-with-contention",
-          why: '"The last item" and "at the same moment" are SD-M3.1. Both buyers can read one left before either writes, so a fresh read is not enough.',
-        },
-        {
-          text: "Photo metadata has outgrown the largest database server we can rent: too much data for one machine.",
-          answer: "Sharding",
-          subconcept: "system-design.core-concepts.sharding",
-          why: '"Too much data for one machine" is SD-D2.3. Copies of the same data do not make it smaller.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

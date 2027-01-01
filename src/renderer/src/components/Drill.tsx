@@ -867,83 +867,7 @@ function Code({
 }
 
 // ---------------------------------------------------------------------------------------------
-// Trigger, table, multiple choice, form and written
-
-/**
- * Trigger options as a native picker shows them: without code backticks, and without the
- * curriculum code ("(DSA-B1.3)") unless two options would then read the same.
- */
-function optionLabels(options: readonly string[]): Map<string, string> {
-  const plain = (o: string) => o.replaceAll("`", "");
-  const bare = (o: string) => plain(o).replace(/\s*\((?:DSA|SD)-[A-Z0-9.]+\)$/, "");
-  const counts = new Map<string, number>();
-  for (const o of options) counts.set(bare(o), (counts.get(bare(o)) ?? 0) + 1);
-  return new Map(options.map((o) => [o, counts.get(bare(o)) === 1 ? bare(o) : plain(o)]));
-}
-
-function Trigger({ view, draft, set, locked, result }: KindProps<"trigger">) {
-  const labels = optionLabels(view.options);
-  const reveal = result?.reveal.kind === "trigger" ? result.reveal : null;
-  const put = (i: number, change: Partial<{ choice: string; words: string }>) =>
-    set({
-      ...draft,
-      statements: draft.statements.map((s, j) => (j === i ? { ...s, ...change } : s)),
-    });
-  return (
-    <ol className="parts">
-      {view.statements.map((statement, i) => {
-        const given = draft.statements[i] ?? { choice: "", words: "" };
-        const wordsPart = partOf(result, `statement-${i + 1}.words`);
-        // The deciding words' recorded answer is often the explanation itself: show it once.
-        const why = reveal?.statements[i]?.why;
-        const showWhy =
-          why && !(wordsPart && wordsPart.mark !== "right" && wordsPart.recorded === why);
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: fixed content
-          <li key={i} className="part" data-part={`statement-${i + 1}`}>
-            <p>
-              <Prose text={statement} />
-            </p>
-            <div className="pickrow">
-              <select
-                aria-label={`Statement ${i + 1}: pattern`}
-                value={given.choice}
-                disabled={locked}
-                onChange={(e) => put(i, { choice: e.target.value })}
-              >
-                <option value="">Choose</option>
-                {view.options.map((option) => (
-                  <option key={option} value={option}>
-                    {labels.get(option)}
-                  </option>
-                ))}
-              </select>
-              {view.words && (
-                <TextIn
-                  label={`Statement ${i + 1}: deciding words`}
-                  value={given.words}
-                  disabled={locked}
-                  placeholder="What decides it, in your own words"
-                  onChange={(words) => put(i, { words })}
-                />
-              )}
-            </div>
-            <PartMark
-              part={partOf(result, `statement-${i + 1}.choice`)}
-              label={view.words ? "Pattern" : undefined}
-            />
-            {view.words && <PartMark part={wordsPart} label="Words" />}
-            {showWhy && (
-              <p className="why">
-                <Prose text={why} />
-              </p>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
+// Table, multiple choice, form and written
 
 function Table({ view, draft, set, locked, result }: KindProps<"table">) {
   const reveal = result?.reveal.kind === "table" ? result.reveal : null;
@@ -1179,13 +1103,7 @@ function Written({ draft, set, locked, result }: KindProps<"written">) {
  * stem kept in view above the questions. A stepped kind shows its questions one at a time; the
  * others scroll all of theirs under a stem capped at about two thirds of the pane.
  */
-const STAGED: ReadonlySet<RankedItemView["kind"]> = new Set([
-  "trace",
-  "predict",
-  "trigger",
-  "table",
-  "form",
-]);
+const STAGED: ReadonlySet<RankedItemView["kind"]> = new Set(["trace", "predict", "table", "form"]);
 
 /** True when ItemBody shows the item as a stem with its questions under it. */
 export function isStaged(view: RankedItemView): boolean {
@@ -1429,9 +1347,6 @@ function KindBody(props: ItemBodyProps): ReactNode {
   }
   if (view.kind === "code" && draft.kind === "code") {
     return <Code view={view} draft={draft} {...common} open={open} onOpen={onOpen} />;
-  }
-  if (view.kind === "trigger" && draft.kind === "trigger") {
-    return <Trigger view={view} draft={draft} {...common} />;
   }
   if (view.kind === "table" && draft.kind === "table") {
     return <Table view={view} draft={draft} {...common} />;

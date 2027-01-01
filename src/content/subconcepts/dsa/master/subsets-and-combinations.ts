@@ -845,67 +845,6 @@ export default {
         },
       ],
     },
-    {
-      id: "all-or-count",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["start-index-and-used", "output-size"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A pizza shop wants all subsets of its seven toppings that cost under 6 pounds in total, to print on a menu.",
-          answer: "Backtracking",
-          subconcept: "dsa.backtracking.subsets-and-combinations",
-          why: '"All subsets" with a cost limit: a start index, because order does not matter, and a cut once the total passes 6.',
-        },
-        {
-          text: "List all arrangements of eight runners on a three-step podium.",
-          answer: "Backtracking",
-          subconcept: "dsa.backtracking.subsets-and-combinations",
-          why: '"All arrangements": order matters, so a used set, stopping at depth three.',
-        },
-        {
-          text: "Generate every valid seating plan for six guests at a round table where two named guests never sit side by side.",
-          answer: "Backtracking",
-          subconcept: "dsa.backtracking.subsets-and-combinations",
-          why: '"Generate every valid" plan, pruning a seat as soon as it puts the two guests together.',
-        },
-        {
-          text: "On a phone keypad, count the ways to spell the word by moving through the grid between side-by-side keys, using each key at most once.",
-          answer: "Backtracking",
-          subconcept: "dsa.backtracking.subsets-and-combinations",
-          why: '"Spell the word by moving through the grid": a path search that marks each key on entry and unmarks it on exit.',
-        },
-        {
-          text: "A machine takes coins of 10, 20 and 50 pence. Give the number of ways to make the amount of 1 pound, using each coin as often as you like.",
-          answer: "Knapsack DP",
-          subconcept: "dsa.dynamic-programming.knapsack-dp",
-          why: '"Number of ways to make the amount" asks for a count, not the ways, so unbounded knapsack, DSA-M3.4.',
-        },
-        {
-          text: "A ferry toll of 30 crowns is paid at a gate that takes coins of 4, 15 and 22 crowns. Pay it in the fewest coins.",
-          answer: "Decision DP on a sequence",
-          accept: ["Knapsack DP"],
-          subconcept: "dsa.dynamic-programming.decision-dp-on-a-sequence",
-          why: '"Fewest coins" asks for the best answer only, a minimum over the last coin, DSA-M3.1. Greedy is no shortcut: 22, 4 and 4 is three coins, where 15 and 15 is two.',
-        },
-        {
-          text: "Say whether a list of parcel weights can be split into two equal halves for two vans.",
-          answer: "Knapsack DP",
-          subconcept: "dsa.dynamic-programming.knapsack-dp",
-          why: '"Split into two equal halves" is a yes or no question about a subset sum, DSA-M3.4. No subset has to be listed.',
-        },
-        {
-          text: "A robot may only move right or down. Give the number of paths from the top-left of a warehouse floor to the loading bay at the bottom-right.",
-          answer: "Two-dimensional DP",
-          subconcept: "dsa.dynamic-programming.grid-dp",
-          why: '"Number of paths from the top-left" with "only move right or down" is grid DP, DSA-M3.2. The paths are never listed.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

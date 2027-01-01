@@ -830,66 +830,6 @@ export default {
         ],
       },
     },
-    {
-      id: "does-threading-help",
-      type: "trigger",
-      title: "Eight unlabelled requirements",
-      subskills: ["io-or-cpu", "python-model", "serial-fraction", "thread-costs"],
-      prompt: [
-        "Each requirement is shown without a label. The code is Python on the standard CPython build.",
-        "Say whether more threads would help, what to use instead if not, and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Every quote request spends most of its time waiting on the network for a partner's price API, and requests queue behind each other.",
-          answer: "Yes: threads or an event loop to overlap the waits",
-          subconcept: "system-design.concurrency.concurrency-versus-parallelism",
-          why: '"Waiting on the network" is I/O-bound work, and waiting releases the GIL.',
-        },
-        {
-          text: "The nightly risk report is CPU-heavy pure Python and takes four hours on one core of a 32-core server. We want it to use all the cores.",
-          answer: "No: processes, one per core",
-          subconcept: "system-design.concurrency.concurrency-versus-parallelism",
-          why: '"CPU-heavy" pure Python with "use all the cores" needs several interpreters, because threads take turns on the GIL.',
-        },
-        {
-          text: "The chat gateway must hold many connections at once, and most of them are idle at any moment.",
-          answer: "No: an event loop",
-          subconcept: "system-design.concurrency.concurrency-versus-parallelism",
-          why: '"Many connections at once", mostly idle, would cost a stack per thread for no work.',
-        },
-        {
-          text: "Should this be multithreaded? The tool replays a ledger, and each entry's balance needs the balance after the entry before.",
-          answer: "No: nothing to split, so one thread",
-          subconcept: "system-design.concurrency.concurrency-versus-parallelism",
-          why: "Every step depends on the last, so the serial fraction is the whole job.",
-        },
-        {
-          text: "Two requests at the same time sometimes leave the shared counter of page views one short.",
-          answer: "Not more threads: a lock around the update",
-          subconcept: "system-design.processes-and-threads.race-conditions-and-mutual-exclusion",
-          why: '"Two requests at the same time" and a "shared counter" describe a race, which SD-G3.2 covers.',
-        },
-        {
-          text: "Each customer's plug-in must be isolated from each other, so a crash in one cannot take down the rest.",
-          answer: "Not threads: a process per plug-in",
-          subconcept: "system-design.processes-and-threads.processes-versus-threads",
-          why: '"Isolated from each other" asks for separate address spaces, which SD-G3.1 covers.',
-        },
-        {
-          text: "The shop gets more traffic than one server can take, even with every core of the biggest machine busy.",
-          answer: "Not more threads: more servers behind a load balancer",
-          subconcept: "system-design.scaling-a-service.load-balancing",
-          why: "One machine is the limit, not how its cores are used, which SD-P2.2 covers.",
-        },
-        {
-          text: "Building the year-end tax report takes too long to do in the request, so users stare at a spinner for 40 seconds.",
-          answer: "Not more threads in the request: a queue and a background worker",
-          subconcept: "system-design.building-blocks.queues-and-streams",
-          why: '"Takes too long to do in the request" moves the work out of the request, which SD-D3.2 covers.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

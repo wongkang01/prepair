@@ -873,66 +873,6 @@ export default {
         ],
       },
     },
-    {
-      id: "scale-or-route",
-      type: "trigger",
-      title: "Eight unlabelled requirements",
-      subskills: ["up-or-out", "stateless", "layers", "gateway"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Name the building block it calls for and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A tax-filing site gets ten times its usual traffic in the last week of January, far more than its largest server can take.",
-          answer: "Scale out: more instances behind a load balancer",
-          subconcept: "system-design.scaling-a-service.load-balancing",
-          why: '"More than its largest server can take" rules out a bigger machine.',
-        },
-        {
-          text: "An internal tool used by twenty staff has grown slow. Its one server has 2 GB of memory, and the graphs show it swapping all day while the CPU sits idle.",
-          answer: "Scale up: a bigger machine",
-          subconcept: "system-design.scaling-a-service.load-balancing",
-          why: "A small, steady load held back by one resource on one box. A bigger machine fixes it with no redesign.",
-        },
-        {
-          text: "Users stay logged in all day, but a few hundred are logged out after a deploy, every time.",
-          answer: "Stateless instances, with sessions in a shared store",
-          subconcept: "system-design.scaling-a-service.load-balancing",
-          why: '"Logged out after a deploy" means sessions lived in the instances that were replaced.',
-        },
-        {
-          text: "Requests under `/video` must go to servers with GPUs, and the rest to the ordinary web servers.",
-          answer: "Layer 7 routing",
-          subconcept: "system-design.scaling-a-service.load-balancing",
-          why: "Routing by path needs a balancer that reads each request.",
-        },
-        {
-          text: "A company wants many services behind one entry point. Today each of its nine services checks tokens and counts requests per client in its own way.",
-          answer: "An API gateway",
-          subconcept: "system-design.scaling-a-service.load-balancing",
-          why: "Many services behind one entry point, with authentication and rate limiting repeated in each.",
-        },
-        {
-          text: "The same price data is requested again and again by the product page, thousands of times a minute, and slightly stale is fine: a price up to a minute old.",
-          answer: "A cache",
-          subconcept: "system-design.core-concepts.caching",
-          why: '"Requested again and again" and "slightly stale is fine" call for SD-D2.1.',
-        },
-        {
-          text: "The orders table holds 30 TB and grows by 2 TB a month: too much data for one machine.",
-          answer: "Sharding",
-          subconcept: "system-design.core-concepts.sharding",
-          why: "Too much data for one machine, which SD-D2.3 covers. More app servers do nothing for a full database.",
-        },
-        {
-          text: "At 09:00 the address-lookup service slowed down, and within two minutes everything timed out at once, even pages that never call it.",
-          answer: "Timeouts and a circuit breaker",
-          subconcept: "system-design.scaling-a-service.timeouts-retries-and-circuit-breakers",
-          why: '"Everything timed out at once" after one dependency slowed: callers waiting with no timeout, which SD-P2.3 covers. More servers would wait the same way.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

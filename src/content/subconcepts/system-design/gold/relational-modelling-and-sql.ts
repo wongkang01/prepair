@@ -718,66 +718,6 @@ export default {
         "The answer must show that each anomaly in the drill before is gone: one row per market to update, a market can exist with no stalls, and closing a stall leaves its market's town and day in place.",
       ],
     },
-    {
-      id: "name-the-relationship",
-      type: "trigger",
-      title: "Eight unlabelled requirements",
-      subskills: ["relationships", "constraints", "queries"],
-      prompt: [
-        "Each requirement is shown without a label.",
-        "Name what it calls for and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "Before we write any code, list the entities and relationships of a dog-walking service: owners, dogs, walkers and walks.",
-          answer: "A relational model: tables, keys and foreign keys",
-          subconcept: "system-design.relational-data.relational-modelling-and-sql",
-          why: '"Entities and relationships" asks for tables and the keys that link them.',
-        },
-        {
-          text: "Each invoice has many lines, and every line belongs to exactly one invoice: a one-to-many link.",
-          answer: "One-to-many: a foreign key on the lines",
-          subconcept: "system-design.relational-data.relational-modelling-and-sql",
-          why: '"One-to-many" puts the foreign key on the "many" side.',
-        },
-        {
-          text: "Pupils join many clubs and every club has many pupils, so this is many-to-many; the club also needs to know when each pupil joined.",
-          answer: "Many-to-many: a join table, which also holds the joining date",
-          subconcept: "system-design.relational-data.relational-modelling-and-sql",
-          why: '"Many-to-many" needs a table of pairs, and facts about the pair live there.',
-        },
-        {
-          text: "No two shops on the marketplace may use the same web address: it must be unique, even when two sign-ups arrive at once.",
-          answer: "A `UNIQUE` constraint",
-          subconcept: "system-design.relational-data.relational-modelling-and-sql",
-          why: '"Must be unique" is a rule for the schema, which holds even when two requests race.',
-        },
-        {
-          text: "Finance wants a monthly report across tables: revenue per product category, from orders, order lines and products.",
-          answer: "`JOIN` and `GROUP BY`",
-          subconcept: "system-design.relational-data.relational-modelling-and-sql",
-          why: '"Report across tables" means joining them and folding the rows into groups.',
-        },
-        {
-          text: "The order history page takes four seconds, and the query is slow even for a customer with two orders.",
-          answer: "An index",
-          subconcept: "system-design.storage-fundamentals.database-indexing",
-          why: '"The query is slow" when the answer is tiny points at how rows are found, which SD-P4.1 covers, not at the model.',
-        },
-        {
-          text: "Moving loyalty points from one member to another must be all or nothing.",
-          answer: "A transaction",
-          subconcept: "system-design.relational-data.transactions-and-acid",
-          why: '"All or nothing" across two updates is SD-G4.2.',
-        },
-        {
-          text: "Each product type has its own attributes, the set changes every week, and the team asks for a flexible schema.",
-          answer: "A choice of data model",
-          subconcept: "system-design.storage-fundamentals.data-model-options",
-          why: '"Flexible schema" weighs relational against document storage, SD-P4.2.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

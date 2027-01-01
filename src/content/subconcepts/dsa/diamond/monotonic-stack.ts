@@ -660,66 +660,6 @@ export default {
         },
       ],
     },
-    {
-      id: "next-or-previous",
-      type: "trigger",
-      title: "Eight statements, some next, some previous",
-      subskills: ["stack-order", "circular"],
-      prompt: [
-        "Each statement is shown without a label.",
-        'Say whether it is a "next" or a "previous" monotonic stack question, or name the pattern it needs instead, and give the words that decided it.',
-      ],
-      statements: [
-        {
-          text: "For each house on a street, report the height of the next taller house to its east, or -1 if there is none.",
-          answer: "Monotonic stack, next",
-          subconcept: "dsa.stacks.monotonic-stack",
-          why: "It asks for the next greater element: pop the waiting houses the new one settles and record at the popped index.",
-        },
-        {
-          text: "For each day's fuel price, find the previous smaller price: the most recent earlier day when fuel was cheaper.",
-          answer: "Monotonic stack, previous",
-          subconcept: "dsa.stacks.monotonic-stack",
-          why: '"Previous smaller": pop what is not smaller, and the top that is left is the answer for today.',
-        },
-        {
-          text: "A dashboard shows each day's span: how many days in a row, ending today, the website had no more visitors than today.",
-          answer: "Monotonic stack, previous",
-          subconcept: "dsa.stacks.monotonic-stack",
-          why: '"Span" reaches back to the nearest earlier day that was larger, a previous greater element.',
-        },
-        {
-          text: "Players sit round a table. For each one, find the next greater element going clockwise, wrapping round past the last seat.",
-          answer: "Monotonic stack, next, circular",
-          subconcept: "dsa.stacks.monotonic-stack",
-          why: '"Next greater element" with wrap-round: scan twice and push only on the first lap.',
-        },
-        {
-          text: "For each day, show the largest price so far, including today.",
-          answer: "Single-pass greedy",
-          subconcept: "dsa.array-patterns.single-pass-greedy",
-          why: '"So far" needs only one running maximum, not a stack, DSA-P3.3.',
-        },
-        {
-          text: "A code editor checks that every opening bracket on a line has a matching bracket, nested correctly.",
-          answer: "Stack matching",
-          subconcept: "dsa.stacks.stack-matching",
-          why: 'A "matching bracket" for every opener: push openers and pop on closers, DSA-G5.1.',
-        },
-        {
-          text: "After a day of readings, report the top k highest values.",
-          answer: "Heap",
-          subconcept: "dsa.array-patterns.heap-basics",
-          why: '"Top k" keeps a min-heap of size k, DSA-P3.4. No element needs its nearest neighbour.',
-        },
-        {
-          text: "A print server takes jobs in arrival order and handles them first come, first served.",
-          answer: "Queue",
-          subconcept: "dsa.abstract-data-types.stack-and-queue-adts",
-          why: '"First come, first served" is a queue, DSA-S3.1: the oldest item leaves first.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

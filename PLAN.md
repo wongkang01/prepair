@@ -105,7 +105,7 @@ Each step unlocks the next.
    For system design this is the matching free Hello Interview page, linked out.
    Where the only source is paywalled, the app carries its own short primer.
 2. Subproblem drills, in the app.
-   Code tracing, predict the output, implement one sub-step (build a frequency map, advance a window), and name the trigger for a problem statement shown without a label.
+   Code tracing, predict the output, implement one sub-step (build a frequency map, advance a window), and write the code a described need calls for.
    Code drills run in an in-app Python runner against hidden tests, from Bronze.
    Assumed: the runner is Pyodide in a worker, so it is sandboxed and identical for both players.
 3. Notes.
@@ -156,7 +156,7 @@ Each step unlocks the next.
   Missed reviews cost no RR on their own, since the weekly drop already covers inactivity.
 - Promotion game: at 100 RR in subtier 3 of a tier.
   It is timed, unlabelled, and cumulative across that tier and every tier below it.
-  It mixes tracing, trigger naming, a coding problem, and an oral defence.
+  It mixes tracing, scenarios, a coding problem, and an oral defence.
   A pass moves the player to subtier 1 of the next tier.
   The pass mark is above 80 percent.
   A score from 40 to 80 percent costs RR and starts a cooldown.

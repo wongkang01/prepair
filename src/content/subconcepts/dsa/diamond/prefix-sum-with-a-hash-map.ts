@@ -683,66 +683,6 @@ export default {
         },
       ],
     },
-    {
-      id: "window-or-prefix",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["window-fails", "transform"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A lift logs each trip as a change in floors, up or down. For a daily report, the manager wants the number of runs of consecutive trips that sum to k floors, broken down by the trip each run ends on.",
-          answer: "Prefix sum with a hash map",
-          subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Runs of consecutive trips that sum to k" over values that can go down: count earlier prefix sums equal to the running sum minus k.',
-        },
-        {
-          text: "A quiz stores each answer as 1 for right and 0 for wrong. Report how many runs of consecutive questions have an equal number of zeros and ones.",
-          answer: "Prefix sum with a hash map",
-          subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Equal number of zeros and ones": score 0 as -1, and a balanced run sums to 0.',
-        },
-        {
-          text: "A warehouse logs daily stock changes, returns included. Count the runs of days whose sum is divisible by k, the size of a crate.",
-          answer: "Prefix sum with a hash map",
-          subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Sum is divisible by k": key the dictionary on the running sum modulo k.',
-        },
-        {
-          text: "A trader's daily profit list has negative numbers in it. Say whether some contiguous run of days made exactly 500.",
-          answer: "Prefix sum with a hash map",
-          subconcept: "dsa.prefix-sums.prefix-sum-with-a-hash-map",
-          why: '"Contiguous" with negative numbers rules out a window; a set of earlier prefix sums answers yes or no.',
-        },
-        {
-          text: "A step tracker stores one count per day and must answer thousands of questions about the sum of the elements between day i and day j.",
-          answer: "Prefix sums",
-          subconcept: "dsa.array-patterns.prefix-sums",
-          why: '"Sum of the elements between day i and day j", asked many times, is a plain prefix array, DSA-P3.1. No dictionary is needed, because i and j are given.',
-        },
-        {
-          text: "Study sessions are logged as positive minute counts. Find the first and last day of the shortest subarray with at least 90 minutes in it.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"Shortest subarray with" at least a total, over positive values only, is a variable-length window, DSA-D1.2. Growing always raises the total, so shrinking is safe.',
-        },
-        {
-          text: "A playlist is a list of artist names. Find the longest stretch of songs that uses at most k different artists.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"At most k" distinct values is a validity rule a window can keep with a count dictionary, DSA-D1.2. There is no sum to match.',
-        },
-        {
-          text: "A shop records positive sales for each day of the year. Report the best total over every 7 consecutive days.",
-          answer: "Fixed-length sliding window",
-          subconcept: "dsa.array-patterns.fixed-length-sliding-window",
-          why: '"Every 7 consecutive days" is a fixed window, DSA-P3.2: add the entering day, remove the leaving one.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

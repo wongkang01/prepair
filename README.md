@@ -98,7 +98,7 @@ All types come from `src/shared/ipc.ts`, which re-exports `src/drill-host/types.
    Each view has a `ref` (`{ section, id }`) that every other call takes.
 2. Show the item by its `kind`, collect an `Answer` of the same kind, and call `submitDrillAttempt({ subconceptId, ref, answer, durationMs })`.
    `durationMs` is the time the player spent, measured by the page.
-3. Show the `AttemptResult`: `score`, one `PartResult` per checkpoint, test, statement, cell or field (`right`, `partial`, `wrong` or `unmarked`, with `feedback` and the `recorded` answer), then `reveal`.
+3. Show the `AttemptResult`: `score`, one `PartResult` per checkpoint, test, cell or field (`right`, `partial`, `wrong` or `unmarked`, with `feedback` and the `recorded` answer), then `reveal`.
 4. `getDrillCompletion(subconceptId)` (or `getDrillCompletions(subconceptIds)` for a batch) gives attempts, best score and completion per item, from the attempt log.
 
 The drill pane (`src/renderer/src/components/Drill.tsx`, with the attempt in progress in `src/renderer/src/drill.ts`) is this client.
@@ -106,7 +106,7 @@ An item with a program (trace, predict) shows one question at a time straight un
 A row of numbers moves between the questions; a number shows whether its question is answered and, after a result, its mark, and the row counts the blank ones and ends with Submit or a game's Lock in.
 It opens on the first blank question, a result opens the first one not right, and Enter in a one-line box (Cmd or Ctrl with Enter in a larger one) opens the next question; Enter never submits.
 A one-line answer sits on its question's row, and an output box starts one row high and grows with the text; a box's size follows the kind of answer, never the recorded answer.
-The other items with a stem shared by several questions (trigger, table and form) show the stem fixed above the questions, which scroll on their own; the questions keep at least a third of the pane (150 px at the least), so only a stem taller than the rest scrolls inside itself.
+The other items with a stem shared by several questions (table and form) show the stem fixed above the questions, which scroll on their own; the questions keep at least a third of the pane (150 px at the least), so only a stem taller than the rest scrolls inside itself.
 There, keyboard focus and the jump after submit to the first part not marked right scroll the questions, never the page.
 A drill or exercise has its title on the row that says where it sits.
 The game and due screens show items through the same `ItemBody`.
@@ -139,9 +139,6 @@ Per kind:
 - `code`: an editor seeded with `starter`; send `{ kind: "code", program }`.
   A name in `forbidden` counts only as the built-in, method or module: a variable of the player's own may share it.
   The result's `code.tests` says per hidden test whether it passed, what it printed and the error, and for a wrong value what the solution returned, never its input or expected value.
-- `trigger`: pick one of `options` per statement; a statement's `accept` lists other options that are right too.
-  When `words` is true, also ask for the deciding words: any clue in the statement that points to the answer, in any wording, but not the whole statement.
-  The phrases the content quotes are right at once, without regard to plurals, small words such as `with` or `as`, or `O(...)` around a bound; the judge marks every other wording.
 - `table`: one cell per column per row; `choice` columns are pickers.
   Send `{ kind: "table", rows: Record<columnId, string>[] }`.
   An `exact` cell may leave out what its column's label says (`3` for `ACK 3` under "ACK sent", `75 s` for 75 under "TTL left (s)"), and any way of writing no value (`-`, `nothing`, `no ACK`) matches a recorded `None`.
@@ -151,7 +148,7 @@ Per kind:
 - `multipleChoice`: `options` come in a new random order on every `getDrills`; send the chosen option's text.
 - `form` and `written`: free text, marked by the judge.
 
-Judged parts (free text, judged cells and checkpoints, deciding words other than a quoted phrase) go to the player's Claude Code in one request per attempt; a view with such a part has `judged: true`, and the pane does not submit it while Claude Code is not ready.
+Judged parts (free text, judged cells and checkpoints) go to the player's Claude Code in one request per attempt; a view with such a part has `judged: true`, and the pane does not submit it while Claude Code is not ready.
 When Claude Code is not ready, or does not answer within 60 s, those parts come back `unmarked`, `complete` is false, and they count on neither side of the score.
 An unmarked part carries no recorded answer, and the reveal leaves out what the judge marks against, so a player cannot copy it and submit it once the judge is back.
 A partial answer marked against a list of points (written exercises, forms) earns the share of the points it covers.
@@ -188,11 +185,12 @@ The rules are in `src/shared/ladder.ts`, with every number a named constant at t
 
 - A game is two attempts in the ladder log: its start (id `gameId`), with its parts, and its end (`${gameId}:end`), with every part's score.
   The fold scores the end, so the server and every computer agree, and the same game finished on two computers counts once.
-- `src/drill-host/game.ts` picks a game's items from existing content with a seeded generator: traces and predicts, trigger and scenario drills (trigger drills and multiple choice in system design), one coding problem with hidden tests (a structured response in system design), and an oral defence of the coding answer.
-  Promotion and defence games hold fixed counts (`GAMES`) and take part of their trace and trigger items from the tiers below.
-  A placement probe runs for its tier's time (`PLACEMENT_MINUTES`: 12 minutes at Bronze, 15 at Silver, 20 at Gold, 25 at Platinum, 30 at Diamond and Master) and has no fixed counts: it holds one coding item and as many trace and trigger items of its tier as fit, the first trigger item chosen before the rest so that a long one has room.
+- `src/drill-host/game.ts` picks a game's items from existing content with a seeded generator: traces and predicts, scenario drills (multiple choice in system design), one coding problem with hidden tests (a structured response in system design), and an oral defence of the coding answer.
+  Promotion and defence games hold fixed counts (`GAMES`) and take part of their traces and scenarios from the tiers below.
+  A DSA tier with fewer than three scenario drills (Gold, Diamond and Master today) uses none of its own, since every game would serve the same ones; traces take their places and their share of the score.
+  A placement probe runs for its tier's time (`PLACEMENT_MINUTES`: 12 minutes at Bronze, 15 at Silver, 20 at Gold, 25 at Platinum, 30 at Diamond and Master) and has no fixed counts: it holds one coding item and as many traces and scenarios of its tier as fit, the first scenario chosen before the rest so that a long one has room.
   `itemSeconds` estimates each item's time from its size (lines of code to read or write, without those a starter gives, and answers to give), and a probe's items fill at most `PLACEMENT_FILL` (80%) of its time; the estimate is a rule of thumb, not a measurement.
-  Every probe has a trace, a trigger and a coding item, the coding item takes at most half the time, and the same seed always draws the same items.
+  Every probe has a trace and a coding item, the coding item takes at most half the time, and the same seed always draws the same items.
   Views carry no `ref`, subconcept or pattern; part titles are "Trace 2", "Scenarios 1", "Problem", "Oral defence".
 - Answers wait in `game.json` beside the active log and are all marked when the game ends, with one judge request for every judged part (`src/drill-host/batch.ts`).
   A game is timed from its start; quitting keeps it, reopening resumes it while time remains, and one whose time ran out is scored on what was answered as soon as the app (or another computer of the account) opens.

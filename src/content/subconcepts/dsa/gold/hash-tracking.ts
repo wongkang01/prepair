@@ -226,7 +226,7 @@ export default {
       id: "missing",
       type: "implement",
       title: "missing(expected, got)",
-      subskills: ["two-collections"],
+      subskills: ["trigger", "two-collections"],
       prompt: [
         "A stocktake lists the item codes that should be on the shelf, `expected`, and the codes that were scanned, `got`. Either list may repeat a code.",
         "Write `missing(expected, got)`, which returns a sorted list of the codes in `expected` that were never scanned, each code once, in O(len(expected) + len(got)) time on average apart from the final sort.",
@@ -504,66 +504,6 @@ export default {
       explanation: [
         "`again` holds every name seen at least twice, so `kim`, which appears three times, is in it too.",
         "A set records only whether a name was seen. Telling two from three needs a count per name, a dictionary, which DSA-G2.2 covers.",
-      ],
-    },
-    {
-      id: "name-the-trigger",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["trigger", "set-limits"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "A turnstile logs badge numbers in the order they pass. Stop the queue at the first badge the turnstile has seen before.",
-          answer: "Hash tracking",
-          subconcept: "dsa.arrays.hash-tracking",
-          why: '"Seen before", asked once per scan, is a membership test against everything that came earlier.',
-        },
-        {
-          text: "Two clubs each send a list of member numbers. Say how many people appear in both lists.",
-          answer: "Hash tracking",
-          subconcept: "dsa.arrays.hash-tracking",
-          why: '"Appear in both lists" is set intersection, and "how many people" counts distinct members.',
-        },
-        {
-          text: "A procedure keeps replacing a number with the sum of the squares of its digits. Say whether it ever produces a number it has produced before.",
-          answer: "Hash tracking",
-          subconcept: "dsa.arrays.hash-tracking",
-          why: "A seen set over a generated sequence.",
-        },
-        {
-          text: "A delivery form asks, thousands of times a day, whether a typed postcode is in the list of 3,000 postcodes the shop serves.",
-          answer: "Hash tracking",
-          subconcept: "dsa.arrays.hash-tracking",
-          why: "The same membership question is asked many times against one collection, so build the set once.",
-        },
-        {
-          text: "Prices are given sorted from low to high. Say whether a pair of them adds up to exactly 100.",
-          answer: "Converging pointers",
-          subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Sorted" with "pair" is converging pointers, DSA-G3.1. A set works but ignores the order and spends memory.',
-        },
-        {
-          text: "From a list of the day's sales, a shop wants the most common product.",
-          answer: "Frequency counting",
-          subconcept: "dsa.arrays.frequency-counting",
-          why: '"Most common" needs a count per product, DSA-G2.2.',
-        },
-        {
-          text: "A till holds unsorted item prices. Return the indices of two items whose prices add up to the voucher value.",
-          answer: "Complement and index lookup",
-          subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Return the indices" needs a dictionary from value to index, DSA-G2.3.',
-        },
-        {
-          text: "A typing tutor wants the longest substring with no repeated key in a line of keystrokes.",
-          answer: "Variable-length sliding window",
-          subconcept: "dsa.two-pointers-and-windows.variable-length-sliding-window",
-          why: '"Longest substring with" is a variable-length window, DSA-D1.2, which keeps a set inside it.',
-        },
       ],
     },
   ],

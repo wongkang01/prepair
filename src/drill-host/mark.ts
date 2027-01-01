@@ -6,7 +6,7 @@ import { forbiddenMessage } from "../content/forbidden";
 import { normaliseExact, type Outcome, type Program, type Subconcept } from "../content/schema";
 import { replaceLine } from "./edit";
 import type { ContentItem } from "./items";
-import { asksForWords, decidingPhrases, editLines } from "./items";
+import { editLines } from "./items";
 import type { JobOutcome, PythonPool, RunJob } from "./pool";
 import type { HiddenTest, PyFile } from "./protocol";
 import type {
@@ -916,129 +916,6 @@ async function markCode(
 }
 
 /**
- * Words that decide nothing on their own: "is a kind of" is decided by "kind", and "O(log n)"
- * by "log n".
- */
-const STOP_WORDS = new Set(
-  "a an the of to in on is it and or be with for by as at from that this its are was o".split(" "),
-);
-
-/** A word without a plural ending, so "duplicates" names "duplicate" and "crashes" "crash". */
-function stem(word: string): string {
-  if (word.length <= 3 || /(?:ss|us|is)$/.test(word)) return word;
-  if (word.endsWith("ies")) return `${word.slice(0, -3)}y`;
-  if (/(?:s|x|z|ch|sh)es$/.test(word)) return word.slice(0, -2);
-  return word.endsWith("s") ? word.slice(0, -1) : word;
-}
-
-/**
- * The words that count in a text, with letters and digits apart ("200ms" is "200 ms") and
- * "kth" as "k-th".
- */
-function tokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/([a-z])(?=\d)|(\d)(?=[a-z])/g, "$1$2 ")
-    .replace(/\b([kn])th\b/g, "$1 th")
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t !== "" && !STOP_WORDS.has(t))
-    .map(stem);
-}
-
-/** Words beyond the deciding phrases an answer may carry, such as "it says ... so". */
-const EXTRA_WORDS = 3;
-/** Words that repeat at least this share of a statement paste it back rather than name its clue. */
-const PASTED_SHARE = 0.8;
-
-/**
- * What can be said of the player's deciding words without the judge. "right": they hold every word
- * of a recorded phrase and at most EXTRA_WORDS that are in none. "pasted": they repeat nearly the
- * whole statement, so they name nothing. Null: another wording or another clue, for the judge.
- */
-function wordsMatch(
-  words: string,
-  statement: string,
-  phrases: readonly string[],
-): "right" | "pasted" | null {
-  const typed = tokens(words);
-  const have = new Set(typed);
-  const deciding = new Set(phrases.flatMap(tokens));
-  const named = phrases.some((p) => {
-    const need = tokens(p);
-    return need.length > 0 && need.every((t) => have.has(t));
-  });
-  if (named && typed.filter((t) => !deciding.has(t)).length <= EXTRA_WORDS) return "right";
-  const all = [...new Set(tokens(statement))];
-  const pasted = all.filter((t) => have.has(t)).length >= PASTED_SHARE * all.length;
-  return pasted ? "pasted" : null;
-}
-
-/** How the judge marks deciding words: any clue that points to the answer will do. */
-const WORDS_NOTES = [
-  "Right when the player names any words, fact or clue in the statement that points to this answer, quoted or in their own words, even when the recorded answer names others. One clue is enough: never partial for leaving out the reasoning or another clue.",
-  "Wrong when what they name does not point to this answer, or only repeats the answer's name.",
-];
-
-async function markTrigger(
-  ctx: MarkContext,
-  item: ItemOf<"trigger">,
-  answer: AnswerOf<"trigger">,
-): Promise<Marked> {
-  const words = asksForWords(item.prompt);
-  const parts: (PartResult | null)[] = [];
-  const judged: PendingJudge[] = [];
-  item.statements.forEach((st, i) => {
-    const given = answer.statements[i];
-    parts.push(
-      part(
-        `statement-${i + 1}.choice`,
-        given && [st.answer, ...(st.accept ?? [])].includes(given.choice) ? "right" : "wrong",
-        { recorded: st.answer },
-      ),
-    );
-    if (!words) return;
-    const id = `statement-${i + 1}.words`;
-    const typed = given?.words ?? "";
-    const known = wordsMatch(typed, st.text, decidingPhrases(st));
-    if (typed.trim() === "")
-      parts.push(part(id, "wrong", { feedback: "No answer.", recorded: st.why }));
-    else if (known) {
-      parts.push(
-        part(id, known === "right" ? "right" : "wrong", {
-          feedback: known === "pasted" ? "Name only the words that decide it." : undefined,
-          recorded: st.why,
-        }),
-      );
-    } else {
-      parts.push(null);
-      judged.push({
-        part: {
-          id,
-          question: `${st.text}\nWhich words in the statement decide that it needs: ${st.answer}?`,
-          modelAnswer: st.why,
-          looksFor: WORDS_NOTES,
-          answer: typed,
-        },
-        recorded: st.why,
-      });
-    }
-  });
-  const judgedMarks = await judgeParts(ctx, item, judged);
-  let k = 0;
-  return {
-    parts: parts.map((p) => {
-      if (p) return p;
-      const id = judged[k++]?.part.id ?? "";
-      return judgedMarks.get(id) ?? part(id, "unmarked");
-    }),
-    reveal: {
-      kind: "trigger",
-      statements: item.statements.map((st) => ({ answer: st.answer, why: st.why })),
-    },
-  };
-}
-
-/**
  * What the judge needs to mark one cell of a row as part of it: the player's other cells, so that
  * a reason is marked for the choice it explains. The cells are quoted because they are player text.
  */
@@ -1397,7 +1274,6 @@ const ANSWER_KIND: Record<ContentItem["kind"], Answer["kind"]> = {
   trace: "trace",
   predict: "predict",
   code: "code",
-  trigger: "trigger",
   table: "table",
   multipleChoice: "multipleChoice",
   form: "form",
@@ -1408,7 +1284,7 @@ const ANSWER_KIND: Record<ContentItem["kind"], Answer["kind"]> = {
  * What a result may show when a judged part could not be marked: nothing the judge would have
  * marked against, so the player cannot read it now and send it back once the judge is up.
  * Unmarked parts carry no recorded answer (judgeParts), and the reveal drops what a full answer
- * covers, the marking notes and the deciding words' explanations.
+ * covers and the marking notes.
  */
 function withholdUnmarked(marked: Marked): Marked {
   const unmarked = new Set(marked.parts.filter((p) => p.mark === "unmarked").map((p) => p.id));
@@ -1420,16 +1296,6 @@ function withholdUnmarked(marked: Marked): Marked {
       return { ...marked, reveal: { ...reveal, judgeLooksFor: [] } };
     case "table":
       return { ...marked, reveal: { ...reveal, markingNotes: [] } };
-    case "trigger":
-      return {
-        ...marked,
-        reveal: {
-          ...reveal,
-          statements: reveal.statements.map((st, i) =>
-            unmarked.has(`statement-${i + 1}.words`) ? { ...st, why: "" } : st,
-          ),
-        },
-      };
     default:
       return marked;
   }
@@ -1450,7 +1316,6 @@ async function markKind(ctx: MarkContext, item: ContentItem, answer: Answer): Pr
   if (item.kind === "trace" && answer.kind === "trace") return markTrace(ctx, item, answer);
   if (item.kind === "predict" && answer.kind === "predict") return markPredict(ctx, item, answer);
   if (item.kind === "code" && answer.kind === "code") return markCode(ctx, item, answer);
-  if (item.kind === "trigger" && answer.kind === "trigger") return markTrigger(ctx, item, answer);
   if (item.kind === "table" && answer.kind === "table") return markTable(ctx, item, answer);
   if (item.kind === "multipleChoice" && answer.kind === "multipleChoice") {
     return markMultipleChoice(item, answer);

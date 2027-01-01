@@ -700,66 +700,6 @@ export default {
         },
       ],
     },
-    {
-      id: "sort-first-allowed",
-      type: "trigger",
-      title: "Eight unlabelled statements",
-      subskills: ["sort-first", "merge-sort"],
-      prompt: [
-        "Each statement is shown without a label.",
-        "Name the pattern and the words that decided it.",
-      ],
-      statements: [
-        {
-          text: "From a day's temperature readings, say whether any three numbers that sum to exactly 100 can be picked.",
-          answer: "Sort first, then a pair search inside a loop",
-          subconcept: "dsa.recursion.divide-and-conquer-sorting",
-          why: '"Three numbers that sum to", with only the values asked for: sort, fix one value, and run the converging pair search on the rest, O(n squared).',
-        },
-        {
-          text: "A device has no sorting library. Sort two million log lines by timestamp without the built-in sort, in O(n log n).",
-          answer: "Divide-and-conquer sorting",
-          subconcept: "dsa.recursion.divide-and-conquer-sorting",
-          why: '"Without the built-in sort" with "O(n log n)": merge sort, or quicksort with a sensible pivot.',
-        },
-        {
-          text: "A list is too big for one machine to sort, so split it in half, have two machines sort a half each, and combine their results into one sorted list.",
-          answer: "Divide-and-conquer sorting",
-          subconcept: "dsa.recursion.divide-and-conquer-sorting",
-          why: '"Split it in half", sort each half, then combine: the combining step is the merge.',
-        },
-        {
-          text: "Return the indices of two readings in an unsorted list that add up to the target.",
-          answer: "Complement and index lookup",
-          subconcept: "dsa.arrays.complement-and-index-lookup",
-          why: '"Return the indices" rules out sorting first, because sorting loses the positions. A dictionary from value to index does it in one pass, DSA-G2.3.',
-        },
-        {
-          text: "Bus fares arrive sorted, cheapest first. Say whether a pair of fares together uses up a travel pass's credit.",
-          answer: "Converging pointers",
-          subconcept: "dsa.two-pointers.converging-pointers",
-          why: '"Sorted" together with "pair": the input is already sorted, so the pair search runs at once, DSA-G3.1.',
-        },
-        {
-          text: "From a million exam scores, report the k-th largest.",
-          answer: "Heaps and top k",
-          subconcept: "dsa.array-patterns.heap-basics",
-          why: '"K-th largest": a heap of size k is O(n log k), DSA-P3.4. Sorting everything works but does more than needed.',
-        },
-        {
-          text: "Sort a team by score, keeping players with equal scores in their stable sign-up order.",
-          answer: "Built-in sort with a key",
-          subconcept: "dsa.searching-and-sorting.elementary-sorting",
-          why: '"Stable": Python\'s `sorted` is stable, so one call with a key does it, DSA-G1.3. Nothing forbids the built-in here.',
-        },
-        {
-          text: "Combine the booked time slots in a calendar wherever they are overlapping.",
-          answer: "Interval merging",
-          subconcept: "dsa.intervals.sort-and-merge",
-          why: '"Overlapping" ranges: sort by start, then sweep and merge, DSA-D2.1. Sorting first is part of it, but the sweep is the pattern.',
-        },
-      ],
-    },
   ],
 
   visualisation: {

@@ -26,7 +26,7 @@ A reviewer reads every file against these rules, and the first pilot files broke
 The checker enforces the ones marked (checked); the rest are on you.
 
 1. **LeetCode stays unsolved.**
-   No drill, exercise, visualisation or trigger statement implements the full solution of a problem in your outline's table, reuses its function signature or input format, or restates it.
+   No drill, exercise or visualisation implements the full solution of a problem in your outline's table, reuses its function signature or input format, or restates it.
    Drills train the core loop on a different contract and story, and the last problem still needs transfer.
    Wrong: a drill `course_order(n, pairs)` that returns `[]` on a cycle for Course Schedule II.
    Right: `waves(depends)` that groups named parts into sorted build waves and raises `ValueError` on a cycle.
@@ -42,7 +42,6 @@ The checker enforces the ones marked (checked); the rest are on you.
    - DSA-M3.4, LeetCode 518: the coin-change count table.
    - DSA-M5.1, LeetCode 208: the trie.
    - DSA-M8.1, LeetCode 146: the LRU cache.
-   A trigger statement tagged with another subconcept may state that subconcept's trigger as a requirement, but never its method.
 2. **Openings test a variant.**
    Every rubric opening, and every multiple-choice question that asks for a computed value, uses operands, graphs and numbers that appear nowhere in the primer, drills or visualisations.
    Search your file for each opening's literals before you finish.
@@ -66,38 +65,33 @@ The checker enforces the ones marked (checked); the rest are on you.
    Every system design answer follows only from what the prompt states, and agrees with your own trace drills.
    Wrong: "a third of users are logged out" with sessions in memory and nothing about stickiness.
    Right: the prompt says "sticky sessions pin each user to one instance".
-7. **Trigger statements describe symptoms.**
-   Write the requirement or symptom as a user or interviewer would say it, never the cause or the fix, and tag another subconcept only with a statement built on a trigger its outline lists.
-   Wrong: "Every client retried at exactly the same moment."
-   Right: "The service recovered, then fell over again 200 ms later, twice."
-8. **Only what came before.**
+7. **Only what came before.**
    Programs, starters and exercises use only syntax and ideas from subconcepts at or before yours in the map, unless the prompt glosses them in one sentence.
-   In Bronze and Silver, word a distractor from a later subconcept as "Not this: needs X (code)", or lead with the drill's own answer when the later subconcept refines it.
    Wrong: a Bronze 1 trace that indexes `nums[i]` with no word of explanation.
    Right: the prompt adds "`nums[i]` is the item at position `i`, counting from 0."
-9. **Two questions per subskill (checked), on the named wrong ideas.**
+8. **Two questions per subskill (checked), on the named wrong ideas.**
    System design files need at least two multiple-choice questions per subskill.
    Build distractors on the outline's "Multiple-choice recall" ideas wherever they fit, so each named idea appears at least twice, and never repeat a drill row's numbers.
    Wrong: a question about `GET /books/7` when a trace row uses book 7.
    Right: the question uses book 12.
-10. **A calc on every computed number (checked for exact cells).**
+9. **A calc on every computed number (checked for exact cells).**
     Times, counts and percentages in an `exact` or `judged` cell carry a `calc`, even a plain division.
     Wrong: `when: "0.5"` with no calc.
     Right: `calc: { when: "10 / 20" }`.
-11. **A step changes one thing.**
+10. **A step changes one thing.**
     One hop, one lane entry, one key or one node per step, and a preset that replays a trace drill uses different inputs from it.
     Wrong: "Users 104, 105 and 106 land on C, A and B."
     Right: three steps, one user each.
-12. **Wrong solutions fail deterministically (checked for set order).**
+11. **Wrong solutions fail deterministically (checked for set order).**
     Never because of set or dict order, timing or the Python version.
     Run each one and know which test it fails and why.
     The checker runs every program, test and preset under two seeds of string hashing and fails anything whose result changes between them.
     Wrong: `list(set(b) & set(a))` failing only because CPython iterates `{4, 9}` as `[9, 4]`.
     Right: returning the set itself, which never equals a sorted list.
-13. **Every subskill has its own drill.**
-    At least one drill makes each subskill the main point, not one judged checkpoint.
+12. **Every subskill has its own drill.**
+    At least one drill makes each subskill the main point, not one judged checkpoint; in system design, multiple-choice questions may carry one that no table can ask for.
     A complexity subskill needs a drill that makes the player derive the bound, for example with `runs` checks.
-14. **Depth.**
+13. **Depth.**
     Match the worked examples in the number and variety of drills, and make each drill ask the player to reason about something the others do not.
 
 ## Ground rules
@@ -255,8 +249,8 @@ The examiner and the judge see the rubric; the player never does.
 ## Drills
 
 Every drill has `id`, `type`, `title` (a short label for the drill list), `subskills` (rubric ids) and `prompt` (one paragraph per string, shown to the player).
-Write at least one drill of each of the four types, from the outline's "Drills" line; the worked examples have seven to eleven, each asking the player to reason about something different.
-Every subskill needs at least one drill.
+Write at least one trace, one predict and one implement drill, and in DSA the scenarios the outline's "Drills" line lists; the worked examples have six to ten, each asking the player to reason about something different.
+Every subskill needs at least one drill, or a multiple-choice question in system design.
 
 ### DSA trace
 
@@ -410,52 +404,6 @@ forbidden: ["len", "sum"],
   - "in place": check the same list in `setup`, as in `nums = [3, 1]; out = f(nums)`, then `call: "out is None and nums == [1, 3]"`.
   - "one `if` / `elif` chain" or "use nested loops": no test can tell, so state it in the prompt as guidance and do not claim it is checked.
 
-### Trigger (both tracks)
-
-```ts
-{
-  id: "name-the-trigger",
-  type: "trigger",
-  title: "Seven unlabelled statements",
-  subskills: ["trigger"],
-  prompt: ["Each statement is shown without a label.", "Name the pattern and the words that decided it."],
-  statements: [
-    {
-      text: "A turnstile logs badge numbers ... Stop the queue at the first badge the turnstile has seen before.",
-      answer: "Hash tracking",
-      subconcept: "dsa.arrays.hash-tracking",
-      why: '"Seen before", asked once per scan, is a membership test against everything that came earlier.',
-    },
-    {
-      text: "From a list of the day's sales, a shop wants the most common product.",
-      answer: "Frequency counting",
-      subconcept: "dsa.arrays.frequency-counting",
-      why: '"Most common" needs a count per product, DSA-G2.2.',
-    },
-  ],
-}
-```
-
-- `subconcept` is the content id of the subconcept that owns the answer: yours, or the one a distractor belongs to, from `map.ts`.
-- At least one statement must be yours and at least one must belong to another subconcept.
-- Statements are written for prepair and carry no pattern label.
-- In Bronze and Silver the answer is often a building block rather than a pattern, such as an operator, `for` against `while`, or a branch shape.
-  That is fine: the distractors are then statements whose answer belongs to a neighbouring subconcept.
-  A distractor from a later subconcept is answered as "Not this: needs X (code)", such as `"Not an operator: needs a loop (DSA-B1.3)"`.
-  When the later subconcept is a refinement of the drill's own answer, lead with that answer instead, such as `"A stack, with a pairing check (stack matching, DSA-G5.1)"`.
-- Two options of one drill must never both answer a statement.
-  When one label is another plus detail, or a shorter wording of it, use one label for both statements and put the detail in `why`.
-  When two different labels really are both right, list the second in the statement's `accept`: `accept: ["Frequency counting"]`.
-  An entry must be another option of the drill.
-- The player types the words that decided it, and any clue in the statement that points to the answer is right, in any wording.
-  The words `why` quotes from the statement are right without asking the judge, so quote the statement exactly.
-- When the skill is writing the code, such as choosing between branch shapes, write a scenario drill instead.
-- Each statement describes a requirement or symptom, never the cause or the fix, and uses a trigger phrase from the outline of the subconcept it is tagged with.
-- Each statement tells its own story.
-  The checker compares every trigger statement with every other, in your file and in all the others, by their runs of three words, and rejects a pair that shares at least half of them.
-  That catches a statement pasted or lightly edited from another, even with its sentences swapped.
-  It does not catch one reworded, or built on the same template with new nouns, such as "keep asking for a PIN" and "keep asking for a password"; avoiding those is on you.
-
 ### Scenario (DSA)
 
 ```ts
@@ -469,8 +417,8 @@ forbidden: ["len", "sum"],
 }
 ```
 
-- A scenario drill has an implement drill's body and rules, and takes the place of a trigger drill where the player should use a building block, not name it.
-  Games and placement probes put it in their trigger slot, so it stays small: about one to three short functions, estimated by `itemSeconds` at 300 seconds at most (checked), and about 200 in Bronze.
+- A scenario drill has an implement drill's body and rules: the player uses a building block that nobody has named.
+  Games and placement probes serve it as a scenario part, so it stays small: about one to three short functions, estimated by `itemSeconds` at 300 seconds at most (checked), and about 200 in Bronze.
 - The prompt describes the need, the inputs and what to return, exactly enough that one reading gives one right result for every hidden test.
   It never names the building block, pattern or operator to use, and neither do the title, the function names or the starter.
 - State every boundary, empty input, type and tie the tests check.
@@ -782,7 +730,6 @@ questions: {
 - A check that wants something its question does not ask for: a tuple of conditions for "Which branch?", a count for "Does it clash?", a value for "Why?".
 - Writing `expected: "3"` when the run gives `3.0`.
 - Giving the exception message in an answer: give the type only.
-- A trigger drill with no distractor, or a distractor whose `subconcept` is not a content id in `map.ts`.
 - DSA steps written by hand instead of drafted with `content:steps`.
 - Putting a time or a state into a lanes entry's `text` instead of `time` or the lane's `vars`.
 - Adding `accept` entries that differ from the cell only by a comma or case.

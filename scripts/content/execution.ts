@@ -465,7 +465,6 @@ export async function calcChecks(s: SdSubconcept): Promise<Failure[]> {
   const jobs: { field: string; expr: string; cell: string }[] = [];
   const exact: { field: string; cell: string; need: number[] }[] = [];
   for (const drill of s.drills) {
-    if (drill.type === "trigger") continue;
     const key = drill.type === "implement" ? "answer" : "table";
     const table = drill.type === "implement" ? drill.answer : drill.table;
     table.rows.forEach((row, r) => {
