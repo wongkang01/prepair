@@ -84,7 +84,7 @@ const HIRE_SCRIPT = py`
 
 
   bikes = {}
-  hires = []
+  taken = 0
 
 
   def add_bike(bike):
@@ -94,21 +94,15 @@ const HIRE_SCRIPT = py`
 
 
   def hire_out(code, hours):
+      global taken
       bike = bikes.pop(code)
       hire = Hire(bike, hours)
-      hires.append(hire)
+      taken += hire.cost()
       return hire
 
 
   def available(kind):
       return sorted(code for code, bike in bikes.items() if bike.kind == kind)
-
-
-  def takings():
-      total = 0
-      for hire in hires:
-          total += hire.cost()
-      return total
 
 
   add_bike(Bike("R1", "road", 6))
@@ -117,7 +111,7 @@ const HIRE_SCRIPT = py`
   print(available("road"))
   print(hire_out("M1", 3).cost())
   print(hire_out("R2", 2).cost())
-  print(available("road"), takings())
+  print(available("road"), taken)
 `;
 
 const MODELS = py`
@@ -144,7 +138,7 @@ const STORAGE = py`
   from models import Hire
 
   bikes = {}
-  hires = []
+  taken = 0
 
 
   def add_bike(bike):
@@ -154,26 +148,21 @@ const STORAGE = py`
 
 
   def hire_out(code, hours):
+      global taken
       bike = bikes.pop(code)
       hire = Hire(bike, hours)
-      hires.append(hire)
+      taken += hire.cost()
       return hire
 
 
   def available(kind):
       return sorted(code for code, bike in bikes.items() if bike.kind == kind)
-
-
-  def takings():
-      total = 0
-      for hire in hires:
-          total += hire.cost()
-      return total
 `;
 
 const HIRE_MAIN = py`
+  import storage
   from models import Bike
-  from storage import add_bike, available, hire_out, takings
+  from storage import add_bike, available, hire_out
 
   if __name__ == "__main__":
       add_bike(Bike("R1", "road", 6))
@@ -182,7 +171,7 @@ const HIRE_MAIN = py`
       print(available("road"))
       print(hire_out("M1", 3).cost())
       print(hire_out("R2", 2).cost())
-      print(available("road"), takings())
+      print(available("road"), storage.taken)
 `;
 
 /** The demo's output when main.py is run directly. */
@@ -392,7 +381,7 @@ export default {
         },
         {
           question:
-            "When `main.py` reaches line 3, what is in `board`? (`bonus.scores` is the scores module, reached through the name `bonus` gave it.)",
+            "When `main.py` reaches line 3, what does the list `board` in `scores.py` hold?",
           answer:
             "`[('warm-up', 3)]`: importing `bonus` ran its top-level code, which recorded the warm-up.",
           check: {
@@ -420,9 +409,9 @@ export default {
         },
         {
           question:
-            "Line 3 of `main.py` imports `scores`. Why is `scores loading` not printed again?",
+            "What does line 3 of `main.py` do, and where does Python get the module `scores` from at that moment?",
           answer:
-            "`bonus.py` already imported `scores` while `main.py` was on line 2. The module is cached under its name, so the second import binds the name `scores` in `main.py` and runs nothing.",
+            "It binds the name `scores` in `main.py` and runs none of `scores.py`. The module comes from the cache, where `bonus.py` put it while `main.py` was on line 2.",
           check: { kind: "judged" },
         },
         {
@@ -551,10 +540,10 @@ export default {
     {
       id: "reset-list",
       type: "predict",
-      title: "A reset the checkout never sees",
+      title: "A shopping cart in two modules",
       subskills: ["import-forms"],
       prompt: [
-        "`cart.py` keeps a module-level list. `global items` inside `reset` lets that function rebind the module's own `items`. `checkout.py` imports the list by name.",
+        "`cart.py` keeps a module-level list. `global items` inside `reset` lets that function rebind the module's own `items`.",
         "Give the output of `main.py` without running the code.",
       ],
       program: [
@@ -791,16 +780,19 @@ export default {
             "Inside `fee`, which frames are active, outermost first? Give the function names, separated by commas, starting with `module`.",
           answer:
             "`main.py`'s top-level code, then `total`, then `fee`. The chain crosses all three files.",
+          format: "module, then the function names",
           check: {
             kind: "value",
             expr: "call_stack()",
             expected: "['<module>', 'total', 'fee']",
+            accept: ["['module', 'total', 'fee']"],
             at: { file: "fees.py", line: 5, hit: 1 },
           },
         },
         {
           question: "What value does `fee` read for `RATE` on the first call, and on the second?",
           answer: "10 both times: `fee` was defined in `fees.py`, so it reads `fees.py`'s globals.",
+          format: "first call, second call",
           check: {
             kind: "value",
             expr: "RATE",
@@ -813,6 +805,7 @@ export default {
           question: "What are `extra` and `RATE` each time `total` reaches its `return`?",
           answer:
             "`(20, 25)` on the first call and `(20, 0)` on the second: line 6 of `main.py` rebinds `billing`'s own `RATE`.",
+          format: "(extra, RATE) for each call",
           check: {
             kind: "value",
             expr: "(extra, RATE)",
@@ -826,9 +819,10 @@ export default {
           check: { kind: "stdout", expected: "('billing', 245)\n('billing', 220)\n" },
         },
         {
-          question: "`main.py` binds `RATE` and `LABEL` too. Why does neither reach the output?",
+          question:
+            "`main.py` binds `RATE` and `LABEL` too, on lines 3 and 4. Do those two lines change what is printed? Why?",
           answer:
-            "They are `main.py`'s globals. `total` reads the globals of `billing.py`, where it was defined, and `fee` reads those of `fees.py`. A function never looks in its caller's module.",
+            "No. They bind `main.py`'s globals. `total` reads the globals of `billing.py`, where it was defined, and `fee` reads those of `fees.py`. A function never looks in its caller's module.",
           check: { kind: "judged" },
         },
         {
@@ -957,7 +951,7 @@ export default {
     {
       id: "guard-the-demo",
       type: "implement",
-      title: "Move the checks under the guard",
+      title: "Two checks in convert.py",
       subskills: ["main-guard"],
       prompt: [
         "`convert.py` holds two conversion functions and two checks at the bottom. `weather.py` imports one of the functions, and every import prints the checks.",
@@ -1351,12 +1345,12 @@ export default {
       title: "Split the bike hire script",
       subskills: ["runs-once", "main-guard", "whose-globals"],
       statement: [
-        "A bike hire shop runs everything from one script, `main.py`: two classes, the shop's records, four functions and a short demo at the bottom. `models.py` and `storage.py` are empty.",
-        "Split it into three files. `models.py` holds `Bike` and `Hire`. `storage.py` holds `bikes`, `hires` and the four functions, and imports what it needs from `models.py`. `main.py` keeps the demo, which runs only when `main.py` is run directly. Each class and function is defined in exactly one file, and the demo prints what it printed before.",
+        "A bike hire shop runs everything from one script, `main.py`: two classes, the shop's records, three functions and a short demo at the bottom. `models.py` and `storage.py` are empty.",
+        "Split it into three files. `models.py` holds `Bike` and `Hire`. `storage.py` holds `bikes`, `taken` and the three functions, and imports what it needs from `models.py`. `main.py` keeps the demo, which runs only when `main.py` is run directly. Each class and function is defined in exactly one file, and the demo prints what it printed before.",
       ],
       starter: [
         { path: "models.py", code: "# Bike and Hire go here.\n" },
-        { path: "storage.py", code: "# The records and the four functions go here.\n" },
+        { path: "storage.py", code: "# The records and the three functions go here.\n" },
         { path: "main.py", code: HIRE_SCRIPT },
       ],
       tests: [
@@ -1385,7 +1379,7 @@ export default {
         {
           setup:
             "import models, storage\nstorage.add_bike(models.Bike('A', 'road', 5))\nstorage.hire_out('A', 4)",
-          call: "storage.takings()",
+          call: "storage.taken",
           expected: "20",
         },
         { setup: quietly("import main"), call: "buf.getvalue()", expected: "''" },
@@ -1401,6 +1395,20 @@ export default {
         { path: "main.py", code: HIRE_MAIN },
       ],
       wrong: [
+        {
+          why: "Imports `taken` by name. `main.py` then has its own `taken`, bound to 0 before any hire, so the demo ends with 0 instead of the takings.",
+          code: [
+            { path: "models.py", code: MODELS },
+            { path: "storage.py", code: STORAGE },
+            {
+              path: "main.py",
+              code: HIRE_MAIN.replace(
+                "available, hire_out\n",
+                "available, hire_out, taken\n",
+              ).replace("storage.taken", "taken"),
+            },
+          ],
+        },
         {
           why: "Copies `Hire` into `storage.py` instead of importing it, so `storage` makes objects of a second class that is not `models.Hire`.",
           code: [

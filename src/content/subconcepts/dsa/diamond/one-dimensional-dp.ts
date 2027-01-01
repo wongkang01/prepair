@@ -109,9 +109,9 @@ export default {
         title: "Top-down and bottom-up",
         statement: "Write the solution top-down with memoisation and bottom-up with a table.",
         opening:
-          '"Count the routes along a track of 45 squares when each move is 1 or 6 squares. Write it top-down, then bottom-up. What does each cost, and when would you choose the top-down one?"',
+          '"Count the routes along a track of 45 squares when each move is 1 or 6 squares. Write it top-down with a memo, then say what changes when you write it bottom-up."',
         level4:
-          '"Top-down: ways(i) returns 1 when i is below 6, since only single moves fit, and otherwise checks a dictionary before computing ways(i - 1) + ways(i - 6) and storing it. Bottom-up: a list with the base cells set, filled upward with the same line. Each solves every i once, so both are O(n) time and O(n) space. Without the memo the recursion repeats the same calls, and the calls grow exponentially with n. Top-down only computes the subproblems it reaches, which helps when few are needed, but it recurses n deep, and Python stops at about 1,000 frames by default. The memo must be keyed on everything the answer depends on, and must not outlive one input."',
+          '"Top-down: ways(i) returns 1 when i is below 6, since only single moves fit, and otherwise checks a dictionary before computing ways(i - 1) + ways(i - 6) and storing it. Bottom-up there is no recursion: a list with the base cells set is filled upward with the same line, so each cell finds the cells it reads already done. Each solves every i once, so both are O(n) time and O(n) space, where the recursion without a memo would be exponential. Top-down only computes the subproblems it reaches, but it recurses n deep, and Python stops at about 1,000 frames by default."',
         belowLevel4:
           "The player can write only one of the two, or adds a memo that is never read before the recursive calls.",
       },
@@ -167,9 +167,17 @@ export default {
           },
         },
         {
-          question: "`ways[8]` adds up two earlier cells. What is `ways[8]`?",
-          answer: "`ways[7]` and `ways[4]`: 5 + 2, which is 7.",
-          check: { kind: "value", expr: "ways[8]", expected: "7", at: { line: 8 } },
+          question: "Which two cells does `ways[8]` add up? Give their indices.",
+          format: "index, index",
+          answer:
+            "7 and 4: a path of 8 slots ends in a short slab after 7 slots, or in a long one after 4.",
+          check: {
+            kind: "value",
+            expr: "(i - 1, i - 4)",
+            expected: "(7, 4)",
+            accept: ["(4, 7)"],
+            at: { line: 7, when: "i == 8" },
+          },
         },
         {
           question: "What is printed?",
@@ -182,10 +190,14 @@ export default {
           check: { kind: "runs", line: 7, expected: 6 },
         },
         {
-          question:
-            "In one sentence, what does `ways[i]` mean, and what does `ways[0] = 1` stand for?",
+          question: "In one sentence, what does `ways[i]` mean?",
+          answer: "The number of ways to pave the first i slots.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "Which paving of a path of exactly 4 slots depends on `ways[0]` being 1?",
           answer:
-            "`ways[i]` is the number of ways to pave the first i slots. `ways[0] = 1` is the one way to pave no slots: lay nothing. A path of exactly 4 slots needs it, for the paving that is one long slab.",
+            "The one that is a single long slab. Nothing is left to pave before it, and there is one way to pave no slots: lay nothing.",
           check: { kind: "judged" },
         },
         {
@@ -199,7 +211,7 @@ export default {
     {
       id: "wrong-base",
       type: "predict",
-      title: "Pager readings with a zero base",
+      title: "Reading a pager message",
       subskills: ["base-cases"],
       prompt: [
         "A pager shows symbols as codes: 1 to 9 for nine symbols and 10 to 19 for ten more. A message arrives as a string of digits with no gaps. `readings(code)` should count the ways to split it into valid codes.",
@@ -375,9 +387,10 @@ export default {
           check: { kind: "runs", line: 11, expected: 12 },
         },
         {
-          question: "How do the two call counts grow with n, and what is each in Big-O?",
+          question:
+            "As the path gets longer, how does the number of calls grow in each function? Answer in words or in Big-O.",
           answer:
-            "`plain` makes twice the answer minus one calls, and the answer grows by about 1.38 times per extra slot, so the calls grow exponentially. `with_memo` makes 2n - 5 calls for n of 4 or more, so it is O(n) time, with O(n) space for the memo and the stack.",
+            "In `plain` the calls grow exponentially: each extra slot multiplies them by about 1.38. In `with_memo` they grow in step with n, O(n), because each length is computed once and makes two calls.",
           check: { kind: "judged" },
         },
       ],
@@ -385,103 +398,111 @@ export default {
     {
       id: "toll-table",
       type: "implement",
-      title: "cheapest(tolls) bottom-up",
+      title: "best_harvest(wheat, maize) bottom-up",
       subskills: ["memo-and-table", "base-cases"],
       prompt: [
-        "A road has toll stops in a row. You start on stop 0, every move goes forward 1 or 2 stops, and you finish on the last stop. You pay the toll of every stop you stand on, the first and the last included. `cheapest(tolls)` returns the least you can pay; there is always at least one stop.",
-        "The starter has a top-down version with a memo that already works. Write `cheapest` bottom-up: a list filled from the front, with no recursion.",
+        "Each year a field is sown with wheat, sown with maize or left bare. Wheat in year i earns `wheat[i]`. Maize earns `maize[i]`, but it grows only if the field was bare the year before; the field was bare before year 0. A bare year earns nothing. The two lists have the same length, which may be 0, and no earning is negative.",
+        "`best_harvest(wheat, maize)` returns the most the field can earn. This recursive version is right, but it is slow and cannot go deep:",
+        "```python\ndef best_harvest(wheat, maize):\n    def best(i):\n        if i < 0:\n            return 0\n        return max(best(i - 1) + wheat[i], best(i - 2) + maize[i])\n\n    return best(len(wheat) - 1)\n```",
+        "Write `best_harvest` bottom-up: a list filled from year 0 on, with no recursion. One test has 3,000 years.",
       ],
       starter: py`
-        def cheapest_top_down(tolls):
-            memo = {}
-
-            def cost(i):
-                if i == 0:
-                    return tolls[0]
-                if i == 1:
-                    return tolls[0] + tolls[1]
-                if i not in memo:
-                    memo[i] = tolls[i] + min(cost(i - 1), cost(i - 2))
-                return memo[i]
-
-            return cost(len(tolls) - 1)
-
-
-        def cheapest(tolls):
+        def best_harvest(wheat, maize):
             pass
       `,
       tests: [
-        { call: "cheapest([3, 8, 2, 9, 1])", expected: "6" },
-        { call: "cheapest([5])", expected: "5" },
-        { call: "cheapest([4, 6])", expected: "10" },
-        { call: "cheapest([1, 9, 9, 1, 9, 9, 1])", expected: "20" },
-        { call: "cheapest([2, 2, 2, 2])", expected: "6" },
-        { call: "cheapest([6, 1, 1, 7, 3, 2])", expected: "12" },
+        { call: "best_harvest([4, 3, 5, 2], [6, 9, 12, 7])", expected: "20" },
+        { call: "best_harvest([7], [10])", expected: "10" },
+        { call: "best_harvest([], [])", expected: "0" },
+        { call: "best_harvest([8, 1], [3, 10])", expected: "10" },
+        { call: "best_harvest([5, 5, 5], [6, 6, 6])", expected: "16" },
+        { call: "best_harvest([2, 6, 1, 4, 3], [9, 8, 11, 2, 13])", expected: "33" },
+        { call: "best_harvest([1] * 3000, [3] * 3000)", expected: "4501" },
       ],
       reference: py`
-        def cheapest(tolls):
-            n = len(tolls)
-            cost = [0] * n
-            cost[0] = tolls[0]
-            if n > 1:
-                cost[1] = tolls[0] + tolls[1]
-            for i in range(2, n):
-                cost[i] = tolls[i] + min(cost[i - 1], cost[i - 2])
-            return cost[-1]
+        def best_harvest(wheat, maize):
+            n = len(wheat)
+            best = [0] * (n + 1)
+            for i in range(1, n + 1):
+                before = best[i - 2] if i >= 2 else 0
+                best[i] = max(best[i - 1] + wheat[i - 1], before + maize[i - 1])
+            return best[n]
       `,
       alsoAccepted: [
         py`
-          def cheapest(tolls):
-              cost = []
-              for i, t in enumerate(tolls):
-                  if i == 0:
-                      cost.append(t)
-                  elif i == 1:
-                      cost.append(cost[0] + t)
-                  else:
-                      cost.append(t + min(cost[i - 1], cost[i - 2]))
-              return cost[-1]
+          def best_harvest(wheat, maize):
+              best = []
+              for i in range(len(wheat)):
+                  one_back = best[i - 1] if i >= 1 else 0
+                  two_back = best[i - 2] if i >= 2 else 0
+                  best.append(max(one_back + wheat[i], two_back + maize[i]))
+              return best[-1] if best else 0
         `,
       ],
       wrong: [
         {
-          why: "Sets `cost[1]` to the toll of stop 1 alone, as if the trip could start there.",
+          why: "Reads `best[i - 2]` in year 1, which is `best[-1]`, the cell of year 0, so maize follows a crop.",
           code: py`
-            def cheapest(tolls):
-                n = len(tolls)
-                cost = [0] * n
-                cost[0] = tolls[0]
-                if n > 1:
-                    cost[1] = tolls[1]
-                for i in range(2, n):
-                    cost[i] = tolls[i] + min(cost[i - 1], cost[i - 2])
-                return cost[-1]
+            def best_harvest(wheat, maize):
+                best = []
+                for i in range(len(wheat)):
+                    if i == 0:
+                        best.append(max(wheat[0], maize[0]))
+                    else:
+                        best.append(max(best[i - 1] + wheat[i], best[i - 2] + maize[i]))
+                return best[-1] if best else 0
           `,
         },
         {
-          why: "Fills the table from the back, so each cell reads cells that are still 0.",
+          why: "Starts year 0 with wheat only, though the field was bare before it and maize could grow.",
           code: py`
-            def cheapest(tolls):
-                n = len(tolls)
-                cost = [0] * n
-                cost[0] = tolls[0]
-                if n > 1:
-                    cost[1] = tolls[0] + tolls[1]
-                for i in range(n - 1, 1, -1):
-                    cost[i] = tolls[i] + min(cost[i - 1], cost[i - 2])
-                return cost[-1]
+            def best_harvest(wheat, maize):
+                n = len(wheat)
+                best = [0] * (n + 1)
+                for i in range(1, n + 1):
+                    if i == 1:
+                        best[i] = wheat[0]
+                    else:
+                        best[i] = max(best[i - 1] + wheat[i - 1], best[i - 2] + maize[i - 1])
+                return best[n]
           `,
         },
         {
-          why: "Reads only the stop before, so it never skips a stop and pays every toll.",
+          why: "Takes the better crop of each year on its own and forgets the bare year before maize.",
           code: py`
-            def cheapest(tolls):
-                n = len(tolls)
-                cost = [0] * n
-                cost[0] = tolls[0]
-                for i in range(1, n):
-                    cost[i] = tolls[i] + cost[i - 1]
-                return cost[-1]
+            def best_harvest(wheat, maize):
+                best = [0]
+                for w, m in zip(wheat, maize):
+                    best.append(best[-1] + max(w, m))
+                return best[-1]
+          `,
+        },
+        {
+          why: "Fills the table from the last year back, so each cell reads cells that are still 0.",
+          code: py`
+            def best_harvest(wheat, maize):
+                n = len(wheat)
+                best = [0] * (n + 1)
+                for i in range(n, 0, -1):
+                    before = best[i - 2] if i >= 2 else 0
+                    best[i] = max(best[i - 1] + wheat[i - 1], before + maize[i - 1])
+                return best[n]
+          `,
+        },
+        {
+          why: "Recurses, so the 3,000 years raise `RecursionError`.",
+          code: py`
+            def best_harvest(wheat, maize):
+                memo = {}
+
+                def best(i):
+                    if i < 0:
+                        return 0
+                    if i not in memo:
+                        memo[i] = max(best(i - 1) + wheat[i], best(i - 2) + maize[i])
+                    return memo[i]
+
+                return best(len(wheat) - 1)
           `,
         },
       ],
@@ -489,51 +510,51 @@ export default {
     {
       id: "stale-memo",
       type: "predict",
-      title: "A memo that outlives its input",
+      title: "Posting parcels at two prices",
       subskills: ["memo-and-table"],
       prompt: [
-        "`cost(i, tolls)` is the least paid from stop 0 to stop i: moves of 1 or 2 stops, paying every stop stood on. The memo is a module-level dictionary.",
+        "Parcels are posted one at a time for `single` each, or in crates of three for `crate` each. `cheapest(i, single, crate)` should return the least it costs to post i parcels.",
         "Give the output without running the code.",
       ],
       program: py`
         memo = {}
 
 
-        def cost(i, tolls):
-            if i == 0:
-                return tolls[0]
-            if i == 1:
-                return tolls[0] + tolls[1]
+        def cheapest(i, single, crate):
+            if i < 3:
+                return i * single
             if i not in memo:
-                memo[i] = tolls[i] + min(cost(i - 1, tolls), cost(i - 2, tolls))
+                one = cheapest(i - 1, single, crate) + single
+                three = cheapest(i - 3, single, crate) + crate
+                memo[i] = min(one, three)
             return memo[i]
 
 
-        print(cost(4, [2, 7, 1, 4, 3]))
-        print(cost(4, [9, 9, 9, 9, 9]))
+        print(cheapest(6, 4, 9))
+        print(cheapest(7, 2, 9))
       `,
-      expected: { kind: "prints", stdout: "6\n6\n" },
+      expected: { kind: "prints", stdout: "18\n20\n" },
       explanation: [
-        "The first call is right: stops 0, 2 and 4 cost 2 + 1 + 3.",
-        "The second call finds `memo[4]` already there, from the other road, and returns it without looking at the new tolls. The right answer is 27, stops 0, 2 and 4 at 9 each.",
-        "The answer depends on `i` and on `tolls`, but the memo is keyed on `i` alone and lives across calls. Create the memo inside each top-level call, or clear it between inputs.",
+        "The first call is right: two crates at 9 each. It leaves the costs of 3 to 6 parcels in `memo`, at the first call's prices.",
+        "The second call computes only `memo[7]`. It finds 18 for 6 parcels and 13 for 4, both at the old price of 4 a parcel, and takes the smaller of 18 + 2 and 13 + 9. The right answer is 14, seven parcels at 2 each.",
+        "The answer depends on `i`, `single` and `crate`, but the memo is keyed on `i` alone and lives across calls. Make a new memo for each top-level call, or put the prices in the key.",
       ],
       followUps: [
         {
-          question: "Change line 15 so that the second answer is right.",
+          question: "Change one line so that both answers are right.",
           line: 15,
-          replacement: "memo.clear()\nprint(cost(4, [9, 9, 9, 9, 9]))",
-          expected: { kind: "prints", stdout: "6\n27\n" },
+          replacement: "memo.clear()\nprint(cheapest(7, 2, 9))",
+          expected: { kind: "prints", stdout: "18\n14\n" },
         },
       ],
     },
     {
       id: "rolling-tolls",
       type: "trace",
-      title: "Cheapest tolls with two variables",
+      title: "The cheapest way down a toll road",
       subskills: ["rolling-variables"],
       prompt: [
-        "On a toll road (start on stop 0, move 1 or 2 stops at a time, pay every stop stood on), the table is replaced by two variables: `two_back` and `one_back` hold the cheapest cost to stand on the stop two back and one back. `tolls[2:]` is every toll from index 2 on.",
+        "A road has toll stops in a row. You start on stop 0, every move goes forward 1 or 2 stops, and you finish on the last stop. You pay the toll of every stop you stand on, the first and the last included. `cheapest_rolled(tolls)` returns the least you can pay. `tolls[2:]` is every toll from index 2 on.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:stateful",
@@ -550,7 +571,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `(two_back, one_back)` after each turn of the loop?",
+          question: "List `(two_back, one_back)` after each turn of the loop, one tuple per turn.",
+          format: "[(two_back, one_back), ...]",
           answer: "`(6, 11)`, `(11, 8)`, `(8, 16)`, `(16, 11)` and `(11, 15)`.",
           check: {
             kind: "value",
@@ -572,13 +594,14 @@ export default {
         },
         {
           question:
-            "Line 5 is split into `two_back = one_back` and then `one_back = t + min(one_back, two_back)`. What goes wrong?",
+            "Suppose a move could also go forward 3 stops. How many variables would the loop need, and what would line 5 become?",
           answer:
-            "`two_back` is overwritten before it is read, so the minimum compares `one_back` with itself, and the option of skipping a stop is lost. The single tuple assignment works out every value on the right from the old values first.",
+            "Three, because each cost would read the three costs before it: `three_back, two_back, one_back = two_back, one_back, t + min(one_back, two_back, three_back)`.",
           check: { kind: "judged" },
         },
         {
-          question: "What do you gain and what do you lose compared with a full table?",
+          question:
+            "Another version keeps a list with the cheapest cost to stand on every stop. What does using two variables gain, and what does it lose?",
           answer:
             "Space drops from O(n) to O(1), and time stays O(n). The table is gone, so you cannot walk back through it to recover which stops the cheapest route used.",
           check: { kind: "judged" },
@@ -588,10 +611,10 @@ export default {
     {
       id: "rolling-bug",
       type: "predict",
-      title: "Two-colour tilings with the update split",
+      title: "Counting two-colour tilings",
       subskills: ["rolling-variables"],
       prompt: [
-        "A strip is tiled with grey squares of length 1 and with bars of length 2 that come in red or blue. The number of tilings of length i is the number for i - 1 plus twice the number for i - 2, and lengths 0 and 1 have one tiling each. The program should print the number for length 6, keeping two variables.",
+        "A strip is tiled with grey squares of length 1 and with bars of length 2 that come in red or blue. The number of tilings of length i is the number for i - 1 plus twice the number for i - 2, and lengths 0 and 1 have one tiling each. The program should print the number for length 6.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -613,7 +636,7 @@ export default {
       title: "A toll table filled from the back",
       subskills: ["define-state", "base-cases"],
       prompt: [
-        "A toll road: start on stop 0, moves of 1 or 2 stops, finish on the last stop, pay every stop stood on. This version fills its table from the far end.",
+        "A road has toll stops in a row. You start on stop 0, every move goes forward 1 or 2 stops, and you finish on the last stop, paying the toll of every stop you stand on. `cheapest_from(tolls)` returns its whole table, which it fills from the far end.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:stateful",
@@ -637,9 +660,16 @@ export default {
           check: { kind: "stdout", expected: "[16, 14, 14, 11, 10, 2]\n" },
         },
         {
-          question: "`rest[2]` reads two later cells. What is `rest[2]`?",
-          answer: "`rest[3]` and `rest[4]`, 11 and 10, so 4 + 10, which is 14.",
-          check: { kind: "value", expr: "rest[2]", expected: "14", at: { line: 8 } },
+          question:
+            "When `rest[1]` is set, which cell does the `min` on line 7 pick? Give its index.",
+          answer:
+            "3: `rest[3]` is 11 and `rest[2]` is 14, so from stop 1 it is cheaper to skip stop 2.",
+          check: {
+            kind: "value",
+            expr: "i + 1 if rest[i + 1] < rest[i + 2] else i + 2",
+            expected: "3",
+            at: { line: 7, when: "i == 1" },
+          },
         },
         {
           question: "In one sentence, what does `rest[i]` mean?",
@@ -648,10 +678,14 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question:
-            "Which cell answers the whole question, and why are the base cases at the end of the list?",
+          question: "Which cell holds the least you can pay for the whole trip?",
+          answer: "`rest[0]`, because the trip starts on stop 0.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "Why are the two base cases at the end of the list and not at the front?",
           answer:
-            "`rest[0]`, because the trip starts on stop 0. The base cases are the last two stops, because they are the ones whose cost needs no later cell: the last stop alone, and the stop before it, which must step onto the last.",
+            "Each cell reads the two cells after it, and the last two stops are the ones that need no such cells: the last stop alone, and the stop before it, which can only step onto the last.",
           check: { kind: "judged" },
         },
         {

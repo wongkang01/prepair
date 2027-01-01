@@ -303,12 +303,13 @@ export default {
           },
           {
             prompt:
-              "What `balance` should be after both, in any order that does not overlap. Write `none` for both local values.",
-            cells: { balance: "470", a: "not used", b: "not used" },
-            calc: { balance: "500 + 40 - 70" },
+              "Start again from 500, and let A finish all three of its steps before B reads. Give the values once B has written.",
+            cells: { balance: "470", a: "540", b: "470" },
+            calc: { balance: "500 + 40 - 70", a: "500 + 40", b: "500 + 40 - 70" },
           },
           {
-            prompt: "Swap the last two writes: A writes after B. What is `balance` at the end?",
+            prompt:
+              "Go back to the first order, but let B write before A does. Give the values once A has written.",
             cells: { balance: "540", a: "540", b: "430" },
             calc: { balance: "500 + 40", a: "500 + 40", b: "500 - 70" },
           },
@@ -321,7 +322,7 @@ export default {
       title: "Two threads each add 1, 100 times",
       subskills: ["read-add-write", "race"],
       prompt: [
-        "A shared counter starts at 0. Two threads each run `counter += 1` 100 times, with no lock. Each `+=` is a read, an add and a write, and the scheduler may switch threads between any two steps.",
+        "A shared counter starts at 0. Two threads each run `counter += 1` 100 times, with no lock. The scheduler may switch threads at any point, also in the middle of a `+=`.",
         "Answer each question, and give a schedule or a reason.",
       ],
       table: {
@@ -386,10 +387,10 @@ export default {
     {
       id: "barrier-proof",
       type: "predict",
-      title: "A lost update you can run",
+      title: "Two deposits and a barrier",
       subskills: ["read-add-write", "lock"],
       prompt: [
-        "`threading.Barrier(2)` makes each thread that calls `wait()` stop until two threads have called it; then both go on. Here it forces both reads to happen before either write.",
+        "`threading.Barrier(2)` makes each thread that calls `wait()` stop until two threads have called it; then both go on.",
         "```python\nimport threading\n\nbalance = 100\ngate = threading.Barrier(2)\n\ndef deposit(amount):\n    global balance\n    seen = balance\n    gate.wait()\n    balance = seen + amount\n\na = threading.Thread(target=deposit, args=(30,))\nb = threading.Thread(target=deposit, args=(30,))\na.start()\nb.start()\na.join()\nb.join()\nprint(balance)\n```",
         "Answer each question.",
       ],
@@ -416,7 +417,7 @@ export default {
             },
           },
           {
-            prompt: "Change line 13 to pass 50 instead of 30. Which values can it print?",
+            prompt: "Change line 13 to pass 50 instead of 30. Give every value that it can print.",
             cells: {
               answer: "130 or 150",
               why: "Both still read 100. Whichever thread writes last wins, and that order is up to the scheduler. It never prints 180.",
@@ -508,8 +509,8 @@ export default {
       title: "Mark the critical section",
       subskills: ["critical-section"],
       prompt: [
-        "Each function runs in many threads at once. `last`, `tags`, and the two accounts are shared by every thread.",
-        "Give the lines that form the critical section, and say why the boundary sits where it does.",
+        "Each function runs in many threads at once. `last`, `tags` and the two accounts are shared by every thread. Other threads add up the balances of all the accounts from time to time. An order's `id` never changes.",
+        "Give the lines that form the critical section, or say that there is none, and say why it is those lines.",
       ],
       table: {
         promptLabel: "Function",
@@ -523,7 +524,7 @@ export default {
               "```python\ndef next_id():\n    global last\n    last += 1\n    return last\n```",
             cells: {
               section: "`last += 1` and `return last`, together.",
-              why: "The return reads `last` again. Another thread can add one in between, so two callers can both get the same ID. Copy `last` into a local inside the lock and return the local.",
+              why: "The return reads `last` again. Another thread can add one in between, so two callers can both get the same ID.",
             },
           },
           {
@@ -547,7 +548,7 @@ export default {
               '```python\ndef label(order):\n    text = f"Order {order.id}"\n    return text.upper()\n```',
             cells: {
               section: "None.",
-              why: "It reads only its argument and writes only a local, so there is nothing shared to protect, as long as no other thread changes `order.id`.",
+              why: "It reads a value that never changes and writes only a local, so there is nothing to protect.",
             },
           },
         ],
@@ -559,10 +560,11 @@ export default {
       title: "The smallest correct locked block",
       subskills: ["critical-section", "lock"],
       prompt: [
-        "`record_sale` runs in many threads at once, one per sale. `shop` is shared by all of them, and `shop.lock` is a `threading.Lock`. The invariant is that `shop.total` is always the sum of the prices in `shop.sales`.",
+        "`record_sale` runs in many threads at once, one per sale. `shop` is shared by all of them, and `shop.lock` is a `threading.Lock`. A refund, in another function, takes the same lock, removes a sale and lowers the total.",
+        "Two things must hold whenever the lock is free: `shop.total` is the sum of the prices in `shop.sales`, and `shop.target_hit` is true if the total has ever reached the target.",
         '```python\ndef record_sale(shop, item, price):\n    receipt = render_receipt(item, price)\n    email(shop.owner, receipt)\n    shop.total += price\n    shop.sales.append((item, price))\n    if shop.total >= shop.target:\n        shop.target_hit = True\n    write_log(f"sold {item}")\n```',
         "`render_receipt` takes 30 ms and touches only its arguments. `email` takes 200 ms over the network. `write_log` appends a line to a file that handles its own locking.",
-        "For each line, say whether it goes inside `with shop.lock:`, and why.",
+        "Put one `with shop.lock:` block in the function, as small as it can be. For each line, say whether it goes inside, and why.",
       ],
       answer: {
         promptLabel: "Line",
@@ -601,7 +603,7 @@ export default {
             prompt: "6 and 7: the target check and `shop.target_hit = True`",
             cells: {
               inside: "Yes",
-              why: "The check reads the total that line 4 just wrote. Outside the lock it could read a total another sale has changed since.",
+              why: "The check has to see the total that line 4 just wrote. Outside the lock, a refund could lower the total first, and the target would be missed.",
             },
           },
           {
@@ -611,9 +613,8 @@ export default {
         ],
       },
       markingNotes: [
-        "The answer is one `with shop.lock:` block around lines 4 to 7. Two separate blocks, one for line 4 and one for line 5, fail the invariant row: a reader can run between them.",
-        "Wrapping the whole function is correct but fails the brief, which asks for the smallest correct section; the player should name the cost, about 230 ms of waiting per sale.",
-        "The app marks lines 6 and 7 outside the lock wrong. Their reason earns half if the player argues that a late `target_hit` is harmless here, and names the race that remains.",
+        "The answer is one block around lines 4 to 7. With one block for line 4 and another for line 5, a thread that runs between them sees a total that does not match the sales.",
+        "A lock around the whole function keeps the data right too, but it is not the smallest: each sale would then hold up the next for about 230 ms.",
       ],
     },
     {
@@ -687,29 +688,31 @@ export default {
       subskills: ["rare"],
       prompt: [
         "A request handler reads a shared counter and writes it back 0.1 ms later. Use this rough model: at `r` requests a second, the chance that another request reads during one request's 0.1 ms window is `r × 0.0001`, so lost updates per second are about `r × r × 0.0001`.",
-        "Work out each value, and say what it means.",
+        "For each row, work out the value, then answer the question after it.",
       ],
       table: {
-        promptLabel: "Setting",
+        promptLabel: "Value, then a question",
         columns: [
           { id: "value", label: "Value", marking: "exact" },
-          { id: "meaning", label: "What it means", marking: "judged" },
+          { id: "meaning", label: "Answer to the question", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Lost updates per second in a unit test that sends one request at a time",
+            prompt:
+              "Lost updates per second in a unit test that sends one request at a time. Would running the test for a week find the bug?",
             cells: {
               value: "0",
-              meaning: "With no overlap there is no race to see, however long the test runs.",
+              meaning: "No. The requests never overlap, however long the test runs.",
             },
             accept: { value: ["None"] },
             calc: { value: "0" },
           },
           {
-            prompt: "Lost updates per second on a staging server at 2 requests a second",
+            prompt:
+              "Lost updates per second on a staging server at 2 requests a second. About how long is it from one lost update to the next?",
             cells: {
               value: "0.0004",
-              meaning: "About one every 2,500 seconds, roughly 42 minutes of steady traffic.",
+              meaning: "2,500 seconds, or about 42 minutes",
             },
             calc: {
               value: "2 * 2 * 0.0001",
@@ -717,15 +720,17 @@ export default {
             },
           },
           {
-            prompt: "Lost updates per second in production at 1,000 requests a second",
+            prompt:
+              "Lost updates per second in production at 1,000 requests a second. What share of the updates is that?",
             cells: {
               value: "100",
-              meaning: "The counter is wrong all day.",
+              meaning: "10 percent",
             },
-            calc: { value: "1000 * 1000 * 0.0001" },
+            calc: { value: "1000 * 1000 * 0.0001", meaning: "1000 * 1000 * 0.0001 / 1000 * 100" },
           },
           {
-            prompt: "How many times more often it happens in production than on staging",
+            prompt:
+              "How many times more often it happens in production than on staging. Why is that so much more than the difference in traffic?",
             cells: {
               value: "250,000",
               meaning:
@@ -738,11 +743,10 @@ export default {
           },
           {
             prompt:
-              "Lost updates per second in production after a faster machine halves the window",
+              "Lost updates per second in production after a faster machine halves the window. Has the new machine fixed the race?",
             cells: {
               value: "50",
-              meaning:
-                "Fewer, but not zero. A faster machine shrinks the window; it cannot close it.",
+              meaning: "No. The window is shorter, but a second read can still fall inside it.",
             },
             calc: { value: "1000 * 1000 * 0.0001 / 2" },
           },
@@ -759,7 +763,7 @@ export default {
         "CPython 3.9: 1,552,137, 1,000,000, 1,218,862, 1,315,694, 1,233,873.",
         "CPython 3.14: 2,000,000 on all five runs.",
         "CPython 3.14 free-threaded, which has no global interpreter lock: 2,000,000, 991,333, 911,045, 1,002,448, 1,076,697.",
-        "Answer each question.",
+        "Answer each question, and say why.",
       ],
       table: {
         promptLabel: "Question",
@@ -1245,26 +1249,26 @@ export default {
       {
         id: "which-is-a-race",
         subskill: "race",
-        question: "Which of these is a race condition?",
+        question: "Which of these programs has a race condition?",
         options: [
           {
+            correct: false,
+            text: "Two threads each total their own half of a list, and either one may finish first",
+            wrongIdea: "Any difference in timing is a race, even when the result is the same.",
+          },
+          {
+            correct: false,
+            text: "Two threads look up prices in one shared dict that nobody changes",
+            wrongIdea: "Two threads that read the same data at once must be racing.",
+          },
+          {
             correct: true,
-            text: "Two threads update a shared total, and the total depends on which thread the scheduler runs first",
+            text: "Two threads each check that a name is free and then claim it in a shared dict",
           },
           {
             correct: false,
-            text: "A bug that breaks every run as soon as two threads start",
-            wrongIdea: "A race shows up on every run.",
-          },
-          {
-            correct: false,
-            text: "Any program that starts more than one thread",
-            wrongIdea: "Running threads is itself the race.",
-          },
-          {
-            correct: false,
-            text: "A slow function that a faster machine would fix",
-            wrongIdea: "A faster machine removes a race.",
+            text: "Two threads run one function with a mistake in it, and both totals come out wrong",
+            wrongIdea: "Any wrong result in a program with threads is a race.",
           },
         ],
       },
@@ -1272,26 +1276,23 @@ export default {
         id: "one-in-a-thousand",
         subskill: "race",
         question:
-          "A test passes 999 times in 1,000 and fails once with a wrong total. Two threads update that total. What is the most likely cause?",
+          "Two threads add whole numbers to a shared total, with no lock. A test waits for both threads and then checks the total. It passes 999 times in 1,000, and once the total is too low. What is the most likely cause?",
         options: [
           {
             correct: false,
-            text: "Not a race: a race would fail on every run",
-            wrongIdea: "A race shows up on every run.",
+            text: "One thread was paused for so long that its last additions were skipped",
+            wrongIdea: "The scheduler drops the work of a thread that it pauses.",
           },
+          { correct: true, text: "One thread wrote back a sum that it had made from an old total" },
           {
-            correct: true,
-            text: "A race: the total depends on how the two threads happened to interleave",
+            correct: false,
+            text: "Both threads wrote at the same instant, and the stored number was damaged",
+            wrongIdea: "A race needs two writes at the same instant, which leave a broken value.",
           },
           {
             correct: false,
-            text: "A slow test machine; on a faster one it will always pass",
-            wrongIdea: "A faster machine removes a race.",
-          },
-          {
-            correct: false,
-            text: "Not a race, because `total += amount` is a single step",
-            wrongIdea: "`x += 1` is a single step.",
+            text: "The threads ran in the other order, and added the numbers the other way round",
+            wrongIdea: "Running the threads in another order is enough to change a sum.",
           },
         ],
       },
@@ -1346,41 +1347,37 @@ export default {
         id: "forty-five-each",
         subskill: "read-add-write",
         question:
-          "Two threads each run `n += 1` 45 times on a shared `n` that starts at 0, with no lock. Which final value can never happen?",
+          "A shared `n` starts at 0. Thread A runs `n += 1` 45 times, and thread B runs it once, with no lock. What is the smallest value that `n` can end with?",
         options: [
           {
             correct: false,
-            text: "2",
-            wrongIdea: "A lost update can lose at most one increment per thread.",
+            text: "0",
+            wrongIdea: "A lost update can undo every write, even the last one.",
           },
+          { correct: false, text: "45", wrongIdea: "A lost update loses at most one addition." },
+          { correct: true, text: "1" },
           {
             correct: false,
             text: "46",
-            wrongIdea: "`x += 1` is a single step.",
+            wrongIdea: "Each `n += 1` is a single step, so nothing is lost.",
           },
-          {
-            correct: false,
-            text: "90",
-            wrongIdea: "A race shows up on every run.",
-          },
-          { correct: true, text: "91" },
         ],
       },
       {
         id: "reserve-section",
         subskill: "critical-section",
         question:
-          "`def reserve(room): if room.free: room.free = False; room.guest = me`. Which lines form the critical section?",
+          "Many threads call `reserve(room)`. It checks that `room.free` is true, then sets `room.free = False`, then sets `room.guest` to the caller. Which steps form the critical section?",
         options: [
           {
             correct: false,
-            text: "Only `room.free = False`, the line that writes the flag",
+            text: "Only `room.free = False`, the step that writes the flag",
             wrongIdea: "Only the line that writes needs protecting.",
           },
           { correct: true, text: "The check of `room.free` and both writes, together" },
           {
             correct: false,
-            text: "None, because each line is a single step",
+            text: "None, because each step is a single line of Python",
             wrongIdea: "`x += 1` is a single step.",
           },
           {
@@ -1394,106 +1391,52 @@ export default {
         id: "slow-call-outside",
         subskill: "critical-section",
         question:
-          "A function updates a shared total and then sends a confirmation message that takes 150 ms. Why should the message stay outside the critical section?",
+          "`finish_game` holds one lock while it adds to a shared total and then sends a message that takes 125 ms. Ten threads run it as fast as they can. About how many games finish each second?",
         options: [
           {
+            correct: false,
+            text: "80, because the ten threads send their messages side by side",
+            wrongIdea:
+              "A lock holds up only the lines that touch shared data, not the rest of its block.",
+          },
+          {
             correct: true,
-            text: "It touches nothing shared, and inside the lock it would make every other update wait 150 ms",
+            text: "8, because no thread can start until the one before it has sent",
           },
           {
             correct: false,
-            text: "It should go inside: the bigger the locked block, the safer the code",
-            wrongIdea: "A larger locked region is always safer.",
+            text: "10, because each of the threads gets one turn with the lock",
+            wrongIdea: "A lock hands out its turns at a fixed rate, whatever the block does.",
           },
           {
             correct: false,
-            text: "It does not matter, because a fast machine makes the wait vanish",
-            wrongIdea: "A faster machine removes a race.",
-          },
-          {
-            correct: false,
-            text: "Because sending a message is a single step",
-            wrongIdea: "`x += 1` is a single step.",
+            text: "Thousands, because adding to a total takes next to no time",
+            wrongIdea: "The cost of a locked block is the cost of its shared update.",
           },
         ],
       },
       {
         id: "lock-promise",
         subskill: "lock",
-        question: "What does `with lock:` around `balance += amount` guarantee?",
-        options: [
-          {
-            correct: true,
-            text: "Only one thread at a time runs that block, so no update made through it is lost",
-          },
-          {
-            correct: false,
-            text: "Nothing that a faster processor would not also give",
-            wrongIdea: "A faster machine removes a race.",
-          },
-          {
-            correct: false,
-            text: "That threads run the block in the order they reached it",
-            wrongIdea: "A lock hands out turns first come, first served.",
-          },
-          {
-            correct: false,
-            text: "That any other code which writes `balance` without the lock is blocked too",
-            wrongIdea: "A lock protects data rather than code that asks for it.",
-          },
-        ],
-      },
-      {
-        id: "remove-the-lock",
-        subskill: "lock",
         question:
-          'A developer removes a lock because "the new servers are twice as fast, so the window is gone". What happens?',
+          "Every function that changes `balance` does so inside `with lock:`. `print_statement` reads `balance` twice and does not take the lock. What can happen?",
         options: [
+          { correct: true, text: "It can print two different balances on one statement" },
           {
             correct: false,
-            text: "Nothing: a faster machine removes the race",
-            wrongIdea: "A faster machine removes a race.",
-          },
-          {
-            correct: true,
-            text: "The race comes back: a shorter window still lets two threads interleave inside it",
+            text: "It can make one of the updates to `balance` get lost",
+            wrongIdea:
+              "Any access without the lock can lose an update, even one that never writes.",
           },
           {
             correct: false,
-            text: "The bug will show on every run from now on",
-            wrongIdea: "A race shows up on every run.",
+            text: "It can be held up until the thread with the lock has finished",
+            wrongIdea: "A lock also holds back code that never asks for it.",
           },
           {
             correct: false,
-            text: "Nothing, because the update is a single step",
-            wrongIdea: "`x += 1` is a single step.",
-          },
-        ],
-      },
-      {
-        id: "passed-ci",
-        subskill: "rare",
-        question:
-          "A lost update never failed in continuous integration, which sends one request at a time. Why not?",
-        options: [
-          {
-            correct: false,
-            text: "It cannot be a race, since races fail on every run",
-            wrongIdea: "A race shows up on every run.",
-          },
-          {
-            correct: true,
-            text: "With one request at a time, no second thread was ever between the read and the write",
-          },
-          {
-            correct: false,
-            text: "The CI machines are fast, and speed removes races",
-            wrongIdea: "A faster machine removes a race.",
-          },
-          {
-            correct: false,
-            text: "`+=` is a single step inside tests",
-            wrongIdea: "`x += 1` is a single step.",
+            text: "It is safe, because the writers' lock covers every use of `balance`",
+            wrongIdea: "A lock protects data rather than the code that asks for it.",
           },
         ],
       },
@@ -1504,22 +1447,22 @@ export default {
         options: [
           {
             correct: false,
-            text: "Run the request once: a race shows on every run",
-            wrongIdea: "A race shows up on every run.",
+            text: "One thread adds to the counter 320,000 times, and the test checks the total",
+            wrongIdea: "Enough repeats expose a race, even when nothing overlaps.",
           },
           {
             correct: false,
-            text: "Run it once on the fastest machine available",
-            wrongIdea: "A faster machine removes a race.",
+            text: "64 threads each add to a counter of their own, and the test adds the counters up",
+            wrongIdea: "Many threads are enough, whether or not they share the data.",
+          },
+          {
+            correct: false,
+            text: "64 threads start one at a time, each after the last has ended, and the test checks the total",
+            wrongIdea: "Starting many threads is enough, whether or not they overlap.",
           },
           {
             correct: true,
-            text: "Many threads hammer the one counter many times, and the test checks the total",
-          },
-          {
-            correct: false,
-            text: "Add print statements around the update and read the log",
-            wrongIdea: "Watching a race does not change its timing.",
+            text: "64 threads all add to the counter 5,000 times at once, and the test checks the total",
           },
         ],
       },
@@ -1531,13 +1474,13 @@ export default {
           {
             id: "steps",
             label: "Steps",
-            asks: "Each operation as read, compute or write, one line per step, with the thread that runs it.",
+            asks: "Each operation as read, compute or write, one line per step, with the thread or request that runs it.",
             subskills: ["read-add-write"],
           },
           {
             id: "values",
             label: "Values",
-            asks: "The shared value and each thread's local value after every step.",
+            asks: "The shared value, and the value that each thread or request holds, after every step.",
             subskills: ["read-add-write", "race"],
           },
           {
@@ -1582,35 +1525,41 @@ export default {
       {
         id: "two-deposits",
         form: "interleaving",
-        prompt: "Show the interleaving of two deposits that loses one of them.",
+        prompt:
+          "An account holds £310. One thread deposits £25 and another deposits £60. Show an interleaving that loses the £25. Then say what you would change in its order to lose the £60 instead, and give the balance that leaves.",
         judgeLooksFor: [
-          "Each deposit split into a read, an add and a write.",
-          "Both reads before either write.",
-          "The final balance and the balance there should have been, with numbers.",
-          "The read, add and write of each deposit as the critical section, under one lock.",
+          "Each deposit split into a read, an add and a write, with both reads before either write.",
+          "The £60 deposit writes last, so the balance ends at £370.",
+          "The £25 is lost, and the balance should have been £395.",
+          "With the two writes swapped, the £60 is lost and the balance ends at £335.",
+          "The read, add and write of each deposit as the critical section, under one lock that both threads take.",
         ],
       },
       {
         id: "lock-a-function",
         form: "add-a-lock",
         prompt:
-          'Add a lock to this function and explain why a larger locked region would be worse.\n\n```python\ndef add_points(board, player, points):\n    message = f"{player} scored {points}"\n    board.scores[player] = board.scores.get(player, 0) + points\n    board.updated += 1\n    notify_followers(player, message)\n```\n\n`board` is shared by every thread, `board.lock` is a `threading.Lock`, and `notify_followers` sends messages over the network.',
+          'Add a lock to this function and explain why a larger locked region would be worse.\n\n```python\ndef add_points(board, player, points):\n    board.scores[player] = board.scores.get(player, 0) + points\n    board.updated += 1\n    message = f"{player} is on {board.scores[player]} points"\n    notify_followers(player, message)\n```\n\n`board` is shared by every thread, `board.lock` is a `threading.Lock`, and `notify_followers` sends messages over the network. The message must give the score that this call produced. You may add lines.',
         judgeLooksFor: [
-          "One `with board.lock:` block around the two lines that change `board`.",
-          "Building `message` and calling `notify_followers` stay outside.",
-          "The lock excludes only code that takes the same lock.",
-          "A larger region makes every scorer wait for the network call, which cuts throughput.",
+          "One `with board.lock:` block that holds the two lines that change `board`.",
+          "The score for the message is read inside the same block, by building the message there or by copying the score into a local.",
+          "`notify_followers` is called outside the block.",
+          "What the lock promises: one thread at a time in any block that takes `board.lock`.",
+          "What it does not promise, such as stopping code that changes `board` without taking the lock.",
+          "A larger region would make every other scorer wait for the network call.",
         ],
       },
       {
         id: "two-web-requests",
         form: "interleaving",
         prompt:
-          "Show how two concurrent web requests updating the same database row can lose one of the updates.",
+          "A video's row in the database holds its number of `likes`, now 730. Two web requests, handled by two different servers, each add one like: each server reads the row, adds one in its own code and writes the number back. Show how one like can be lost, and give a fix that still works with more than one server.",
         judgeLooksFor: [
-          "Two requests each read the row, compute in application code, and write the row back.",
-          "Both reads come before either write, so one write is lost.",
-          "A fix inside the database, such as one update statement that computes the new value, or a transaction that locks the row.",
+          "Two requests each read the row, add one in the server's code, and write the row back.",
+          "Both reads of 730 come before either write, so both write 731.",
+          "One like is lost, and the row should hold 732.",
+          "The read, the add and the write as the critical section.",
+          "A fix that every server obeys, such as one `UPDATE` that adds to the stored value, a transaction that locks the row, or a write that succeeds only if the value has not changed.",
         ],
       },
     ],

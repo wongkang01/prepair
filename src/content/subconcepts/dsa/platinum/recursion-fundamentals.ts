@@ -119,7 +119,7 @@ export default {
         statement:
           "Trust the recursive call to solve the smaller input and write only the combining step.",
         opening:
-          '"`spaced(word)` puts one space between every two letters of a word. Assume `spaced(word[1:])` already works. What do you write for the rest?"',
+          '"`spaced(word)` puts one space between each letter of a word and the next, so the word cat becomes c a t. Assume `spaced(word[1:])` already works. What do you write for the rest?"',
         level4:
           '"I trust spaced(word[1:]) to return the rest of the word already spaced, so the combining step is word[0] plus a space plus that. The base case is a word of length 0 or 1, returned unchanged; with only the empty word as the base case, the last letter would get a space after it. Each call slices the word, which copies it, so the total is O(n squared) time and n frames deep. `" ".join(word)` does the same in one O(n) pass, so in real code I would use that."',
         belowLevel4:
@@ -174,6 +174,7 @@ export default {
         },
         {
           question: "When the base case is reached, how many calls to `total` are active?",
+          format: "Count, a whole number",
           answer: "Four.",
           check: {
             kind: "value",
@@ -183,9 +184,14 @@ export default {
           },
         },
         {
-          question: "Which frame is the first to get a value for `rest`, and what is it?",
-          answer: "The frame with `i` equal to 2. It gets 0 from the base case.",
-          check: { kind: "value", expr: "(i, rest)", expected: "(2, 0)", at: { line: 5, hit: 1 } },
+          question: "What is `i` in the first frame that gets a value for `rest`?",
+          answer: "2: that frame made the base-case call, which returns first.",
+          check: { kind: "value", expr: "i", expected: "2", at: { line: 5, hit: 1 } },
+        },
+        {
+          question: "What value does `rest` get in that frame?",
+          answer: "0, from the base case.",
+          check: { kind: "value", expr: "rest", expected: "0", at: { line: 5, hit: 1 } },
         },
         {
           question: "What do the calls return from line 5, in the order they return?",
@@ -276,8 +282,8 @@ export default {
       title: "The base case of nest_depth",
       subskills: ["base-and-recursive"],
       prompt: [
-        "A nested list holds whole numbers and other nested lists, to any depth. `nest_depth(item)` is 0 for a number, and for a list it is one more than the deepest thing inside it: `[]` and `[5]` are 1 deep, and `[[5]]` is 2 deep.",
-        "The recursive case is written. Replace `pass` with the base case. `isinstance(item, int)` is True when `item` is a whole number.",
+        "A nested list holds whole numbers and other nested lists, to any depth. `nest_depth` says how many levels of list a nested list has: `[]` and `[5, 8]` have 1, `[[5], 8]` has 2, and `[5, [[8]]]` has 3.",
+        "The recursive case is written. Replace `pass` with the base case it needs, so that every nested list gets the right answer. `isinstance(x, int)` is True when `x` is a whole number.",
       ],
       starter: py`
         def nest_depth(item):
@@ -288,8 +294,8 @@ export default {
             return 1 + deepest
       `,
       tests: [
-        { call: "nest_depth(7)", expected: "0" },
         { call: "nest_depth([])", expected: "1" },
+        { call: "nest_depth([7, 2])", expected: "1" },
         { call: "nest_depth([1, [2, [3]], 4])", expected: "3" },
         { call: "nest_depth([[], [[]]])", expected: "3" },
         { call: "nest_depth([[[[9]]]])", expected: "4" },
@@ -316,7 +322,7 @@ export default {
       ],
       wrong: [
         {
-          why: "Counts a number as one level, so every answer is one too large.",
+          why: "Counts a number as one level, so a list with a number at its deepest point comes out one too deep.",
           code: py`
             def nest_depth(item):
                 if isinstance(item, int):
@@ -423,7 +429,7 @@ export default {
     {
       id: "skips-the-base",
       type: "predict",
-      title: "A base case that can be jumped",
+      title: "steps_of_two on 6 and 7",
       subskills: ["base-and-recursive", "depth-and-limit"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -442,7 +448,8 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 2 so that the program prints `3`, then `4`.",
+          question:
+            "Change one line so that `steps_of_two(n)` returns n / 2, rounded up, for every whole number n from 0 up.",
           line: 2,
           replacement: "if n <= 0:",
           expected: { kind: "prints", stdout: "3\n4\n" },
@@ -452,7 +459,7 @@ export default {
     {
       id: "too-deep",
       type: "predict",
-      title: "A correct function on a large input",
+      title: "total_to on 500 and 5000",
       subskills: ["depth-and-limit"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -504,6 +511,7 @@ export default {
         },
         {
           question: "How many `bits` frames are on the stack at the deepest point of `bits(100)`?",
+          format: "Count, a whole number",
           answer: "7, one for each of 100, 50, 25, 12, 6, 3 and 1.",
           check: {
             kind: "value",
@@ -514,6 +522,7 @@ export default {
         },
         {
           question: "How many `bits` frames are on the stack at the deepest point of `bits(1000)`?",
+          format: "Count, a whole number",
           answer: "10, one for each of 1000, 500, 250, 125, 62, 31, 15, 7, 3 and 1.",
           check: {
             kind: "value",
@@ -529,16 +538,21 @@ export default {
         },
         {
           question:
-            "How deep does `bits(n)` go for n = 1,000,000, and what is the stack space in Big-O?",
+            "About how many frames deep does `bits(n)` go for n = 1,000,000, and how do you know without tracing it?",
           answer:
-            "20 frames, because n can be halved about 20 times before it drops below 2. The depth is about log2 n, so the stack space is O(log n).",
+            "About 20, because a million can be halved about 20 times before it drops below 2: 2 to the 20th is just over a million.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "How much stack space does `bits(n)` need, in Big-O?",
+          answer: "O(log n).",
           check: { kind: "judged" },
         },
         {
           question:
-            "Line 4 is changed to `return 1 + bits(n - 1)`. What happens to `bits(1000)` now?",
+            "Line 4 is changed to `return 1 + bits(n - 1)`. What happens when `bits(3000)` is called now, and why?",
           answer:
-            "It needs about 1,000 frames, one for every value from 1000 down to 1, which is past Python's default limit, so it raises `RecursionError`.",
+            "It raises `RecursionError`. It needs 3,000 frames, one for every value from 3000 down to 1, and Python's default limit is about 1,000.",
           check: { kind: "judged" },
         },
       ],
@@ -567,6 +581,7 @@ export default {
       checkpoints: [
         {
           question: "How many `weigh` frames are on the stack at the deepest point of the run?",
+          format: "Count, a whole number",
           answer: "Four: the whole list, `[4, [5]]`, `[5]`, and the call for the number 5.",
           check: {
             kind: "value",

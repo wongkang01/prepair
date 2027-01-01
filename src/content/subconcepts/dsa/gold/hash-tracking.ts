@@ -172,9 +172,10 @@ export default {
           check: { kind: "value", expr: "seen", expected: "{4, 7, 1}", at: { line: 5 } },
         },
         {
-          question: "Is the last element ever read?",
-          answer: "No, the function returns at index 3.",
-          check: { kind: "value", expr: "i", expected: "3", accept: ["False"], at: { line: 5 } },
+          question: "How many times does the check on line 4 run?",
+          answer:
+            "4: once for each index from 0 to 3. The function returns there and never reads the last element.",
+          check: { kind: "runs", line: 4, expected: 4 },
         },
       ],
     },
@@ -201,7 +202,7 @@ export default {
     {
       id: "add-before-check",
       type: "predict",
-      title: "has_dup with the add first",
+      title: "has_dup on two lists",
       subskills: ["check-before-add"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -314,7 +315,7 @@ export default {
     {
       id: "unique-in-order",
       type: "trace",
-      title: "unique_in_order and its cost",
+      title: "unique_in_order on five numbers",
       subskills: ["membership-cost", "set-limits"],
       prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:single-function",
@@ -335,14 +336,17 @@ export default {
           check: { kind: "stdout", expected: "[3, 1, 2]\n" },
         },
         {
-          question: "Which line makes this O(n squared)?",
-          answer: "`if x not in out`, because `out` is a list.",
+          question:
+            "Someone replaces the whole body with `return list(set(nums))`. What can that get wrong, and why?",
+          answer:
+            "The order of the result: a set does not keep the order in which values were added, so the list need not come out as `[3, 1, 2]`.",
           check: { kind: "judged" },
         },
         {
-          question: "How do you fix it and keep the output order?",
+          question:
+            "How would you make `unique_in_order` O(n) on average without changing what it returns?",
           answer:
-            "Keep a set beside the list: test `x not in seen`, then append to `out` and add to `seen`.",
+            "Keep a set beside the list: test `x not in seen`, which does not scan `out`, then append to `out` and add to `seen`.",
           check: { kind: "judged" },
         },
       ],
@@ -381,7 +385,7 @@ export default {
           },
         },
         {
-          question: "How many values does `seen` hold when 1 repeats?",
+          question: "How many values does `seen` hold when the loop ends?",
           answer: "Five.",
           check: { kind: "value", expr: "len(seen)", expected: "5", at: { line: 6 } },
         },
@@ -429,7 +433,7 @@ export default {
         },
         {
           question:
-            "With `earlier` as a set, how many membership tests run for n values that are all different?",
+            "With `earlier` as a set, how many membership tests run for n values that are all different, and what does the whole scan cost in Big-O, on average?",
           answer:
             "n, one per value (5 for this list). Each is O(1) on average, so the scan is O(n).",
           check: { kind: "judged" },
@@ -473,7 +477,8 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "Give each approach's time, and say when you would pick this one.",
+          question:
+            "Give the Big-O time of `has_repeat_sorted` and of a seen set, and say when you would pick `has_repeat_sorted`.",
           answer:
             "Sorting is O(n log n) and the seen set is O(n). Pick sorting when memory is tight and reordering the input is allowed.",
           check: { kind: "judged" },
@@ -503,7 +508,7 @@ export default {
       expected: { kind: "prints", stdout: "['kim', 'ola']\n3\n" },
       explanation: [
         "`again` holds every name seen at least twice, so `kim`, which appears three times, is in it too.",
-        "A set records only whether a name was seen. Telling two from three needs a count per name, a dictionary, which DSA-G2.2 covers.",
+        "A set records only whether a name was seen. Telling two from three needs a count per name, a dictionary, which Frequency Counting covers.",
       ],
     },
   ],

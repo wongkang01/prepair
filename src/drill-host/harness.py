@@ -701,6 +701,12 @@ def yes_or_no(text):
     return m.group(1) if m and not TAKEN_BACK.search(m.group(2)) else ""
 
 
+def class_name(text):
+    """The name in a type as Python prints it, `<class 'float'>`, else ""."""
+    m = re.fullmatch(r"<class '(?:\w+\.)*(\w+)'>", text)
+    return m.group(1) if m else ""
+
+
 def has_string(v):
     """Whether a value is or holds a string."""
     if isinstance(v, dict):
@@ -778,6 +784,8 @@ def mark_one(text, expected):
         forms.append(lone_number(text))
     if type(expected) is bool:
         forms.append(yes_or_no(text))
+    if isinstance(expected, str):
+        forms.append(class_name(text))
     if type(expected) in (list, tuple, set, dict):
         forms.append(lone_brackets(text))
     return best(
@@ -882,6 +890,39 @@ def mark_value(typed_text, expected):
     return best([mark_form(f, expected) for f in dict.fromkeys(forms) if f] or [NO_VALUE])
 
 
+def same_loosely(typed, expected, free):
+    """same_value, with the outer `free` levels of brackets being any: a list for a tuple."""
+    if free > 0 and isinstance(typed, (list, tuple)) and isinstance(expected, (list, tuple)):
+        return len(typed) == len(expected) and all(
+            same_loosely(t, e, free - 1) for t, e in zip(typed, expected)
+        )
+    return pyrun.same_value(typed, expected)
+
+
+def mark_free(typed_text, expected, free):
+    """mark_value where the outer `free` levels of brackets are the content's own way of holding
+    several values (items.ts freeBrackets): any brackets or none are right there, `[2, 2]` or
+    `2 2` for (2, 2), and inside them the value must be as Python has it."""
+    mark = mark_value(typed_text, expected)
+    if mark["ok"] or free < 1 or not isinstance(expected, (list, tuple)):
+        return mark
+    text = plain(typed_text)
+    try:
+        if same_loosely(parse_value(text, words=has_string(expected)), expected, free):
+            return OK
+    except ValueError:
+        pass
+    # One pair of brackets round the whole answer, if they are a pair: not `(1, 2), (3, 4)`.
+    if text[:1] in ("(", "[") and not top_level(text[:-1], lambda t, i: i > 0):
+        text = text[1:-1].strip()
+    for pieces in (split_top(text), split_top(text, re.compile(r"\s+"))):
+        if len(pieces) == len(expected) and all(
+            mark_free(p, e, free - 1)["ok"] for p, e in zip(pieces, expected)
+        ):
+            return OK
+    return mark
+
+
 # A call stack may also be written `module > run > lend`.
 STACK_SEPARATOR = re.compile(rf"{SEPARATOR.pattern}|\s*>\s*")
 
@@ -904,10 +945,10 @@ def mark_stack(typed_text, stacks):
     return True
 
 
-def mark_accepted(typed_text, value):
-    """mark_value against one of a check's `accept` entries. A word there is the answer in the
+def mark_accepted(typed_text, value, free):
+    """mark_free against one of a check's `accept` entries. A word there is the answer in the
     question's own terms, not a value the program holds, so its case does not count: `Elif`."""
-    mark = mark_value(typed_text, value)
+    mark = mark_free(typed_text, value, free)
     if not mark["ok"] and isinstance(value, str) and tidy(typed_text).lower() == value.lower():
         return OK
     return mark
@@ -921,8 +962,9 @@ def values_job(job):
     scope = {"__builtins__": PRISTINE, "math": math}
     for item in job["items"]:
         expected, *accept = [eval(e, scope) for e in [item["expected"], *item.get("accept", [])]]
-        marks = [mark_value(item["typed"], expected)]
-        marks += [mark_accepted(item["typed"], a) for a in accept]
+        free = item.get("freeBrackets", 0)
+        marks = [mark_free(item["typed"], expected, free)]
+        marks += [mark_accepted(item["typed"], a, free) for a in accept]
         stacks = [v for v in (expected, *accept) if is_stack(v)]
         if stacks and mark_stack(item["typed"], stacks):
             marks.append(OK)

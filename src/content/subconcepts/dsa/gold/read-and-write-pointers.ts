@@ -224,10 +224,10 @@ export default {
     {
       id: "beyond-write",
       type: "predict",
-      title: "What is left past w",
+      title: "keep_odd and odd_first",
       subskills: ["invariant", "read-write"],
       prompt: [
-        "Both functions put the odd numbers first, in order, and return how many there are. One copies, the other swaps.",
+        "Both functions put the odd numbers first, in order, and return how many there are.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -423,7 +423,7 @@ export default {
     {
       id: "advance-smaller",
       type: "predict",
-      title: "common with the wrong pointer moving",
+      title: "common on two sorted lists",
       subskills: ["two-sequences"],
       prompt: [
         "`common` is meant to return the values found in both sorted lists.",
@@ -444,18 +444,19 @@ export default {
                     i += 1
             return out
 
-        print(common([1, 4, 4, 9, 12], [2, 4, 9, 10, 12, 15]))
+        print(common([4, 7, 9, 12], [4, 6, 9, 12, 15]))
         print(common([2, 6, 11], [2, 6, 11]))
       `,
-      expected: { kind: "prints", stdout: "[]\n[2, 6, 11]\n" },
+      expected: { kind: "prints", stdout: "[4]\n[2, 6, 11]\n" },
       explanation: [
-        "In the first call, 1 is less than 2, so `j` moves, which compares 1 with ever larger values. 1 is never left behind, so `j` runs off the end and nothing is found.",
+        "In the first call the two 4s match. Then 7 meets 6: 7 is not the smaller, so `i` moves, and 9 and 12 are compared with the same 6 until `i` runs off the end. The 9 and the 12 of the other list are never reached.",
         "The pointer to move is the one on the smaller value: it cannot match anything later in the other list, which is larger still.",
         "The second call never takes a wrong branch, because every comparison is equal.",
       ],
       followUps: [
         {
-          question: "Change line 9 to `elif a[i] > b[j]:`. What is printed now?",
+          question:
+            "Change one line so that the program prints `[4, 9, 12]` and then `[2, 6, 11]`.",
           line: 9,
           replacement: "elif a[i] > b[j]:",
           expected: { kind: "prints", stdout: "[4, 9, 12]\n[2, 6, 11]\n" },
@@ -465,7 +466,7 @@ export default {
     {
       id: "widen",
       type: "trace",
-      title: "widen fills from the back",
+      title: "widen on a, b and c",
       subskills: ["merge-from-back"],
       prompt: [
         "A plain-text printer needs every dash doubled. The list holds `used` real characters, followed by exactly as many spare cells as there are dashes.",
@@ -503,8 +504,9 @@ export default {
           },
         },
         {
-          question: "What are `r` and `w` each time the loop condition is tested?",
+          question: "What is the pair `(r, w)` each time the loop condition is tested?",
           answer: "(4, 6), (3, 5), (2, 3), (1, 2), (0, 0), then (-1, -1).",
+          format: "(r, w) each time",
           check: {
             kind: "value",
             expr: "(r, w)",
@@ -519,7 +521,7 @@ export default {
         },
         {
           question:
-            "Is `w` ever less than `r` when a write happens? What does your answer guarantee?",
+            "Is `w` ever less than `r` when a write happens? What does that tell you about the cells being written to?",
           answer:
             "No: `w` starts as many cells ahead as there are dashes, and only a dash closes the gap. So every write lands on a spare cell or on a cell already read.",
           check: { kind: "judged" },
@@ -536,10 +538,10 @@ export default {
     {
       id: "merge-front",
       type: "predict",
-      title: "Merging from the front",
+      title: "Late bookings into a sorted list",
       subskills: ["merge-from-back"],
       prompt: [
-        "`slots` holds sorted booking times followed by one spare cell for each late booking. `merge_into` is meant to merge the sorted late bookings into it, working from the front.",
+        "`slots` holds sorted booking times followed by one spare cell for each late booking. `merge_into` is meant to merge the sorted late bookings into it, in place.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -569,7 +571,7 @@ export default {
     {
       id: "two-ways-to-drop",
       type: "trace",
-      title: "A new list against the same list",
+      title: "drop_zeros, written twice",
       subskills: ["constant-space"],
       prompt: [
         "Both functions are meant to drop the zeros from the caller's list and return how many values are left.",
@@ -625,9 +627,10 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "Change line 2 so the caller's list is changed. Is it now O(1) extra space?",
+          question:
+            "Write line 2 so that it still uses the comprehension but changes the caller's list. Does `drop_zeros` then use O(1) extra space, and why?",
           answer:
-            "`nums[:] = [x for x in nums if x != 0]` changes the caller's list, but the comprehension still builds a second list first, so it is still O(n) extra.",
+            "`nums[:] = [x for x in nums if x != 0]` changes the caller's list. It is still O(n) extra space, because the comprehension builds a second list first.",
           check: { kind: "judged" },
         },
       ],

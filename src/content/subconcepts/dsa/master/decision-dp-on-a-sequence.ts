@@ -166,9 +166,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Say in one sentence what `cost[a]` means.",
-          answer:
-            "The lowest price for exactly `a` rolls, or infinity when no mix of packs makes `a`.",
+          question: "Say in one sentence what `cost[a]` means when the run ends.",
+          answer: "The lowest price for exactly `a` rolls.",
           check: { kind: "judged" },
         },
         {
@@ -181,11 +180,15 @@ export default {
           },
         },
         {
-          question:
-            "When `a` is 8, line 7 reads three entries. What are `cost[8]` and `last[8]` afterwards?",
+          question: "What is `cost[8]` when the run ends?",
           answer:
-            "`cost[5]` (infinity), `cost[4]` (7) and `cost[1]` (infinity). Only the 4-pack gives a price, so `cost[8]` is 14 and `last[8]` is 4.",
-          check: { kind: "value", expr: "(cost[8], last[8])", expected: "(14, 4)" },
+            "14. Line 7 reads `cost[5]` (infinity), `cost[4]` (7) and `cost[1]` (infinity), so only the 4-pack gives a price: 7 + 7.",
+          check: { kind: "value", expr: "cost[8]", expected: "14" },
+        },
+        {
+          question: "What is `last[8]` when the run ends?",
+          answer: "4, the only pack that leaves an amount with a price.",
+          check: { kind: "value", expr: "last[8]", expected: "4" },
         },
         {
           question: "How many times does line 8 run?",
@@ -199,16 +202,16 @@ export default {
           check: { kind: "stdout", expected: "17 3\ninf\n" },
         },
         {
-          question: "Follow `last` back from 10. Which packs make up the 17?",
+          question: "Follow `last` back from 10. Which packs make up the cheapest ten rolls?",
           answer:
             "`last[10]` is 3, leaving 7; `last[7]` is 7, leaving 0. One 3-pack and one 7-pack: 6 + 11.",
           check: { kind: "judged" },
         },
         {
           question:
-            "Buying the 7-pack last also costs 17 for ten rolls. Why does `last[10]` say 3?",
+            "For ten rolls, buying the 3-pack last and buying the 7-pack last cost the same. Which of them does `last[10]` record, and why?",
           answer:
-            "The test on line 7 is a strict `<`. The 3-pack is tried first and reaches 17; the 7-pack's 17 does not beat it, so the first choice to reach the minimum stays.",
+            "The 3-pack. The test on line 7 is a strict `<`. The 3-pack is tried first and reaches 17; the 7-pack's 17 does not beat it, so the first choice to reach the minimum stays.",
           check: { kind: "judged" },
         },
       ],
@@ -262,17 +265,30 @@ export default {
           check: { kind: "value", expr: "came", expected: "[None, 0, 0, 2, 2, 3, None]" },
         },
         {
-          question:
-            "Which routines make the best reel, and why is the answer `max(best)` and not `best[-1]`?",
+          question: "Use `came` to find the best reel. Which scores are on it?",
+          answer: "3, 4, 6 and 9. The best total is at index 5; follow `came` back from there.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "Why does the program print `max(best)` and not `best[-1]`?",
           answer:
-            "Follow `came` back from index 5: 9, 6, 4, 3, which is 22. The best reel can end at any routine; `best[-1]` is 2, the reel that ends with the last routine.",
+            "The best reel can end at any routine. `best[-1]` is only the best reel that ends with the last one.",
           check: { kind: "judged" },
         },
         {
           question:
-            "If a reel had to be one unbroken stretch of routines, what would the best total be, and what would change in the code?",
+            "Suppose a reel had to be one unbroken stretch of routines, still rising. What would the best total be?",
+          answer: "15, from 3 and 12.",
+          check: {
+            kind: "value",
+            expr: "max(sum(s[i:j]) for s in [[3, 12, 4, 6, 5, 9, 2]] for i in range(7) for j in range(i + 1, 8) if all(s[k] < s[k + 1] for k in range(i, j - 1)))",
+            expected: "15",
+          },
+        },
+        {
+          question: "What would change in the code for that?",
           answer:
-            "15, from 3 and 12. A stretch ending at `i` can only extend the stretch ending at `i - 1`, so the inner loop goes and `best[i]` is `scores[i]` plus `best[i - 1]` when `scores[i - 1] < scores[i]`.",
+            "A stretch ending at `i` can only extend the stretch ending at `i - 1`, so the inner loop goes: `best[i]` is `scores[i]`, plus `best[i - 1]` when `scores[i - 1] < scores[i]`.",
           check: { kind: "judged" },
         },
       ],
@@ -280,10 +296,10 @@ export default {
     {
       id: "zero-for-unreachable",
       type: "predict",
-      title: "Amounts with no pack priced at 0",
+      title: "cheapest for 7 and for 8 rolls",
       subskills: ["unreachable"],
       prompt: [
-        "`cheapest(packs, n)` should give the lowest price for exactly `n` rolls. In this version, an amount that no pack fits gets the price 0.",
+        "Rolls are sold only in packs, given as `(size, price)`. `cheapest(packs, n)` is meant to give the lowest price for exactly `n` rolls.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -487,8 +503,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `(free, tired)` after each day?",
+          question: "Give `free` and `tired` after each of the four days, as one pair per day.",
           answer: "`(2, 6)`, `(9, 11)`, `(12, 14)`, `(18, 19)`.",
+          format: "(free, tired), (free, tired), ...",
           check: {
             kind: "value",
             expr: "(free, tired)",
@@ -509,7 +526,7 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "Which routes earn the 19?",
+          question: "Which route does the best plan take on each of the four days?",
           answer: "Short, long, short, long: 2 + 9 + 1 + 7.",
           check: { kind: "judged" },
         },
@@ -522,9 +539,9 @@ export default {
         },
         {
           question:
-            "How many values does the loop keep, and what are the time and the extra space?",
+            "What are the time and the extra space for n days, in terms of states and choices?",
           answer:
-            "Two states, each filled from at most two choices per day, so O(n) time and O(1) extra space.",
+            "Two states a day, each filled from at most two choices, so O(n) time. Only today's two values are kept, so O(1) extra space.",
           check: { kind: "judged" },
         },
       ],
@@ -532,45 +549,46 @@ export default {
     {
       id: "one-value-courier",
       type: "predict",
-      title: "One value against two states",
+      title: "Three plans for a kiln",
       subskills: ["state-per-choice"],
       prompt: [
-        "A courier chooses a short or a long route each day, and never takes two long routes on consecutive days. Three functions try to give the best total.",
+        "Each day a potter fires a kiln with small pots or with large pots, or leaves it cold and earns nothing; the two lists give each day's earnings. Large pots may only be fired if the kiln was cold the day before, and it was cold before the first day. Three functions try to give the most the potter can earn.",
         "Give the output without running the code.",
       ],
       program: py`
-        def ignore_rule(short, long):
+        def plan_a(small, large):
             total = 0
-            for quick, far in zip(short, long):
-                total += max(quick, far)
+            for s, b in zip(small, large):
+                total += max(s, b)
             return total
 
 
-        def one_flag(short, long):
-            total, last_long = 0, False
-            for quick, far in zip(short, long):
-                if far > quick and not last_long:
-                    total, last_long = total + far, True
+        def plan_b(small, large):
+            total, cold = 0, True
+            for s, b in zip(small, large):
+                if cold and b > s:
+                    total += b
                 else:
-                    total, last_long = total + quick, False
+                    total += s
+                cold = False
             return total
 
 
-        def two_states(short, long):
-            free, tired = 0, float("-inf")
-            for quick, far in zip(short, long):
-                free, tired = max(free, tired) + quick, free + far
-            return max(free, tired)
+        def plan_c(small, large):
+            cold, hot = 0, float("-inf")
+            for s, b in zip(small, large):
+                cold, hot = max(cold, hot), max(hot + s, cold + max(s, b))
+            return max(cold, hot)
 
 
-        short, long = [4, 1, 3], [8, 9, 6]
-        print(ignore_rule(short, long), one_flag(short, long), two_states(short, long))
+        small, large = [3, 2, 4], [5, 9, 6]
+        print(plan_a(small, large), plan_b(small, large), plan_c(small, large))
       `,
-      expected: { kind: "prints", stdout: "23 15 16\n" },
+      expected: { kind: "prints", stdout: "20 11 13\n" },
       explanation: [
-        "`ignore_rule` takes the long route every day, 8 + 9 + 6 = 23, a plan the rule forbids.",
-        "`one_flag` decides each day with one total and a flag. It takes the long route on day 1 for 8, so it must take the short route on day 2 for 1, then long again for 6: 15.",
-        "`two_states` keeps the best total for each way a day can end, so it can find short, long, short: 4 + 9 + 3 = 16.",
+        "`plan_a` fires large pots every day, 5 + 9 + 6 = 20, which the rule forbids.",
+        "`plan_b` keeps one total and takes the best firing allowed each day: 5, then 2, then 4, which is 11. It never leaves the kiln cold, because a cold day earns nothing that day.",
+        "`plan_c` keeps two totals, one for plans whose last day was cold and one for plans whose last day was a firing. So it finds the plan that gives up day 1: cold, large, small, 0 + 9 + 4 = 13.",
       ],
     },
     {
@@ -699,14 +717,14 @@ export default {
           question:
             "Write each function's time as states times choices, for n scores and for amount n with k packs.",
           answer:
-            "`best_rising`: n states, each trying up to n - 1 earlier indices, so n(n - 1) / 2 comparisons, O(n squared). `cheapest`: n + 1 states, each trying k packs, O(n times k). Both use O(n) space for the table.",
+            "`best_rising`: n states, each trying up to n - 1 earlier indices, so n(n - 1) / 2 comparisons, O(n squared). `cheapest`: n states to fill, each trying k packs, O(n times k).",
           check: { kind: "judged" },
         },
         {
           question:
             "A third table has one state per prefix of a string of length n, tries every earlier start as the last choice, and compares a slice of the string at each choice. What is its time?",
           answer:
-            "n + 1 states times up to n choices, and each slice costs up to n letters, so O(n cubed). Limiting the choices to the longest word length L makes it O(n times L squared).",
+            "n + 1 states times up to n choices, and each slice costs up to n letters, so O(n cubed).",
           check: { kind: "judged" },
         },
       ],
@@ -717,7 +735,7 @@ export default {
       title: "Best price per roll first",
       subskills: ["last-choice"],
       prompt: [
-        "`greedy` buys as many packs as it can of the pack with the best price per roll, then moves to the next pack. The list is given best price per roll first. `table` tries every last pack for every amount.",
+        "Packs of rolls are given as `(size, price)`, best price per roll first. `greedy` buys as many as it can of the first pack, then moves to the next. `table` tries every last pack for every amount. Each should give the lowest price for exactly `n` rolls.",
         "Give the output without running the code.",
       ],
       program: py`

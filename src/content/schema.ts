@@ -223,6 +223,11 @@ export const CheckSchema = z.discriminatedUnion("kind", [
 
 export const CheckpointSchema = z.strictObject({
   question: text,
+  /**
+   * How to write the answer, shown in its empty box in place of the kind's own words: "a, then b"
+   * or "Yes or no". It says nothing about what the answer is.
+   */
+  format: text.optional(),
   /** The answer the player sees after answering. */
   answer: text,
   check: CheckSchema,
@@ -350,7 +355,13 @@ export function normaliseExact(answer: string): string {
 /** A column of a system design answer table. */
 export const ColumnSchema = z.discriminatedUnion("marking", [
   /** The app compares the typed answer with the cell, after `normaliseExact`. */
-  z.strictObject({ id: slug, label: text, marking: z.literal("exact") }),
+  z.strictObject({
+    id: slug,
+    label: text,
+    marking: z.literal("exact"),
+    /** How to write a cell, shown in its empty box: "Milliseconds". See the checkpoints' format. */
+    format: text.optional(),
+  }),
   /** The player picks one of the options. */
   z.strictObject({
     id: slug,
@@ -966,7 +977,7 @@ export const ProblemSchema = z.strictObject({
 });
 
 /** The curriculum asks for at least this many multiple-choice questions per subskill. */
-export const MIN_QUESTIONS_PER_SUBSKILL = 2;
+export const MIN_QUESTIONS_PER_SUBSKILL = 1;
 
 export const MultipleChoiceSchema = z.strictObject({
   id: slug,

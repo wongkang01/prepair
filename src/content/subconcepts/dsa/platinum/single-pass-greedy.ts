@@ -182,9 +182,9 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "In one sentence, what is the rule, and which value does it track?",
+          question: "In one sentence, what does the loop do with each change?",
           answer:
-            "Add each change to the running balance and remember the lowest balance seen; the tracked value is the balance.",
+            "It adds the change to the running balance, and keeps that balance in `lowest` when it is a new low.",
           check: { kind: "judged" },
         },
       ],
@@ -192,7 +192,7 @@ export default {
     {
       id: "best-starts-at-zero",
       type: "predict",
-      title: "A running maximum that starts at 0",
+      title: "warmest on three lists",
       subskills: ["initial-value"],
       prompt: [
         "`warmest(temps)` is meant to return the highest temperature in a non-empty list.",
@@ -214,18 +214,13 @@ export default {
       explanation: [
         "`best` starts at 0, and in a winter list no temperature is above 0, so `best` never changes and 0 comes back, a temperature nobody recorded.",
         "A single positive reading works only because it beats 0. A single negative reading fails the same way.",
+        "Starting from the first temperature cures it, and so does starting from minus infinity, which every temperature beats.",
       ],
       followUps: [
         {
-          question: "Change line 2 so that every call returns a temperature from its list.",
+          question: "Change one line so that `warmest` is right for every non-empty list.",
           line: 2,
           replacement: "best = temps[0]",
-          expected: { kind: "prints", stdout: "-3\n4\n-2\n" },
-        },
-        {
-          question: "Change line 2 to start from minus infinity instead. What is printed?",
-          line: 2,
-          replacement: 'best = float("-inf")',
           expected: { kind: "prints", stdout: "-3\n4\n-2\n" },
         },
       ],
@@ -447,7 +442,7 @@ export default {
       title: "Riders and bike frames",
       subskills: ["why-safe", "greedy-choice"],
       prompt: [
-        "Each rider needs a bike frame at least their size, and each frame goes to one rider. `matched(riders, frames)` seats as many riders as possible: the smallest rider first, on the smallest frame that fits.",
+        "Each rider needs a bike frame at least their size, and each frame goes to one rider. `matched(riders, frames)` returns the largest number of riders who can have a frame at once.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:single-function",
@@ -491,16 +486,17 @@ export default {
           check: { kind: "stdout", expected: "3\n" },
         },
         {
-          question: "State the greedy choice in one sentence, and the one value it moves.",
+          question:
+            "In one sentence, say how the program picks the next rider and that rider's frame, and name the one variable that remembers which frames are gone.",
           answer:
-            "Give the smallest waiting rider the smallest frame that fits; the value is `j`, the first frame not yet used or passed over.",
+            "The smallest waiting rider gets the smallest frame left that fits; `j` remembers it, as the index of the first frame not yet used or passed over.",
           check: { kind: "judged" },
         },
         {
           question:
-            "Why is it safe to give rider 4 the smallest frame that fits, rather than a bigger one?",
+            "Take the first rider served. Argue that giving them any other frame that fits could never leave more riders with a frame.",
           answer:
-            "Take any best matching. If it gives rider 4 a bigger frame, swap that frame with frame 4: every rider still fits, because whoever had frame 4 fits the bigger one too, and the count does not drop. So the greedy choice is part of some best answer.",
+            "Any other frame that fits rider 4 is bigger than frame 4, so it suits every rider that frame 4 suits, and perhaps more. Keeping the bigger one for the riders still to come can only help: in any best matching the two frames can change hands without losing a rider.",
           check: { kind: "judged" },
         },
         {
@@ -566,9 +562,9 @@ export default {
         },
         {
           question:
-            "Why may `best` start at 0 here, unlike a maximum-element loop over a list that can hold negative numbers?",
+            "Suppose lines 9 and 10 moved inside the `else`, just before `climb = 0`. What would this call print, and why?",
           answer:
-            "A climb is never negative, and a walk with no uphill step really has a biggest climb of 0. Here 0 is a real answer, not a guess.",
+            "`70`. The climb would be compared with `best` only when the path stops rising, and the last climb, 95, runs to the end of the list, so it would never be compared.",
           check: { kind: "judged" },
         },
         {
@@ -585,7 +581,7 @@ export default {
       title: "Joining the biggest number first",
       subskills: ["counterexample", "greedy-choice"],
       prompt: [
-        "This rule makes the largest possible number by writing the given numbers side by side, biggest number first. `str(n)` turns a number into its digits as a string.",
+        "This rule is meant to make the largest possible number by writing the given numbers side by side: it takes the biggest number first. `str(n)` turns a number into its digits as a string.",
         "Give the output without running the code.",
       ],
       program: py`

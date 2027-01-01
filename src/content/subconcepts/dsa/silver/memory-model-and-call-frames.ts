@@ -72,7 +72,7 @@ export default {
         statement:
           "Describe an object as an id, a type and a value, and a variable as a reference to one.",
         opening:
-          '"After `m = [44]`, `k = m` and `m += [45]`, do `m` and `k` still refer to one object? Describe each object involved by its id, type and value."',
+          '"After `m = [44]`, `k = m` and `m += [45]`, do `m` and `k` refer to one list or to two? Give the type and value of what each name refers to, and say whether the `+=` line changed `id(m)`."',
         level4:
           '"Yes, one object. `m = [44]` creates a list object with some id, type list and value [44], and binds m to it. `k = m` binds k to that same object, so `k is m` is True. `+=` on a list extends it in place, so the id stays the same and the value becomes [44, 45], seen through both names. Had I written `m = m + [45]`, Python would build a second list with a new id and rebind only m, so k would still show [44]. A name has no type of its own; only the object has one. With a tuple or an int, `+=` cannot change the object, so it always rebinds the name to a new one."',
         belowLevel4:
@@ -169,12 +169,9 @@ export default {
     {
       id: "nested-calls",
       type: "trace",
-      title: "Three calls share one log",
+      title: "Two stages and a log",
       subskills: ["call-stack", "binding-arguments", "repeated-row"],
-      prompt: [
-        "`run` calls `stage`, which calls `record`, and all three work on one list. Lines 17 and 18 then put that list into a small grid.",
-        "Trace the program by hand and answer each question.",
-      ],
+      prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:multi-class",
       program: py`
         def record(log, item):
@@ -201,6 +198,7 @@ export default {
         {
           question:
             "Give the call stack, outermost first, the first time line 2 is about to run. Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer:
             "The module frame, then `run`, `stage` and `record`: four frames, one per active call.",
           check: {
@@ -258,10 +256,7 @@ export default {
       type: "trace",
       title: "The stack while audit runs",
       subskills: ["call-stack"],
-      prompt: [
-        "`audit` calls `gather`, which calls `tidy` once per tag, and then calls `tally`.",
-        "Trace the program by hand and answer each question.",
-      ],
+      prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:multi-class",
       program: py`
         def tidy(tag):
@@ -287,6 +282,7 @@ export default {
         {
           question:
             "Give the call stack, outermost first, the first time line 2 runs. Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer: "The module frame, then `audit`, `gather` and `tidy`.",
           check: {
             kind: "value",
@@ -315,6 +311,7 @@ export default {
         {
           question:
             "Give the call stack when line 11 runs, outermost first. Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer:
             "The module frame, `audit` and `tally`. `gather` returned before `tally` was called, so its frame is gone.",
           check: {
@@ -358,8 +355,7 @@ export default {
       title: "Names, items and the objects behind them",
       subskills: ["id-type-value"],
       prompt: [
-        "Draw each name as an arrow to an object, and give each object its type and value.",
-        "Trace the program by hand and answer each question.",
+        "Trace the program by hand and answer each question. It may help to sketch each name on paper as an arrow to an object.",
       ],
       tag: "trace:single-function",
       program: py`
@@ -379,16 +375,9 @@ export default {
             "The int 300. Line 3 made a new int, 301, and rebound only `x`; an int cannot be changed in place.",
           check: {
             kind: "value",
-            expr: "(x, y)",
-            expected: "(301, 300)",
-            accept: [
-              "300",
-              "'int 300'",
-              "'integer 300'",
-              "'300 (int)'",
-              "('int', 300)",
-              "(300, 'int')",
-            ],
+            expr: "y",
+            expected: "300",
+            accept: ["'int 300'", "'integer 300'", "'300 (int)'", "('int', 300)", "(300, 'int')"],
             at: { line: 4 },
           },
         },
@@ -543,9 +532,8 @@ export default {
           answer: "No. The caller passed a new empty list, so `pages` refers to that one.",
           check: {
             kind: "value",
-            expr: "pages",
-            expected: "['help']",
-            accept: ["False"],
+            expr: "pages is visit.__defaults__[1]",
+            expected: "False",
             at: { line: 4, hit: 4 },
           },
         },
@@ -607,13 +595,13 @@ export default {
         m, n = 3, 2
         grid = [[0] * n] * m
         grid[0][1] = 4
-        safe = []
+        rows = []
         for _ in range(m):
-            safe.append([0] * n)
-        safe[0][1] = 4
+            rows.append([0] * n)
+        rows[0][1] = 4
         print(grid)
-        print(safe)
-        print(grid[1] is grid[2], safe[1] is safe[2])
+        print(rows)
+        print(grid[1] is grid[2], rows[1] is rows[2])
       `,
       checkpoints: [
         {
@@ -650,9 +638,10 @@ export default {
           },
         },
         {
-          question: "Why is `[0] * n` safe inside a row when `[...] * m` is not safe for the rows?",
+          question:
+            "Line 2 uses `*` twice. For each one, say what it repeats, and why line 3 does or does not show at the positions it repeated.",
           answer:
-            "Both repeat references. The repeated item in a row is the int 0, which cannot be mutated: `grid[0][1] = 4` rebinds one position of the row. The repeated item in the outer list is a row list, which is mutated through any of its positions.",
+            "`* n` repeats a reference to the int 0. Line 3 makes one position of the row refer to 4 instead, and an int cannot be mutated, so the row's other position still holds 0. `* m` repeats a reference to one row list. Line 3 mutates that list, so the 4 shows at all three positions of `grid`.",
           check: { kind: "judged" },
         },
       ],
@@ -1688,8 +1677,8 @@ export default {
       title: "Frames at line 5",
       subskills: ["call-stack", "binding-arguments", "id-type-value"],
       statement: [
-        "The marked line is line 5, `return out`, the first time it is about to run.",
-        "List the frames on the call stack there, the names in each frame, and the object each name refers to. Then answer each question.",
+        "The marked line is line 5, `return out`, at the moment it is about to run.",
+        "Answer each question about the program. It may help to sketch the frames on paper, with the names in each one and the object each name refers to.",
       ],
       tag: "trace:multi-class",
       program: py`
@@ -1711,6 +1700,7 @@ export default {
         {
           question:
             "Which frames are on the call stack at line 5, outermost first? Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer: "The module frame, `report` and `scale`.",
           check: {
             kind: "value",
@@ -1720,25 +1710,32 @@ export default {
           },
         },
         {
-          question: "Which names in `scale`'s frame refer to the list `prices` refers to?",
+          question:
+            "At line 5, which names in `scale`'s frame refer to the list that `prices` refers to?",
+          format: "names, separated by commas",
           answer:
             "Both `values` and `out`. `values` was bound to the caller's list, and `out = values` binds a second name to it.",
           check: {
             kind: "value",
-            expr: "values is out is prices",
-            expected: "True",
-            accept: ["('values', 'out')", "('out', 'values')"],
+            expr: "[n for n, v in (('values', values), ('factor', factor), ('out', out), ('i', i)) if v is prices]",
+            expected: "['values', 'out']",
+            accept: ["['out', 'values']"],
             at: { line: 5 },
           },
         },
         {
-          question: "What are `factor` and `i` at line 5?",
-          answer: "`factor` is 2 and `i` is 1, the last index the loop used.",
-          check: { kind: "value", expr: "(factor, i)", expected: "(2, 1)", at: { line: 5 } },
+          question: "What is `factor` at line 5?",
+          answer: "2, the value `report` passed.",
+          check: { kind: "value", expr: "factor", expected: "2", at: { line: 5 } },
         },
         {
-          question:
-            "`report`'s frame has no `doubled` yet at line 5. Once `scale` returns, is `doubled` the same list as `prices`?",
+          question: "What is `i` at line 5?",
+          answer:
+            "1, the last index the loop used. The name stays in the frame after the loop ends.",
+          check: { kind: "value", expr: "i", expected: "1", at: { line: 5 } },
+        },
+        {
+          question: "Once line 8 has run, does `doubled` refer to the same list as `prices`?",
           answer:
             "Yes: it is the caller's list again, the one `prices` refers to, because `scale` returned `out`.",
           check: {

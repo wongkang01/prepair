@@ -31,7 +31,7 @@ function examinerTools(sdk: AgentSdk, onEnd: (reason: string) => void) {
     tools: [
       sdk.tool(
         "end_match",
-        "Ends the match once you have enough evidence, after about 3 to 5 questions.",
+        "Ends the match, once every rubric subskill has had a question or the player has no answers left.",
         { reason: z.string().describe("One sentence on why the match can end now.") },
         async ({ reason }) => {
           onEnd(reason);

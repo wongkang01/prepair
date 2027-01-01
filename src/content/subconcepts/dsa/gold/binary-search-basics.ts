@@ -194,7 +194,7 @@ export default {
     {
       id: "absent-ticket",
       type: "trace",
-      title: "has_ticket for a number nobody bought",
+      title: "A raffle with eight tickets",
       subskills: ["loop-invariant", "loop-condition"],
       prompt: [
         "A raffle keeps the sold ticket numbers in a sorted list. `has_ticket` says whether a number was sold.",
@@ -218,13 +218,36 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Give `(lo, mid, hi)` each time line 5 is reached.",
-          answer: "`(0, 3, 7)`, then `(4, 5, 7)`, then `(4, 4, 4)`.",
+          question: "Give `lo`, `mid` and `hi` the first time line 5 is reached.",
+          format: "lo, mid, hi",
+          answer: "0, 3, 7. The number at index 3 is 22, so `lo` moves to 4.",
           check: {
             kind: "value",
             expr: "(lo, mid, hi)",
-            expected: "[(0, 3, 7), (4, 5, 7), (4, 4, 4)]",
-            at: { line: 5, hit: "all" },
+            expected: "(0, 3, 7)",
+            at: { line: 5, hit: 1 },
+          },
+        },
+        {
+          question: "Give `lo`, `mid` and `hi` the second time line 5 is reached.",
+          format: "lo, mid, hi",
+          answer: "4, 5, 7. The number at index 5 is 38, so `hi` moves to 4.",
+          check: {
+            kind: "value",
+            expr: "(lo, mid, hi)",
+            expected: "(4, 5, 7)",
+            at: { line: 5, hit: 2 },
+          },
+        },
+        {
+          question: "Give `lo`, `mid` and `hi` the last time line 5 is reached.",
+          format: "lo, mid, hi",
+          answer: "4, 4, 4. The number at index 4 is 31, so `lo` moves to 5.",
+          check: {
+            kind: "value",
+            expr: "(lo, mid, hi)",
+            expected: "(4, 4, 4)",
+            at: { line: 5, hit: 3 },
           },
         },
         {
@@ -244,16 +267,16 @@ export default {
         },
         {
           question:
-            "On the third turn, `lo` and `hi` are both 4. What do you know about every index below 4 and every index above 4, without reading them?",
+            "When the loop has ended, what do you know about the numbers at every index below `lo`, and at every index above `hi`? How?",
           answer:
-            "Every index below 4 holds a number below 35, and every index above 4 holds one above 35. Each was ruled out when `lo` or `hi` stepped past a `mid` that was compared.",
+            "Every index below `lo` holds a number below 35, and every index above `hi` holds one above 35. Each was ruled out when `lo` or `hi` stepped past a `mid` that was compared, because the list is sorted. Together they cover the whole list, so 35 is not in it.",
           check: { kind: "judged" },
         },
         {
           question: "If 35 were added and the list kept sorted, at which index would it go?",
           answer:
             "Index 5, which is where `lo` ended: everything before it is smaller than 35, everything from it on is larger.",
-          check: { kind: "judged" },
+          check: { kind: "value", expr: "lo", expected: "5", at: { line: 11 } },
         },
       ],
     },
@@ -311,15 +334,15 @@ export default {
         },
         {
           question:
-            "Just before the fourth guess is computed, what do you know about every price below 76, and how?",
+            "Just before the fourth guess is computed, what do you know about every price below `lo`, and how?",
           answer:
             'None of them is the secret. The host said "higher" after the guess of 75, so the secret is above 75, and `lo` moved to 76.',
           check: { kind: "judged" },
         },
         {
-          question: "Why can no price from 1 to 120 need more than seven guesses?",
+          question: "What is the most guesses that any price from 1 to 120 can need, and why?",
           answer:
-            "Each wrong guess removes the middle and one half, so at most half of the range survives. 120 halves to 60, 30, 15, 7, 3 and 1, so the seventh guess is the last one needed. Seven halvings cover up to 2 to the power 7, which is 128.",
+            "Seven. Each wrong guess removes the middle and everything on one side of it, so at most half of the range survives: 120, then 60, 30, 15, 7, 3 and 1. The seventh guess has one price left to name. Seven guesses are enough for any range of up to 127 prices, which is 2 to the power 7, less 1.",
           check: { kind: "judged" },
         },
       ],
@@ -327,10 +350,10 @@ export default {
     {
       id: "stuck-loop",
       type: "predict",
-      title: "A boundary search with lo = mid",
+      title: "The next bus",
       subskills: ["loop-condition"],
       prompt: [
-        'A bus stop keeps the day\'s departures in a sorted list, as minutes after midnight. `next_bus` is meant to return the first departure at or after `now`, or `None` once the last bus has gone. `cap` stops the loop after 50 turns, so the program always ends: the function returns `"stuck"` when the cap is hit.',
+        'A bus stop keeps the day\'s departures in a sorted list, as minutes after midnight. `next_bus` looks for the first departure at or after `now`, and returns `None` once the last bus has gone. `cap` is the most turns the loop may take: after that the function gives up and returns `"stuck"`.',
         "Give the output without running the code.",
       ],
       program: py`
@@ -365,8 +388,7 @@ export default {
           expected: { kind: "prints", stdout: "610\n805\n" },
         },
         {
-          question:
-            "Keep `lo = mid` and change the loop to `while lo <= hi:`. What is printed now?",
+          question: "Line 4 becomes `while lo <= hi:`. What is printed now?",
           line: 4,
           replacement: "while lo <= hi:",
           expected: { kind: "prints", stdout: "stuck\nstuck\n" },
@@ -428,11 +450,11 @@ export default {
       ],
       starter: py`
         def first_true(n, test):
-            lo, hi = 0, n
-            while lo < hi:
+            lo, hi = -1, n
+            while hi - lo > 1:
                 mid = (lo + hi) // 2
                 pass
-            return lo
+            return hi
       `,
       tests: [
         { call: "first_true(5, lambda s: s >= 0)", expected: "0" },
@@ -454,25 +476,36 @@ export default {
       ],
       reference: py`
         def first_true(n, test):
-            lo, hi = 0, n
-            while lo < hi:
+            lo, hi = -1, n
+            while hi - lo > 1:
                 mid = (lo + hi) // 2
                 if test(mid):
                     hi = mid
                 else:
-                    lo = mid + 1
-            return lo
+                    lo = mid
+            return hi
       `,
       alsoAccepted: [
+        py`
+          def first_true(n, test):
+              lo, hi = -1, n
+              while hi - lo > 1:
+                  mid = (lo + hi) // 2
+                  if not test(mid):
+                      lo = mid
+                  else:
+                      hi = mid
+              return hi
+        `,
         py`
           def first_true(n, test):
               lo, hi = 0, n
               while lo < hi:
                   mid = (lo + hi) // 2
-                  if not test(mid):
-                      lo = mid + 1
-                  else:
+                  if test(mid):
                       hi = mid
+                  else:
+                      lo = mid + 1
               return lo
         `,
       ],
@@ -481,28 +514,42 @@ export default {
           why: "Sets `hi = mid - 1` when the test is true, so it can step past the answer: `mid` itself may be the first true setting.",
           code: py`
             def first_true(n, test):
-                lo, hi = 0, n
-                while lo < hi:
+                lo, hi = -1, n
+                while hi - lo > 1:
                     mid = (lo + hi) // 2
                     if test(mid):
                         hi = mid - 1
                     else:
+                        lo = mid
+                return hi
+          `,
+        },
+        {
+          why: "Sets `lo = mid + 1` when the test is false. In this loop `lo` is a setting already known to be false, so setting `mid + 1` is skipped without being tested.",
+          code: py`
+            def first_true(n, test):
+                lo, hi = -1, n
+                while hi - lo > 1:
+                    mid = (lo + hi) // 2
+                    if test(mid):
+                        hi = mid
+                    else:
                         lo = mid + 1
-                return lo
+                return hi
           `,
         },
         {
           why: "Moves the wrong end: a true test sends the search right, away from the first true setting.",
           code: py`
             def first_true(n, test):
-                lo, hi = 0, n
-                while lo < hi:
+                lo, hi = -1, n
+                while hi - lo > 1:
                     mid = (lo + hi) // 2
                     if test(mid):
-                        lo = mid + 1
+                        lo = mid
                     else:
                         hi = mid
-                return lo
+                return hi
           `,
         },
         {
@@ -699,15 +746,15 @@ export default {
         },
         {
           question:
-            "Going from 1,000 items to 1,000,000 multiplies n by 1,000. Why does it add only 10 probes?",
+            "Going from 1,000 items to 1,000,000 multiplies n by 1,000. What does that do to the number of probes, and why?",
           answer:
-            "Each probe halves the range, so the count is the number of halvings that bring n down to 1. 1,000 is about 2 to the power 10, so multiplying by 1,000 adds about 10 halvings.",
+            "It adds 10. Each probe halves the range, so the count is the number of halvings that bring n down to nothing. 1,000 is about 2 to the power 10, so multiplying n by 1,000 adds about 10 halvings.",
           check: { kind: "judged" },
         },
         {
-          question: "State the bound for n items, and compare it with `scan`.",
+          question: "Give the worst case of `probes` and of `scan` for n items, in Big-O.",
           answer:
-            "About log2 n + 1 probes, so O(log n). The scan looks at up to n items, O(n): 1,000 looks where the search needs 10.",
+            "`probes` is O(log n): at most about log2 n + 1 looks. `scan` is O(n), because it may look at every item: 1,000 looks where the search needs 10.",
           check: { kind: "judged" },
         },
       ],
@@ -715,7 +762,7 @@ export default {
     {
       id: "unsorted-shelf",
       type: "predict",
-      title: "Binary search on an unsorted shelf",
+      title: "Two searches of a shelf",
       subskills: ["precondition"],
       prompt: [
         "The shelf holds book numbers in the order the books were returned.",
@@ -736,37 +783,39 @@ export default {
 
         shelf = [14, 3, 27, 8, 19, 41, 30]
         print(has(shelf, 19), has(shelf, 30))
+        print(len(shelf))
       `,
-      expected: { kind: "prints", stdout: "True False\n" },
+      expected: { kind: "prints", stdout: "True False\n7\n" },
       explanation: [
         "For 19: `mid` is 3 and 8 is smaller, so the search goes right; `mid` is 5 and 41 is larger, so it goes left; `mid` is 4 and 19 is found by luck.",
         "For 30 the same path ends with `lo` at 5 and `hi` at 4, and the 30 at index 6 is never read. Throwing half away is only safe when the values are sorted.",
       ],
       followUps: [
         {
-          question: "Change line 13 so that both searches print `True`.",
+          question:
+            "Change line 13 so that both searches print `True`, with the same seven book numbers still on the shelf.",
           line: 13,
           replacement: "shelf = sorted([14, 3, 27, 8, 19, 41, 30])",
-          expected: { kind: "prints", stdout: "True True\n" },
+          expected: { kind: "prints", stdout: "True True\n7\n" },
         },
       ],
     },
     {
       id: "flips-twice",
       type: "predict",
-      title: "A test that flips back",
+      title: "Two rows of street lamps",
       subskills: ["precondition"],
       prompt: [
-        "A row of street lamps comes on from one end. `flags[i]` says whether lamp i is lit, and `first_yes` looks for the first lit lamp.",
+        "`flags[i]` says whether lamp i in a row of street lamps is lit, and `first_yes` looks for the first lit lamp.",
         "Give the output without running the code.",
       ],
       program: py`
         def first_yes(flags):
-            lo, hi = 0, len(flags)
-            while lo < hi:
+            lo, hi = 0, len(flags) - 1
+            while lo <= hi:
                 mid = (lo + hi) // 2
                 if flags[mid]:
-                    hi = mid
+                    hi = mid - 1
                 else:
                     lo = mid + 1
             return lo
@@ -777,7 +826,7 @@ export default {
       expected: { kind: "prints", stdout: "2\n4\n" },
       explanation: [
         "In the first row the test flips once, so the search finds the first lit lamp, at index 2.",
-        "In the second row lamp 1 is lit, lamps 2 and 3 are not, and the rest are. The first `mid` is 3, which is unlit, so the search throws away indices 0 to 3, lamp 1 with them, and returns 4.",
+        "In the second row lamp 1 is lit, lamps 2 and 3 are not, and the rest are. The first `mid` is 2, which is unlit, so the search throws away indices 0 to 2, lamp 1 with them, and returns 4.",
         "Binary search on a yes/no test is only correct when the answer flips exactly once.",
       ],
     },

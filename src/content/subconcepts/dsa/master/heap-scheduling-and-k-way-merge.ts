@@ -195,9 +195,9 @@ export default {
         },
         {
           question:
-            "Both servers 0 and 1 log an event at time 9. Why does server 0's come out first?",
+            "Servers 0 and 1 both log an event at time 9. Which comes out first, and what decides it?",
           answer:
-            "The entries `(9, 0, 1)` and `(9, 1, 1)` tie on time, so the tuples are compared on the server number next, and 0 is smaller.",
+            "Server 0's. The entries `(9, 0, 1)` and `(9, 1, 1)` tie on time, so the tuples are compared on the server number next, and 0 is smaller.",
           check: { kind: "judged" },
         },
         {
@@ -217,31 +217,32 @@ export default {
     {
       id: "tie-order",
       type: "predict",
-      title: "Equal priorities with no arrival number",
+      title: "Five jobs by priority",
       subskills: ["tie-break"],
       prompt: [
-        "Jobs arrive in the order of `jobs`, each with a priority where 1 is the most urgent. Jobs with the same priority should run in the order they arrived.",
+        "Jobs arrive in the order of `jobs`, each with a priority where 1 is the most urgent.",
         "Give the output without running the code.",
       ],
       program: py`
         import heapq
 
         jobs = [(2, "resize"), (1, "upload"), (2, "backup"), (1, "email"), (2, "audit")]
-        heap = []
-        for seq, (priority, name) in enumerate(jobs):
-            heapq.heappush(heap, (priority, name))
+        heap = list(jobs)
+        heapq.heapify(heap)
         print([heapq.heappop(heap)[-1] for _ in range(len(jobs))])
       `,
       expected: { kind: "prints", stdout: "['email', 'upload', 'audit', 'backup', 'resize']\n" },
       explanation: [
         "Within each priority the jobs come out in alphabetical order, not arrival order, because a tie on priority is broken by comparing the names.",
-        "The loop counts `seq` but never puts it in the entry.",
+        "To keep arrival order, each entry needs a number that says when the job came, placed between the priority and the name.",
       ],
       followUps: [
         {
-          question: "Change line 6 so that equal priorities run in arrival order.",
-          line: 6,
-          replacement: "heapq.heappush(heap, (priority, seq, name))",
+          question:
+            "Change line 4 so that jobs with the same priority come out in the order they arrived.",
+          line: 4,
+          replacement:
+            "heap = [(priority, seq, name) for seq, (priority, name) in enumerate(jobs)]",
           expected: {
             kind: "prints",
             stdout: "['upload', 'email', 'resize', 'backup', 'audit']\n",
@@ -337,15 +338,18 @@ export default {
           },
         },
         {
-          question: "How many times does line 12 run, and what is `clock` once it has?",
-          answer:
-            "Once: after `deck` the printer is idle, so the clock jumps from 13 to 20 for `flyer`.",
+          question: "How many times does line 12 run?",
+          answer: "Once: after `deck` the printer is idle, with `flyer` still to arrive.",
+          check: { kind: "runs", line: 12, expected: 1 },
+        },
+        {
+          question: "What is `clock` just after the last run of line 12?",
+          answer: "20: the clock jumps from 13 to the minute `flyer` arrives.",
           check: {
             kind: "value",
             expr: "clock",
             expected: "20",
-            accept: ["(1, 20)"],
-            at: { line: 12, moment: "after" },
+            at: { line: 12, moment: "after", hit: "last" },
           },
         },
         {
@@ -357,11 +361,11 @@ export default {
         {
           question: "Why must lines 13 to 16 run before the pop on line 17?",
           answer:
-            "The choice must be made among every job that has arrived by the current minute, so the arrivals go in first. With the pop first, the heap is empty on the very first turn and `heappop` raises `IndexError`.",
+            "The choice must be made among every job that has arrived by the current minute, so the arrivals go in first. With the pop first, a job that had just arrived would be passed over.",
           check: { kind: "judged" },
         },
         {
-          question: "What does the whole simulation cost for n jobs?",
+          question: "What does the whole simulation cost for n jobs, and which steps set that?",
           answer:
             "O(n log n): the sort, then each job is pushed once and popped once at O(log n) each.",
           check: { kind: "judged" },
@@ -371,11 +375,11 @@ export default {
     {
       id: "first-k",
       type: "implement",
-      title: "The pop-then-push step in first_k",
+      title: "One turn of first_k",
       subskills: ["seed-successor", "merge-cost"],
       prompt: [
         "Row `i` is the endless rising sequence `starts[i]`, `starts[i] + steps[i]`, `starts[i] + 2 * steps[i]`, and so on, with every step positive. `first_k(starts, steps, k)` returns the k smallest values across all the rows, in order, counting a value once for each row it appears in.",
-        "The heap is seeded with each row's first value. Replace `pass` with the step that pops the smallest entry, records its value, and pushes the next value of the same row.",
+        "The heap is seeded with each row's first value. Replace `pass` with what one turn of the loop must do.",
       ],
       starter: py`
         import heapq
@@ -535,8 +539,7 @@ export default {
         },
         {
           question: "How many times does the push on line 27 run?",
-          answer:
-            "5: every item but the 4 seeded heads. The pop on line 24 runs 9 times, once per item.",
+          answer: "5: every one of the 9 items but the 4 seeded heads.",
           check: { kind: "runs", line: 27, expected: 5 },
         },
         {
@@ -546,15 +549,15 @@ export default {
         },
         {
           question:
-            "Write both costs for n items in k rows, and the cost of joining the rows and sorting.",
+            "For n items in k rows, give the cost of the scan, of the heap, and of joining the rows and sorting, each with its reason.",
           answer:
-            "The scan is O(n k): k heads looked at for each of n items. The heap is O(n log k): one pop and at most one push per item, on a heap of at most k entries. Joining and sorting is O(n log n).",
+            "The scan is O(n k): k heads looked at for each of n items. The heap is O(n log k): one pop and at most one push per item, on a heap of at most k entries. Joining and sorting is O(n log n), a sort of all n items.",
           check: { kind: "judged" },
         },
         {
-          question: "When is the heap no better than sorting everything?",
+          question: "When is the heap no better than sorting everything, and why?",
           answer:
-            "When k is close to n, such as every row holding one item: then log k is log n. With k = 1 there is nothing to merge and it is O(n).",
+            "When k is close to n, such as every row holding one item: then log k is about log n.",
           check: { kind: "judged" },
         },
       ],
@@ -596,7 +599,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "In the first call, give `held` each time the loop condition is tested.",
+          question:
+            "In the first call, give `held` each time the loop condition on line 9 is tested, seven values in all.",
+          format: "Seven values, separated by commas",
           answer: "`None`, `(-2, 'ana')`, `(-1, 'ben')`, `(-1, 'ana')`, `None`, `None`, `None`.",
           check: {
             kind: "value",
@@ -639,7 +644,7 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "What does `spread` cost for n songs by k artists?",
+          question: "What does `spread` cost for n songs by k artists, and why?",
           answer:
             "O(n log k): one pop and at most one push per song, on a heap of at most k entries.",
           check: { kind: "judged" },
@@ -649,10 +654,10 @@ export default {
     {
       id: "no-hold",
       type: "predict",
-      title: "spread without the hold",
+      title: "Songs by dee and eli",
       subskills: ["cooldown"],
       prompt: [
-        "`spread` pushes the artist straight back onto the heap after playing a song, with no cooldown wait.",
+        "`spread` takes the number of songs per artist. It is meant to return an order of artists in which nobody plays twice in a row.",
         "Give the output without running the code.",
       ],
       program: py`

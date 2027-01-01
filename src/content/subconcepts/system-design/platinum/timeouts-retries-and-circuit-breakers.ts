@@ -315,7 +315,7 @@ export default {
         title: "Timeouts",
         statement: "Give every network call a timeout and explain what happens without one.",
         opening:
-          '"Your booking service calls a seat-map service, and the seat map suddenly takes 45 seconds to answer. What happens to booking?"',
+          '"Your booking service calls a seat-map service, and the seat map suddenly takes 45 seconds to answer. What happens to booking, and what would you change?"',
         level4:
           '"Without a timeout, each booking request holds a thread for the full 45 seconds. With a pool of 120 threads and 30 requests a second, the pool is gone in four seconds, and then even pages that never call the seat map wait, because they share the pool. That is how one slow service takes down its callers. So every network call gets a timeout, set a little above the callee\'s normal slow case, such as its 99th percentile, and inside the time the user will wait. Down a chain the timeouts must shrink, or better, a deadline travels with the request so the bottom stops when the top has given up. The edge case is a call that changes state: after a timeout I do not know whether it happened, so what I do next depends on idempotency."',
         belowLevel4:
@@ -423,8 +423,7 @@ export default {
             prompt: "Tax finishes the work.",
             cells: {
               when: "60",
-              state:
-                "Nobody is waiting, so the work is wasted. A deadline passed down the chain would let Tax stop early.",
+              state: "Nobody is waiting, so the work is wasted.",
             },
             calc: { when: "0 + 60" },
           },
@@ -440,8 +439,7 @@ export default {
             prompt: "With a 5 s timeout on Tax: Pricing stops waiting for Tax.",
             cells: {
               when: "5",
-              state:
-                "Pricing held its thread 3 s longer for an answer nobody would read. Inner timeouts must be shorter than outer ones.",
+              state: "Pricing frees the thread it held for 3 s after Orders had stopped waiting.",
             },
             calc: { when: "0 + 5", state: "5 - 2" },
           },
@@ -455,8 +453,9 @@ export default {
       subskills: ["timeouts"],
       prompt: [
         "Web calls Orders, which calls Pricing, which calls Tax, and Tax takes 60 s to answer. No call has a timeout. Web has 50 threads, and Orders and Pricing have 10 each.",
-        "Checkout requests arrive at 20 a second, the first at 0 s. Each one holds a thread in Web, Orders and Pricing until Tax answers it 60 s later. Other pages use only Web; treat them as taking no time.",
-        "For each event, give when it happens and what users see.",
+        "A request takes a thread in every service it reaches and keeps it until its answer comes back. A call that finds no free thread waits for one, while its caller keeps its own thread.",
+        "Checkout requests arrive at 20 a second, the first at 0 s. Other pages use only Web; treat them, and the network, as taking no time.",
+        "For each event, give when it happens and what users of the site see from then on.",
       ],
       table: {
         promptLabel: "Event",
@@ -469,15 +468,15 @@ export default {
             prompt: "The first checkout request finds no free thread in Orders.",
             cells: {
               when: "0.5",
-              sees: "Requests 1 to 10 hold all ten threads. Checkout hangs from now on.",
+              sees: "Checkout hangs, because requests 1 to 10 hold all ten threads. Other pages still work.",
             },
             calc: { when: "10 / 20" },
           },
           {
-            prompt: "The first request for any page finds no free thread in Web.",
+            prompt: "The first checkout request finds no free thread in Web.",
             cells: {
               when: "2.5",
-              sees: "Fifty stuck checkout requests hold every Web thread, so the home page hangs too, though it never calls Tax.",
+              sees: "Every page hangs, even the home page, which never calls Tax: fifty stuck checkouts hold every Web thread.",
             },
             calc: { when: "50 / 20" },
           },
@@ -485,7 +484,7 @@ export default {
             prompt: "The first thread in Pricing is freed.",
             cells: {
               when: "60",
-              sees: "Tax answers the first call. A long queue waits behind it, mostly from users who left long ago.",
+              sees: "The first checkout finishes after a minute. Everyone behind it is still waiting.",
             },
             calc: { when: "0 + 60" },
           },
@@ -499,7 +498,7 @@ export default {
       subskills: ["circuit-breaker"],
       prompt: [
         "A circuit breaker opens after 5 failures in a row and stays open for 30 s. Then it goes half-open and lets one trial call through: success closes it, and failure opens it for another 30 s.",
-        "It starts closed with no failures. For each call, give the breaker's state when the call arrives, whether the call reaches the service, and the state afterwards.",
+        "It starts closed with no failures. For each call, give the breaker's state when the call arrives, whether the call reaches the service, the state afterwards, and why.",
       ],
       table: {
         promptLabel: "Call",
@@ -701,7 +700,7 @@ export default {
             prompt: "Wait 100 ms, then 200 ms, then 400 ms.",
             cells: {
               "in-step": "Yes",
-              when: "1,000 at 100 ms, 300 ms and 700 ms. The gaps grow, which gives the service time, but each wave still arrives at once.",
+              when: "1,000 at 100 ms, 1,000 at 300 ms and 1,000 at 700 ms.",
             },
             calc: { when: ["100", "100 + 200", "100 + 200 + 400"] },
           },
@@ -709,18 +708,17 @@ export default {
             prompt: "Wait a random time up to 100 ms, then up to 200 ms, then up to 400 ms.",
             cells: {
               "in-step": "No",
-              when: "The first wave spreads over 100 ms, roughly 100 retries in each 10 ms, and later waves spread wider still.",
+              when: "The first 1,000 are spread over 100 ms, and each later wave is spread wider.",
             },
-            calc: { when: "1_000 / (100 / 10)" },
           },
           {
             prompt:
-              "Random waits whose upper limit doubles from 100 ms with no cap, for 11 retries.",
+              "Random waits whose upper limit doubles from 100 ms with no cap, for 11 retries. Say too how long the 11th wait can be.",
             cells: {
               "in-step": "No",
-              when: "Spread out, but the 11th wait can reach 102.4 s and all eleven together 204.7 s, long after the user gave up.",
+              when: "Spread out, each wave wider than the last. The 11th wait can reach 102.4 s.",
             },
-            calc: { when: ["0.1 * 2 ** 10", "sum(0.1 * 2 ** k for k in range(11))"] },
+            calc: { when: "0.1 * 2 ** 10" },
           },
         ],
       },
@@ -733,76 +731,65 @@ export default {
       prompt: [
         "A share-trading app shows prices. Its backend calls an internal quote service with `GET /quotes?symbols=...`.",
         "The quote service usually answers in 40 ms, its 99th percentile is 300 ms, and under load it sometimes returns 503. The screen must show prices within 2 seconds.",
-        "Write the timeout and retry policy for this call, with a reason for each setting.",
+        "Write the timeout and retry policy for this call by answering each question.",
       ],
       answer: {
-        promptLabel: "Setting",
-        columns: [
-          { id: "value", label: "Value", marking: "judged" },
-          { id: "why", label: "Why", marking: "judged" },
-        ],
+        promptLabel: "Question",
+        columns: [{ id: "value", label: "Your policy", marking: "judged" }],
         rows: [
           {
-            prompt: "Timeout per attempt",
+            prompt: "How long may one attempt take, and which figure does that follow from?",
             cells: {
-              value: "500 ms",
-              why: "Above the 99th percentile, so healthy calls are not cut off, and short enough to leave room for retries.",
+              value:
+                "500 ms, above the 99th percentile of 300 ms, so that healthy calls are not cut off.",
             },
           },
           {
-            prompt: "Attempts",
+            prompt: "How many attempts do you make, and how long can they all take at worst?",
             cells: {
-              value: "3 in total",
-              why: "Three attempts of 500 ms plus waits of up to 100 and 200 ms take at most 1.8 s, inside the 2 s budget.",
+              value:
+                "3 attempts. At 500 ms each, with waits of up to 100 and 200 ms, they take at most 1.8 s.",
             },
-            calc: { why: "(3 * 500 + 100 + 200) / 1_000" },
+            calc: { value: "(3 * 500 + 100 + 200) / 1_000" },
           },
           {
-            prompt: "Backoff",
+            prompt:
+              "How long is the wait before each retry, and what does each part of it prevent?",
             cells: {
-              value: "Up to 100 ms, then up to 200 ms, capped",
-              why: "Gives the quote service time to recover instead of hitting it again at once.",
-            },
-          },
-          {
-            prompt: "Jitter",
-            cells: {
-              value: "A random wait between zero and the backoff value",
-              why: "Keeps the backend's many instances from retrying in step.",
+              value:
+                "A random wait of up to 100 ms, then of up to 200 ms. Longer waits stop the backend from pressing a service that is struggling, and the random part stops its instances from retrying in step.",
             },
           },
           {
-            prompt: "Retry on",
+            prompt: "Which failures do you retry, and why does a repeat of this call do no harm?",
             cells: {
-              value: "Timeouts, connection errors, 503 and 429",
-              why: "These can pass, and the call is a `GET`, so a repeat is harmless.",
+              value:
+                "Timeouts, connection errors and 503. The call is a `GET`, so it changes nothing.",
             },
           },
           {
-            prompt: "Never retry on",
-            cells: { value: "400, 401 and 404", why: "The same request fails the same way." },
+            prompt: "Which failures do you not retry, and why?",
+            cells: { value: "400, 401 and 404, because the same request fails the same way." },
           },
           {
-            prompt: "Circuit breaker",
+            prompt: "In a long outage, when do calls stop altogether, and how do they start again?",
             cells: {
-              value: "Open when about half the calls in 10 s fail, with a trial call after 5 s",
-              why: "During an outage every screen would otherwise wait through three timeouts.",
+              value:
+                "A circuit breaker opens when about half the calls in 10 s fail, and lets a trial call through after 5 s.",
             },
           },
           {
-            prompt: "Fallback",
-            cells: {
-              value: "The last known prices, marked as delayed",
-              why: "The user still sees something within 2 s.",
-            },
+            prompt: "What does the screen show when no price has arrived in time?",
+            cells: { value: "The last known prices, marked as delayed." },
           },
         ],
       },
       markingNotes: [
-        "Other numbers are accepted when they are derived from the latency figures and the 2 s budget. A timeout below the 99th percentile, such as 100 ms, is marked down because it cuts off healthy calls.",
-        "A policy whose attempts and waits add up to more than 2 s is marked down for subskill 1.",
-        "Backoff without a random part does not pass subskill 3.",
-        "Retrying a 400 or a 404 does not pass subskill 2.",
+        "Other numbers are right when they follow from the latency figures and the 2 s limit. A timeout below the 99th percentile, such as 100 ms, cuts off healthy calls.",
+        "Attempts and waits that can add up to more than 2 s break the screen's limit.",
+        "A wait with no random part lets every instance of the backend retry at the same moment.",
+        "A 429 is worth retrying too, after the wait it names.",
+        "Any fallback is right if nobody could take it for a live price.",
       ],
     },
   ],
@@ -1257,26 +1244,23 @@ export default {
         id: "no-timeout-effect",
         subskill: "timeouts",
         question:
-          "A service calls a dependency with no timeout, and the dependency hangs. What happens to the service?",
+          "A service answers every page with threads from one pool. It calls a dependency with no timeout, and the dependency stops answering. What happens?",
         options: [
+          { correct: true, text: "The waiting calls hold threads until none is left for any page" },
           {
             correct: false,
-            text: "The call fails after a sensible default.",
-            wrongIdea: "Many clients wait forever unless told otherwise.",
-          },
-          {
-            correct: true,
-            text: "Its threads fill with waiting calls until it cannot serve anything.",
+            text: "The calls fail after the few seconds that the library waits by default",
+            wrongIdea: "Every client library comes with a short default timeout.",
           },
           {
             correct: false,
-            text: "Nothing. The problem stays inside the dependency.",
-            wrongIdea: "Ignores that a waiting caller holds a thread or a connection.",
+            text: "The pages that use the dependency hang, and the others stay fast",
+            wrongIdea: "A slow dependency hurts only the requests that call it.",
           },
           {
             correct: false,
-            text: "The operating system cancels the call after a second.",
-            wrongIdea: "Nothing cancels a call that has no timeout.",
+            text: "The network closes the silent connections, so the calls soon fail",
+            wrongIdea: "The network notices when the other side has stopped working.",
           },
         ],
       },
@@ -1285,45 +1269,42 @@ export default {
         subskill: "timeouts",
         question: "A gateway calls Search, which calls Index. How should their timeouts compare?",
         options: [
-          {
-            correct: false,
-            text: "All the same",
-            wrongIdea: "The outer layer then gives up while the inner one keeps working.",
-          },
+          { correct: false, text: "All the same", wrongIdea: "One timeout suits every layer." },
           { correct: true, text: "Each inner timeout shorter than the one above it" },
           {
             correct: false,
             text: "Each inner timeout longer than the one above it",
-            wrongIdea: "The outer layer then gives up while the inner one keeps working.",
+            wrongIdea: "The calls nearest the bottom need the most time.",
           },
           {
             correct: false,
-            text: "Only the outermost call needs one.",
-            wrongIdea: "Inner calls then hold threads for as long as the bottom hangs.",
+            text: "Only the outermost call needs one",
+            wrongIdea: "When the outer call times out, the inner calls stop as well.",
           },
         ],
       },
       {
         id: "safe-retry",
         subskill: "idempotent-retries",
-        question: "Which failed call is safe to retry automatically?",
+        question:
+          "A client library retries some failures on its own. Which of these should it retry?",
         options: [
           {
             correct: false,
-            text: "`POST /payments` that timed out",
-            wrongIdea: "Assumes every call is safe to retry.",
-          },
-          { correct: true, text: "`PUT /users/58/name` with the full new name, which timed out" },
-          {
-            correct: false,
-            text: "`POST /orders` that returned 400",
-            wrongIdea: "A malformed request fails the same way again.",
+            text: "`POST /payments`, sent with no key, that timed out",
+            wrongIdea: "A call that timed out has not happened.",
           },
           {
             correct: false,
-            text: "`POST /messages` whose connection reset after the request was sent",
-            wrongIdea: "Assumes every call is safe to retry.",
+            text: "`PUT /users/58/name` that was answered with 400",
+            wrongIdea: "Any idempotent call is worth retrying, whatever the error.",
           },
+          {
+            correct: false,
+            text: "`POST /messages` whose connection reset before an answer",
+            wrongIdea: "A call that got no answer was never processed.",
+          },
+          { correct: true, text: "`DELETE /sessions/58` that timed out" },
         ],
       },
       {
@@ -1334,44 +1315,45 @@ export default {
           {
             correct: false,
             text: "The charge failed, so it can be sent again.",
-            wrongIdea: "Assumes every call is safe to retry.",
+            wrongIdea: "Every call is safe to retry.",
           },
           {
             correct: false,
             text: "The charge succeeded.",
-            wrongIdea: "A timeout says nothing about the outcome.",
+            wrongIdea: "A slow answer is a late success.",
           },
           { correct: true, text: "Nothing: the charge may or may not have happened." },
           {
             correct: false,
             text: "The provider will refund any duplicate on its own.",
-            wrongIdea: "Pushes the problem onto someone else.",
+            wrongIdea: "The other side cleans up after an unsafe retry.",
           },
         ],
       },
       {
         id: "overloaded-503",
         subskill: "backoff-jitter",
-        question: "A service answers 503 because it is overloaded. What should a client do?",
+        question:
+          "Thousands of clients get a 503 from an overloaded service at the same moment. Which retry rule gives it the best chance to recover?",
         options: [
           {
             correct: false,
-            text: "Retry at once, so the result arrives sooner.",
-            wrongIdea: "Assumes retrying at once helps a struggling service.",
+            text: "Up to four tries, with waits of exactly 1, 2 and then 4 seconds",
+            wrongIdea: "Longer waits are enough to keep the clients apart.",
           },
           {
             correct: false,
-            text: "Retry at once from several threads in parallel.",
-            wrongIdea: "Assumes retrying at once helps a struggling service.",
-          },
-          {
-            correct: false,
-            text: "Retry every 100 ms until it works.",
-            wrongIdea: "A fixed short delay keeps the pressure on and never stops.",
+            text: "One retry straight away, and then a random wait before the rest",
+            wrongIdea: "One quick retry costs a struggling service nothing.",
           },
           {
             correct: true,
-            text: "Wait before retrying, longer each time and by a random amount, and stop after a few attempts.",
+            text: "Up to four tries, each after a random wait from a growing range",
+          },
+          {
+            correct: false,
+            text: "Tries without limit, each after a random wait of up to ten seconds",
+            wrongIdea: "Random waits make endless retries harmless.",
           },
         ],
       },
@@ -1380,24 +1362,21 @@ export default {
         subskill: "backoff-jitter",
         question: "What does jitter add to exponential backoff?",
         options: [
+          { correct: true, text: "It keeps clients that failed together from retrying together" },
           {
-            correct: true,
-            text: "It spreads out clients that failed together, so their retries do not arrive in step.",
+            correct: false,
+            text: "It makes each wait longer than the last, so the load eases off",
+            wrongIdea: "Jitter and the growth of the waits are the same thing.",
           },
           {
             correct: false,
-            text: "It makes each wait longer than the last.",
-            wrongIdea: "That is what the exponential part does.",
+            text: "It limits the attempts, so that a client gives up in the end",
+            wrongIdea: "Jitter decides when to stop.",
           },
           {
             correct: false,
-            text: "It limits the number of attempts.",
-            wrongIdea: "That is the attempt cap.",
-          },
-          {
-            correct: false,
-            text: "It makes retries safe for calls that are not idempotent.",
-            wrongIdea: "Timing does not change whether a repeat does harm.",
+            text: "It makes retries safe for calls that are not idempotent",
+            wrongIdea: "Every call is safe to retry if the timing is right.",
           },
         ],
       },
@@ -1409,45 +1388,43 @@ export default {
           {
             correct: false,
             text: "Sends every call, with a shorter timeout.",
-            wrongIdea: "Assumes an open breaker keeps sending requests.",
+            wrongIdea: "An open breaker keeps sending requests.",
           },
           { correct: true, text: "Fails each call at once without sending it." },
           {
             correct: false,
             text: "Holds calls until the dependency recovers, then sends them.",
-            wrongIdea: "Callers would wait, which is what the breaker exists to stop.",
+            wrongIdea: "An open breaker queues calls for later.",
           },
           {
             correct: false,
             text: "Sends one call in ten and fails the rest.",
-            wrongIdea: "Assumes an open breaker keeps sending requests.",
+            wrongIdea: "An open breaker keeps sending some of the requests.",
           },
         ],
       },
       {
         id: "cool-down-ends",
         subskill: "circuit-breaker",
-        question: "A breaker's open period ends. What happens next?",
+        question:
+          "A breaker's open period ends while the dependency is still down. What happens to the next call?",
         options: [
           {
             correct: false,
-            text: "It closes and sends all traffic again.",
-            wrongIdea: "Skips the trial, so a service that is still broken gets full load.",
+            text: "It is sent, and so are those after it until enough of them have failed",
+            wrongIdea: "An open breaker closes when its period ends.",
           },
           {
             correct: false,
-            text: "It stays open until an engineer resets it.",
-            wrongIdea: "A breaker recovers on its own.",
-          },
-          {
-            correct: true,
-            text: "It goes half-open and lets a trial call through: success closes it, failure opens it again.",
+            text: "It fails at once, because no health check has passed yet",
+            wrongIdea: "A breaker reopens the way once a health check passes.",
           },
           {
             correct: false,
-            text: "It sends every call that failed while it was open.",
-            wrongIdea: "Floods a service that may not have recovered.",
+            text: "It waits while the breaker sends a test request of its own",
+            wrongIdea: "A breaker finds out about a recovery with its own traffic.",
           },
+          { correct: true, text: "It is sent as a trial, and its failure opens the breaker again" },
         ],
       },
       {
@@ -1470,23 +1447,23 @@ export default {
         id: "where-to-retry",
         subskill: "amplification",
         question:
-          "Retries at every layer are overwhelming a failing database. Which change helps most?",
+          "Three layers each make up to 4 attempts, and the database below them is failing under the load. Which change takes the most calls off it?",
         options: [
           {
             correct: false,
-            text: "More retries at the top, so users see fewer errors",
-            wrongIdea: "More retries multiply the load further.",
-          },
-          { correct: true, text: "Retry in one layer only and let the others fail fast" },
-          {
-            correct: false,
-            text: "Remove the timeouts so calls stop failing",
-            wrongIdea: "Trades errors for hung threads.",
+            text: "Backoff with jitter at all three layers",
+            wrongIdea: "Spreading retries out makes them fewer.",
           },
           {
             correct: false,
-            text: "Retry at once instead of waiting",
-            wrongIdea: "Assumes retrying at once helps a struggling service.",
+            text: "Half as many attempts at every layer",
+            wrongIdea: "Fewer attempts everywhere do as much as retrying in one place.",
+          },
+          { correct: true, text: "Retries at one layer, with the others failing fast" },
+          {
+            correct: false,
+            text: "A shorter timeout on the calls at every layer",
+            wrongIdea: "Calls that fail sooner are retried less.",
           },
         ],
       },
@@ -1545,13 +1522,13 @@ export default {
           {
             id: "counts",
             label: "Counts",
-            asks: "The calls each layer receives for one request, with the arithmetic.",
+            asks: "The calls each service and the store receive for one tap, with the arithmetic, and then the calls a second that reach the store.",
             subskills: ["amplification"],
           },
           {
             id: "fix",
             label: "Fix",
-            asks: "Where the retries should happen instead, and what the other layers do.",
+            asks: "Where the retries should happen instead, what the other layers do, and how many calls then reach the bottom.",
             subskills: ["amplification", "circuit-breaker"],
           },
         ],
@@ -1562,26 +1539,26 @@ export default {
           {
             id: "settings",
             label: "Settings",
-            asks: "The threshold, the open period and the trial rule.",
+            asks: "What counts as a failure, the threshold, the open period and the trial rule, with a reason for the threshold.",
             subskills: ["circuit-breaker"],
           },
           {
             id: "outage",
             label: "Outage",
-            asks: "Each change of state as the dependency fails, with times.",
-            subskills: ["circuit-breaker"],
+            asks: "Each change of state as the courier fails, with times, and what shoppers get meanwhile.",
+            subskills: ["circuit-breaker", "timeouts"],
           },
           {
             id: "recovery",
             label: "Recovery",
-            asks: "Each change of state as it recovers, with times.",
+            asks: "Each change of state as it recovers, with times, and how long calls stay off after the courier is back.",
             subskills: ["circuit-breaker"],
           },
           {
-            id: "callers",
-            label: "Callers",
-            asks: "What callers get in each state.",
-            subskills: ["circuit-breaker", "timeouts"],
+            id: "shared",
+            label: "One or many",
+            asks: "Whether the servers share one breaker or keep one each, and what that choice costs.",
+            subskills: ["circuit-breaker"],
           },
         ],
       },
@@ -1591,36 +1568,41 @@ export default {
         id: "slow-payment-provider",
         form: "retry-policy",
         prompt:
-          "A payment provider sometimes takes 30 seconds to answer. Set the timeout and retry policy for the call that charges a card, and justify each number.",
+          "A payment provider usually answers in 800 ms, and 99 answers in 100 arrive within 2.4 seconds, but now and then one takes 30 seconds. The shopper must hear something within 9 seconds. Set the timeout and retry policy for the call that charges a card, and justify each number.",
         judgeLooksFor: [
-          "A timeout well under 30 seconds, chosen from the provider's normal latency and how long the user will wait.",
-          "No blind retry of the charge: an idempotency key, or a status check before trying again.",
-          "Backoff with a random part, and a small cap on attempts.",
-          "A breaker or a fallback for a long outage.",
-          "A plan for the slow case, such as showing the payment as pending and confirming it later.",
+          "A timeout for each attempt argued from the provider's figures: a little above 2.4 seconds, or longer so that a slow charge is not abandoned, with the shopper told something in the meantime.",
+          "An overall deadline that lets the shopper hear something within 9 seconds.",
+          "What is retried, such as timeouts and 503, a small cap on the attempts, and what is never retried, such as a declined card or a 400.",
+          "What makes a repeat harmless, such as an idempotency key or a check of the payment's status first.",
+          "A wait before each retry that grows, with a random part.",
+          "When calls stop in a long outage and how they resume, such as a breaker with a trial call.",
+          "What the shopper sees in the slow case, such as a payment shown as pending and confirmed later.",
         ],
       },
       {
         id: "twenty-seven-calls",
         form: "amplification",
-        prompt: "Show how retries at three layers turn one failure into 27 calls.",
+        prompt:
+          "A phone app calls Feed, Feed calls Profiles, and Profiles calls a user store that is down. The app, Feed and Profiles each make up to 3 attempts. Work out how many calls reach the store for one tap in the app, and for 1,200 taps a second. Then change the policy and work it out again.",
         judgeLooksFor: [
-          "A chain of three callers above a failing dependency.",
-          "Three attempts per layer, multiplied: 3, 9, then 27.",
-          "The load at scale, such as 27,000 calls a second for 1,000 requests a second.",
-          "The fix: retry in one layer, fail fast in the others, with a retry budget or a breaker.",
+          "The chain: three callers, one above the other, over a store that fails.",
+          "The attempts multiply: 3 calls to Feed, 9 to Profiles and 27 to the store for one tap.",
+          "32,400 calls a second reach the store at 1,200 taps a second.",
+          "Retries in one layer only, while the other two pass the failure straight up.",
+          "The new count: 3 calls to the store for one tap, or fewer with a retry budget or a breaker.",
         ],
       },
       {
         id: "breaker-outage",
         form: "breaker-walk",
-        prompt: "Walk a circuit breaker through one outage and one recovery.",
+        prompt:
+          "A checkout asks a courier company for a delivery price 80 times a second, from ten servers. Choose the settings of a circuit breaker for that call, then walk it through one outage and one recovery.",
         judgeLooksFor: [
-          "Closed, with a failure count and the threshold that opens it.",
-          "Open: calls fail at once without reaching the dependency, and a fallback is served.",
-          "Half-open after the cool-down, with a trial call.",
-          "A failed trial reopening it, and a successful trial closing it.",
-          "That a recovery during the open period is noticed only at the next trial.",
+          "What counts as a failure, such as a timeout or a 5xx but not a 4xx, and a threshold argued from the traffic, such as half the calls in ten seconds.",
+          "Closed to open when the threshold is passed, with a time. From then on calls fail at once and shoppers get a fallback, such as a standard delivery price.",
+          "Open to half-open when the open period ends, with a trial call. A failed trial opens it again.",
+          "A successful trial closes it. The courier can have been back for up to a whole open period before that.",
+          "One breaker for each server or one for all, with a cost, such as each server having to see the failures for itself, or a shared state that every call has to read.",
         ],
       },
     ],

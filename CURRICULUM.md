@@ -89,7 +89,7 @@ The rubrics in the worked examples describe level 4.
 | 1 | Recognises the idea when it is shown. |
 | 2 | Explains it with prompting. |
 | 3 | Explains it without prompting and applies it to the standard example. |
-| 4 | Can do independently: applies it to a variant not seen before, states complexity and one edge case unasked, and justifies the choice against an alternative. |
+| 4 | Can do independently: applies it to a variant not seen before and gives everything the question asks for, correctly and without help. A recall match gives full marks for this. |
 | 5 | Holds level 4 across spaced reviews and on unlabelled problems. |
 
 ### Sources and link policy
@@ -520,7 +520,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   3. Write the accumulator pattern: initialise, update inside the loop, use after the loop.
   4. Trace nested loops and count how many times the inner body runs.
   5. Predict the effect of `break` and `continue` on the loop variable and the accumulator.
-- Drills: trace (a loop with an accumulator, give the value after each iteration); predict (how many times a nested body runs); implement (the body of a counting loop); scenario (count the days until a doubling area fills a pond, and the pairs from two lists that fit a budget).
+- Drills: trace (a loop with an accumulator, give the value after each iteration); predict (how many times a nested body runs); implement (the body of a loop that finds the longest run of dry days); scenario (count the days until a doubling area fills a pond, and the pairs from two lists that fit a budget).
 - Visualisation (`sequence` + `frames`): A pointer walks the sequence one element per step while the frame shows the loop variable and the accumulator changing.
 - Primer: [Python tutorial: More Control Flow Tools](https://docs.python.org/3/tutorial/controlflow.html).
 - Draft from vault notes: `python-loops`.
@@ -546,7 +546,6 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
 - Primer: [Python tutorial: An Informal Introduction to Python](https://docs.python.org/3/tutorial/introduction.html); [Python tutorial: Data Structures](https://docs.python.org/3/tutorial/datastructures.html).
 - Draft from vault notes: `python-strings`, `python-lists-and-tuples`.
 - Exercises (in app):
-  - Write `min_max(nums)` returning a tuple.
   - Write `rotate_left(items, k)` that returns a new list.
   - Write `is_palindrome(s)` using a slice, then again using a loop.
   - Write `initials(full_name)`.
@@ -567,7 +566,6 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
 - Primer: [Python Programming FAQ](https://docs.python.org/3/faq/programming.html).
 - Draft from vault notes: `python-mutability-and-references`.
 - Exercises (in app):
-  - Write `without_first(items)` that does not change `items`.
   - Write `clear_in_place(items)` that empties the caller's list.
   - Explain in writing why `b = a` followed by `b.sort()` reorders `a`.
 
@@ -619,14 +617,14 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Iterate over keys, values and items.
   3. Answer "have I seen this before" with a set, and "what goes with this" with a dictionary.
   4. Explain why keys and set elements must be immutable.
-- Drills: trace (a loop that fills a dictionary, show it after each iteration); predict (the length of a set built from a list with repeats); implement (invert a dictionary with unique values); scenario (build a lookup by row and seat, and compare who came on two nights).
+- Drills: trace (a loop that fills a dictionary, show it after the second and third iterations); predict (the length of a set built from a list with repeats); implement (invert a dictionary with unique values); scenario (build a lookup by row and seat, and compare who came on two nights).
 - Visualisation (`sequence` + `mapping`): A pointer walks the input and each step inserts or updates one row of the dictionary or set shown beside it.
 - Primer: [Python tutorial: Data Structures](https://docs.python.org/3/tutorial/datastructures.html).
 - Draft from vault notes: `python-dictionaries`.
 - Exercises (in app):
   - Write `word_lengths(words)` mapping each word to its length.
   - Write `unique_in_order(items)` that keeps the first occurrence of each item.
-  - Write `lookup(phonebook, name)` that returns `"unknown"` for a missing name.
+  - Write `lookup(phonebook, name)` that returns a person's newest number, or `"unknown"` for a missing name or an empty list.
 
 ### DSA: Silver
 
@@ -749,7 +747,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Implement a stack on a Python list and say why both operations are O(1).
   3. Explain why `list.pop(0)` is O(n) and use `collections.deque` for a queue.
   4. Choose a stack or a queue for a described process.
-- Drills: trace (interleaved push and pop calls, show the contents after each); predict (the output order of the same operations on a stack and on a queue); implement (`Queue` using a `deque`); scenario (the order returned books leave a pile; the order bakery customers are served).
+- Drills: trace (interleaved push and pop calls, give the contents after two named turns); predict (the output order of the same operations on a stack and on a queue); implement (groups that leave the front of a `deque` while they fit); scenario (the order returned books leave a pile; the order bakery customers are served).
 - Visualisation (`sequence`): The container is drawn with one open end for a stack or two for a queue; each step adds or removes exactly one cell.
 - Primer: [Python tutorial: Data Structures](https://docs.python.org/3/tutorial/datastructures.html); [Python library: collections](https://docs.python.org/3/library/collections.html); Hello Interview: [Stack Overview](https://www.hellointerview.com/learn/code/stack/overview).
 - Draft from vault notes: `stack-and-queue`, `abstract-base-class`.
@@ -768,7 +766,7 @@ Practice is an in-app exercise set that runs in the Python runner against hidden
   2. Trace control flow through `try`, `except`, `else` and `finally`.
   3. Predict how an uncaught exception unwinds through several frames and classes.
   4. Define a custom exception class and catch it by type.
-- Drills: trace (an exception raised two calls deep and caught in the outermost frame); predict (which of `except`, `else` and `finally` run); implement (raise `EmptyStackError` from `pop`); scenario (a booking that must fail and a search that may find nothing; a camera import that handles one error, passes on the rest and always closes the camera).
+- Drills: trace (an exception raised two calls deep and caught in the outermost frame); predict (which of `except`, `else` and `finally` run); implement (raise a built-in error for each kind of invalid argument); scenario (a booking that must fail and a search that may find nothing; a camera import that handles one error, passes on the rest and always closes the camera).
 - Visualisation (`frames`): When a line raises, frames pop one per step until a matching handler is found, and the code pane then jumps to it.
 - Primer: [Python tutorial: Errors and Exceptions](https://docs.python.org/3/tutorial/errors.html).
 - Draft from vault notes: `exceptions`.
@@ -886,7 +884,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   3. Make a second pass over the input, in order, to find the first element with a given count.
   4. Use a fixed array of 26 counts for lowercase letters and say when it beats a dictionary.
   5. Explain why counting is O(n) and sorting to compare is O(n log n).
-- Drills: trace (the count dictionary after each character); predict (`Counter(a) == Counter(b)` and `Counter(a) - Counter(b)` for given strings); implement (build a frequency map without `Counter`).
+- Drills: trace (the count dictionary part way through and at the end); predict (`Counter(a) == Counter(b)` and `Counter(a) - Counter(b)` for given strings); implement (build a frequency map without `Counter`).
 - Visualisation (`sequence` + `mapping`): A pointer moves across the string; each step increments one row of the count table, and a second pass highlights the row being read.
 - Primer: primer written in-app.
 - Reference: [Python library: collections](https://docs.python.org/3/library/collections.html).
@@ -971,7 +969,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
   4. Build a new list by appending to a tail pointer.
   5. Reverse a list with `prev`, `curr` and `nxt`, saving `nxt` before overwriting `curr.next`.
   6. Compare with an array: O(1) insert or delete once positioned, and O(n) to reach a position.
-- Drills: trace (every `next` reference after each line of a deletion and of a reversal); predict (the list that results when `nxt` is not saved); implement (the four lines of the reversal loop).
+- Drills: trace (every `next` reference after each line of a deletion and of a reversal); predict (the list that results when `nxt` is not saved); implement (the reversal loop and the link to the rest of the list).
 - Visualisation (`linked-list`): Nodes are boxes joined by arrows with labelled pointers; each step moves one pointer or redirects one arrow.
 - Primer: Hello Interview: [Linked List Overview](https://www.hellointerview.com/learn/code/linked-list/overview); Hello Interview: [Swap Nodes in Pairs](https://www.hellointerview.com/learn/code/linked-list/swap-nodes-in-pairs).
 - Draft from vault notes: `linked-list`, `array-vs-linked-list`.
@@ -1003,7 +1001,7 @@ This subconcept is written out in full under [Worked example 1](#worked-example-
 - Primer: Hello Interview: [Linked List Cycle](https://www.hellointerview.com/learn/code/linked-list/linked-list-cycle); Hello Interview: [Palindrome Linked List](https://www.hellointerview.com/learn/code/linked-list/palindrome-linked-list); Hello Interview: [Remove Nth Node From End of List](https://www.hellointerview.com/learn/code/linked-list/remove-nth-node-from-end-of-list); Hello Interview: [Reorder List](https://www.hellointerview.com/learn/code/linked-list/reorder-list).
 - Draft from vault notes: `linked-list`.
 - Exercises (in app):
-  - Write `middle(head)` and state which node it returns for an even length.
+  - Write `middle(head)`, which returns both middle nodes for an even length.
   - Write `kth_from_end(head, k)` in one pass.
   - Write `has_cycle(head)` twice, once with a set and once with two pointers.
 
@@ -1102,7 +1100,6 @@ Problem 15 sits here because sorting is the step that makes it possible, and it 
 - Reference: Hello Interview: [3-Sum](https://www.hellointerview.com/learn/code/two-pointers/3-sum); Hello Interview: [Triangle Numbers](https://www.hellointerview.com/learn/code/two-pointers/valid-triangle-number).
 - Draft from vault notes: `merge-sort`, `quicksort`, `divide-and-conquer`, `recurrence-relation`.
 - Exercises (in app):
-  - Write `merge(a, b)` for two sorted lists.
   - Write `merge_sort(nums)`, which returns a new sorted list.
   - Write `partition(nums, lo, hi)` around the last element and return the pivot position.
   - Write `quicksort(nums)` in place.
@@ -1564,7 +1561,7 @@ Its subconcepts are medium-level, and each has at most three LeetCode problems.
   4. Backtrack on a grid by marking a cell on entry and unmarking it on exit.
   5. Prune a branch as soon as it cannot lead to a valid answer.
   6. Estimate the size of the output, and explain the exponential or factorial bound.
-- Drills: trace (the current path at each node of the tree, in visiting order); predict (the results when the path is appended without copying, and when a grid cell is not unmarked); implement (the loop with choose and un-choose).
+- Drills: trace (the current path at chosen nodes of the tree, in visiting order); predict (the results when the path is appended without copying, and when a grid cell is not unmarked); implement (the loop with choose and un-choose).
 - Visualisation (`tree` + `grid`): The solution-space tree grows one node per step, with the current path shown as a list or as marked cells on a grid; a backtrack step removes the last choice.
 - Primer: Hello Interview: [Backtracking Overview](https://www.hellointerview.com/learn/code/backtracking/overview); Hello Interview: [Solution Space Trees](https://www.hellointerview.com/learn/code/backtracking/solution-space-trees); Hello Interview: [Subsets](https://www.hellointerview.com/learn/code/backtracking/subsets); Hello Interview: [Combination Sum](https://www.hellointerview.com/learn/code/backtracking/combination-sum); Hello Interview: [Generate Parentheses](https://www.hellointerview.com/learn/code/backtracking/generate-parentheses); Hello Interview: [Word Search](https://www.hellointerview.com/learn/code/backtracking/word-search).
 
@@ -1969,7 +1966,7 @@ There is no diagram canvas, so every answer is chosen or typed.
 
 - Multiple-choice recall questions.
   Each question has one correct option and three distractors, and each is tied to one subskill.
-  A subconcept has at least two questions per subskill.
+  A subconcept has at least one question per subskill, and two or more where there are enough real mistakes to build the options on.
   The distractors are built on common wrong ideas, and each v1 outline names the ideas to use.
   The player answers closed-book, and the app marks the choice.
 - Structured-response questions.
@@ -2110,7 +2107,7 @@ This subconcept is written out in full under [Worked example 2](#worked-example-
 - Visualisation (`frames` + `lanes`): Each process is a box with its own heap, and each thread has its own stack inside it; each step is one write, shown in every place that can see it.
 - Primer: [Operating Systems: Three Easy Pieces, chapter 4, The Process (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf); [Operating Systems: Three Easy Pieces, chapter 26, Concurrency: An Introduction (PDF)](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf); [Python library: threading](https://docs.python.org/3/library/threading.html); [Python library: multiprocessing](https://docs.python.org/3/library/multiprocessing.html).
 - Draft from vault notes: `process`, `thread`, `interprocess-communication`, `process-scheduling`.
-- Multiple-choice recall: distractors are built on the ideas that each thread has its own heap; that two processes share variables by default; that threads are the safer choice because they are cheaper.
+- Multiple-choice recall: distractors are built on the ideas that each thread has its own heap; that two processes share variables by default; that a crash in native code ends only the thread it happens in.
 - Structured-response questions:
   - A browser runs each tab as a process and a web server runs each request on a thread.
     Explain both choices.
@@ -2293,7 +2290,7 @@ Platinum takes one service and makes it concurrent, then makes it more than one 
 - Draft from vault notes: `express-and-rest-api`.
 - Multiple-choice recall: distractors are built on the ideas that WebSockets are the best choice for every live feature; that GraphQL removes the need to think about query cost; that gRPC suits a public browser client.
 - Structured-response questions:
-  - Choose a protocol for a public CRUD API, an internal pricing service, live scores, shared cursors, and a dashboard that refreshes each minute.
+  - Choose a protocol for a public CRUD API, an internal pricing service under a high call rate, live scores, shared cursors, and a dashboard that refreshes each minute.
   - Explain what SSE cannot do that WebSockets can, and why SSE is still often the better choice.
   - Describe the N+1 query problem in a GraphQL resolver.
 
@@ -2583,7 +2580,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
 - Visualisation (`system` + `lanes`): A job moves from the API to the queue, to a worker and to the results store, and a saga runs across service lanes; each step changes one status field or runs one action or compensation.
 - Primer: primer written in-app.
 - Reference: Hello Interview: [Common Patterns](https://www.hellointerview.com/learn/system-design/in-a-hurry/patterns); Hello Interview: [Key Technologies](https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies); Hello Interview: [Temporal Deep Dive](https://www.hellointerview.com/learn/system-design/deep-dives/temporal).
-- Multiple-choice recall: distractors are built on the ideas that a long task should hold the request open until it finishes; that a retried job is safe without idempotency; that a database transaction can span several services; that a compensating action is the same as a rollback.
+- Multiple-choice recall: distractors are built on the ideas that a long task should hold the request open until it finishes; that only the acknowledgement keeps a job from taking effect twice; that a database transaction can span several services; that a compensating action is the same as a rollback.
 - Structured-response questions:
   - Design "export my data", which takes ten minutes.
   - A worker dies halfway through a job.
@@ -2611,7 +2608,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
 - Visualisation (`lanes` + `mapping`): Two buyer lanes run beside one database row with a version number; each step runs one statement from one buyer.
 - Primer: primer written in-app.
 - Reference: Hello Interview: [Common Patterns](https://www.hellointerview.com/learn/system-design/in-a-hurry/patterns); [PostgreSQL documentation: Explicit Locking](https://www.postgresql.org/docs/current/explicit-locking.html); [PostgreSQL documentation: Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html); Hello Interview: [CAP Theorem for System Design Interviews](https://www.hellointerview.com/learn/system-design/core-concepts/cap-theorem).
-- Multiple-choice recall: distractors are built on the ideas that reading a value and then writing it back is safe under load; that a version check suits a resource everyone wants at once; that a lock with no expiry is safe; that a reservation needs no time limit.
+- Multiple-choice recall: distractors are built on the ideas that reading a value and then writing it back is safe under load; that a version check suits a resource everyone wants at once; that a lock store stops a holder whose lock has expired; that a hold ends when something deletes it.
 - Structured-response questions:
   - Two users buy the last seat within five milliseconds.
     Show the schedule that double-books and three ways to prevent it.
@@ -2634,7 +2631,7 @@ The gated breakdowns are replaced by structured-response prompts written for pre
 - Drills: trace (a radius query over a geohash grid); predict (which neighbouring cells must also be searched); implement (choose an index for static places and for moving objects).
 - Visualisation (`grid` + `keyspace`): A map is divided into cells with their hash prefixes; each step of a query adds the cells that must be checked.
 - Primer: Hello Interview: [Proximity Search in System Design Interviews](https://www.hellointerview.com/learn/system-design/deep-dives/proximity-search); Hello Interview: [Common Patterns](https://www.hellointerview.com/learn/system-design/in-a-hurry/patterns).
-- Multiple-choice recall: distractors are built on the ideas that an ordinary index on latitude and longitude answers a radius query; that one geohash cell is enough to search; that moving objects can be indexed like static ones; that every location feature needs a geospatial index.
+- Multiple-choice recall: distractors are built on the ideas that an ordinary index on latitude and longitude answers a radius query; that a shorter prefix always brings two close points into one cell; that each member of a set can expire on its own; that every location feature needs a geospatial index.
 - Structured-response questions:
   - Index five million restaurants for "within 2 km".
   - Index a million drivers who each report a location every five seconds.
@@ -3043,7 +3040,7 @@ print(first_repeat([4, 7, 1, 7, 4]))
 | What is in `seen` when `i` is 2, before the check? | `{4, 7}` |
 | What is printed? | `3` |
 | What is in `seen` when the function returns? | `{4, 7, 1}` |
-| Is the last element ever read? | No, the function returns at index 3. |
+| How many times does the check on line 4 run? | 4: once for each index from 0 to 3. The function returns there and never reads the last element. |
 
 #### Drill 2: predict the output (subskill 4)
 
@@ -3131,8 +3128,8 @@ print(unique_in_order([3, 1, 3, 2, 1]))
 | Question | Answer |
 | --- | --- |
 | What is printed? | `[3, 1, 2]` |
-| Which line makes this O(n squared)? | `if x not in out`, because `out` is a list. |
-| How do you fix it and keep the output order? | Keep a set beside the list: test `x not in seen`, then append to `out` and add to `seen`. |
+| Someone replaces the whole body with `return list(set(nums))`. What can that get wrong, and why? | The order of the result: a set does not keep the order in which values were added, so the list need not come out as `[3, 1, 2]`. |
+| How would you make `unique_in_order` O(n) on average without changing what it returns? | Keep a set beside the list: test `x not in seen`, which does not scan `out`, then append to `out` and add to `seen`. |
 
 #### Drill 7: code tracing (subskill 3 on a generated sequence)
 
@@ -3437,17 +3434,17 @@ The player answers closed-book.
 
 | # | Subskill | Question | Options | Answer | What the distractors test |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1 | A library lets members borrow and return books. Which list of resources fits best? | A: books, members, borrow, return. B: books, members, loans. C: library. D: bookActions. | B | A and D turn actions into resources, and C hides every entity behind one name. |
-| 2 | 1 | A user can like a post. Which endpoint fits a REST API best? | A: `POST /likePost?postId=9`. B: `PUT /posts/9/like`. C: `GET /posts/9/addLike`. D: `POST /posts/9` with body `{"action": "like"}`. | B | A and D carry an action, and C changes state with a `GET`. |
+| 1 | 1 | A tool shop lets members rent, extend and return tools. Which list of resources fits best? | A: tools, members, rent, extend, return. B: tools, members, rentals. C: tools, members, renters. D: tools, members. | B | A turns actions into resources, C makes a second thing of a member who rents, and D leaves the rental no place of its own. |
+| 2 | 1 | A signed-in user can like a post once. In this API, `me` in a path stands for the signed-in user. Which endpoint fits REST best? | A: `POST /users/me/likePost` with body `{"postId": 31}`. B: `PUT /posts/31/likes/me`. C: `PATCH /posts/31` with body `{"likes": "+1"}`. D: `POST /posts/31/addLike`. | B | A and D name the action, and C loses whose like it is. |
 | 3 | 2 | A request to create a booking is well formed, but the seat was taken a moment ago. Which status code fits? | A: 400. B: 404. C: 409. D: 500. | C | 400 says the request was malformed, 404 says the seat does not exist, and 500 blames the server. |
 | 4 | 2 | A valid token for member 5 is used to read a private loan of member 3. Which status code fits? | A: 401. B: 403. C: 400. D: 200 with an empty body. | B | 401 means the caller is not identified, and D hides a refusal inside a success. |
-| 5 | 3 | Which statement defines an idempotent method? | A: It returns the same response every time. B: Sending it several times leaves the server in the same state as sending it once. C: It never changes anything on the server. D: It can be sent only once. | B | A is the common wrong definition, and C is the definition of safe. |
-| 6 | 3 | A client times out while waiting for a response. For which request is a blind retry unsafe? | A: `GET /books/7`. B: `PUT /members/3` with a full body. C: `DELETE /loans/41`. D: `POST /loans`. | D | A, B and C are idempotent, so a repeat does no harm. |
-| 7 | 4 | A member lists their own loans. Where does the server learn which member is asking? | A: a `memberId` field in the body. B: a `memberId` query parameter. C: the verified auth token. D: a `memberId` cookie set by a script in the page. | C | A, B and D all trust a value the client can change. |
-| 8 | 4 | Where does an optional "only overdue" filter go? | A: a path segment, as in `/loans/overdue/true`. B: the query string. C: the body of the `GET`. D: a custom method named `FILTER`. | B | A treats a filter as identity, and C and D ignore how `GET` works. |
-| 9 | 5 | Reviews belong to products, and each product belongs to a shop. Which URL lists one product's reviews? | A: `/shops/4/products/12/reviews`. B: `/products/12/reviews`. C: `/reviews/product/12/shop/4`. D: `/getReviews?product=12`. | B | A nests deeper than the product ID requires, C inverts the hierarchy, and D uses a verb. |
+| 5 | 3 | What does it mean that a method is idempotent? | A: Sending it twice brings back the same status and the same body. B: Sending it twice leaves the server as sending it once would. C: Sending it twice changes nothing on the server either time. D: Sending it twice makes the server notice and drop the second. | B | A is the common wrong definition, C is the definition of safe, and D describes an idempotency key. |
+| 6 | 3 | A client times out while waiting for a response. For which request is a blind retry unsafe? | A: `DELETE /bookings/60`, which returns 404 the second time. B: `PUT /members/8`, which overwrites every field. C: `PATCH /bookings/60`, which sets the party size to 4. D: `POST /bookings`, which takes the next free table. | D | A, B and C leave the same state when repeated. |
+| 7 | 4 | A signed-in member lists their own loans. Where should the server read which member is asking? | A: The `memberId` in the path, as in `/members/{memberId}/loans`. B: The `memberId` in the request body, which HTTPS encrypts. C: The token in the `Authorization` header, issued at sign-in. D: The `X-Member-Id` header, which the app sends next to its token. | C | A, B and D all trust a value the client can change. |
+| 8 | 4 | A screen lists all loans and has a tick box, "only overdue". Which request fits REST best when the box is ticked? | A: `GET /loans/overdue`. B: `GET /loans` with body `{"overdue": true}`. C: `GET /loans?overdue=true`. D: `POST /loans/search` with body `{"overdue": true}`. | C | A treats a filter as identity, B gives a `GET` a body, and D makes a read into an action. |
+| 9 | 5 | Reviews belong to products, and each product belongs to a shop. Product IDs are unique across all shops. A search result gives a product's ID and not its shop. Which URL should list that product's reviews? | A: `/shops/{shopId}/products/{productId}/reviews`. B: `/products/{productId}/reviews`. C: `/reviews/{productId}`. D: `/products/reviews?productId={productId}`. | B | A nests deeper than the product ID requires, C puts a product's ID where a review's belongs, and D makes the parent a filter. |
 | 10 | 6 | A phone app shows three fields of a profile, a web dashboard shows thirty, and both teams keep asking for new endpoints. Which style fits? | A: REST with more endpoints. B: GraphQL. C: gRPC. D: WebSockets. | B | A repeats the problem, C is for internal calls, and D is for server push. |
-| 11 | 6 | Which requirement cannot be met by a request and response API at all? | A: outside developers create invoices. B: an internal service checks stock 5,000 times a second. C: a rider watches the driver's position move. D: a librarian edits a member. | C | A and D are plain REST, and B is still request and response. |
+| 11 | 6 | In a REST API the client asks and the server answers. Which requirement is the poorest fit for that? | A: Partners send in shipping labels as files of several megabytes. B: An internal service looks up prices 8,000 times a second. C: A cook's screen shows each new order within a second of its arrival. D: One dashboard page shows figures from six different tables. | C | A, B and D are all still request and response: a large body, a high rate and a wide read. |
 
 #### Structured-response questions
 
@@ -3465,9 +3462,9 @@ The examiner then asks for a defence.
 
 | # | Prompt | The judge looks for |
 | --- | --- | --- |
-| 1 | Design the API for a library lending desk with books, members and loans. | Loans as a resource, borrowing as a create that returns 201, returning as an update of the loan, 409 when the book is already out, and the member taken from the token. |
+| 1 | Design the API for a library lending desk with books, members and loans. | Loans as a resource, lending as a create that returns 201, taking a book back as an update of the loan, 409 when the book is already out, and the clerk taken from the token, with the member named in the request. |
 | 2 | Design the API for to-do lists that can be shared with other users. | Lists, items nested one level, membership of a list as its own resource, 403 for a user who is not a member, and identity from the token. |
-| 3 | Design the API for a blog with posts, comments and likes. | A like as a resource that can be created and deleted, an idempotent way to like, and comments nested one level under posts. |
+| 3 | Design the API for a blog with posts, comments and likes. | A like as a resource that can be created and deleted, what a repeated like does, and the comments of one post listed under it or with a filter. |
 | 4 | Design the API for a car park with spaces, tickets and payments. | A ticket created on entry and updated on exit, a payment that refers to a ticket, and 409 for a second payment of the same ticket. |
 | 5 | Design the API for a classroom quiz app with quizzes, questions and attempts. | An attempt as a resource with a state, answers submitted to the attempt, and 403 when a student reads another student's attempt. |
 | 6 | Design the API for pull requests on a code hosting site. | Merging as a change of state on the pull request, reviews nested under it, and 409 when the merge conflicts. |
@@ -3699,7 +3696,7 @@ They still serve as primers, since the page teaches the idea without the LeetCod
 5. Placement.
    I assumed probes of 10 to 20 minutes, a start at Gold, and a ceiling of Master 3.
 6. Question formats for system design.
-   I assumed at least two multiple-choice questions per subskill, five fixed fields for an API question, and six fixed fields for a design question.
+   I assumed at least one multiple-choice question per subskill, five fixed fields for an API question, and six fixed fields for a design question.
    The content schema will need to hold these.
 7. Problems in neither list.
    Six v1 problems are in neither NeetCode 150 nor Top Interview 150, and the Coverage section gives the reason for each.

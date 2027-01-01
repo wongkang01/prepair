@@ -113,9 +113,9 @@ export default {
         id: "index-and-slice",
         title: "Index and slice",
         statement: "Index and slice any sequence with positive, negative and omitted bounds.",
-        opening: '"`s` is `"marmalade"`. What are `s[-4]`, `s[2:-3]`, `s[:3]` and `s[6:]`?"',
+        opening: '"`s` is `"marmalade"`. What are `s[2:-3]` and `s[6:]`?"',
         level4:
-          '"Positions run from 0 to 8, and -1 is the last letter, so `s[-4]` is position 5, `l`. A slice stops before its end, so `s[2:-3]` is positions 2 to 5, `rmal`. With the start left out I begin at 0, so `s[:3]` is `mar`, and with the end left out I run to the end, so `s[6:]` is `ade`. The length of `s[a:b]` is b minus a when both are in range, which is a quick check. The edge case: a slice past the end is cut short, so `s[9:12]` is the empty string, but `s[9]` raises IndexError. The same rules work on a list or a tuple; only the type of the result changes."',
+          '"Positions run from 0 to 8, and -1 is the last letter, so -3 is position 6. A slice stops before its end, so `s[2:-3]` is positions 2 to 5, `rmal`. With the end left out I run to the end, so `s[6:]` is `ade`. The length of `s[a:b]` is b minus a when both are in range, which is a quick check. A slice past the end is cut short, so `s[9:12]` is the empty string, but `s[9]` raises IndexError. The same rules work on a list or a tuple; only the type of the result changes."',
         belowLevel4:
           "The player includes the end position of a slice, or counts negative positions from -0.",
         followUps: [
@@ -148,11 +148,10 @@ export default {
         statement:
           "Predict the result of `append`, `extend`, `insert`, `pop` and `+` on a list, and explain that a slice is a new list.",
         opening:
-          '"`v = [5, 3]`. What is `v` after `v.extend([7, 7])`, then `v.insert(0, 1)`, then `v.pop(2)`? What does `v + [4]` do to `v`?"',
+          '"`v = [5, 3]`. These run in order: `v.extend([7, 7])`, `v.insert(0, 1)`, `v.pop(2)`, `v + [4]`. What is `v` at the end?"',
         level4:
-          '"`extend` adds each item, so `[5, 3, 7, 7]`. `insert(0, 1)` puts 1 at the front and moves the rest along: `[1, 5, 3, 7, 7]`. `pop(2)` removes and returns the item at position 2, the 3, leaving `[1, 5, 7, 7]`. `v + [4]` builds a new list of five items and leaves `v` alone, so unless I bind it to a name it is lost. `append` and `extend` change the list and return None, so `v = v.append(4)` loses my list. `append([7, 7])` would add one item, a list. Inserting at the front moves every item along, so for n items it does n moves, where `append` does none. A slice like `v[:2]` is a new list too, so changing it never touches `v`."',
-        belowLevel4:
-          "The player mixes up `append` and `extend`, or thinks `+` or a slice changes the original list.",
+          '"`extend` adds each item, so `[5, 3, 7, 7]`. `insert(0, 1)` puts 1 at the front and moves the rest along: `[1, 5, 3, 7, 7]`. `pop(2)` removes and returns the item at position 2, the 3, leaving `[1, 5, 7, 7]`. `v + [4]` builds a new list of five items and leaves `v` alone, and nothing is bound to it, so it is lost and `v` is still `[1, 5, 7, 7]`. `append` and `extend` change the list and return None, so `v = v.append(4)` loses my list. `append([7, 7])` would add one item, a list. Inserting at the front moves every item along, so for n items it does n moves, where `append` does none. A slice like `v[:2]` is a new list too, so changing it never touches `v`."',
+        belowLevel4: "The player adds `[7, 7]` as one item, or thinks `v + [4]` changes `v`.",
         followUps: [
           {
             when: "The player says `v + [4]` changes `v`.",
@@ -166,11 +165,11 @@ export default {
         statement:
           "Explain why a string method returns a new string, and use `split`, `join`, `strip` and `in`.",
         opening:
-          '"`line` is `"  owl, wren ,hawk "`. Make a list of the three names with no spaces, then join them with `" / "`. Why does `line.strip()` on a line by itself change nothing?"',
+          '"`line` is `"  owl, wren ,hawk "`. Write code that turns it into `"owl / wren / hawk"`, and say what happens to `line` itself."',
         level4:
-          '"`line.split(",")` gives three pieces with spaces round them, and I strip each piece in a loop, which gives `owl`, `wren` and `hawk`. `" / ".join(names)` puts the separator only between them: `owl / wren / hawk`. `line.strip()` alone does nothing useful, because a string cannot change: the method builds a new string and returns it, and with no name bound to it the result is thrown away. I write `line = line.strip()` instead. Splitting with no argument would keep the commas stuck to the words, so I pick the separator the data uses. Each method walks the string once, so the work grows with its length. `in` asks about a substring and is case-sensitive, so `"Owl" in line` is False."',
+          '"`line.split(",")` gives three pieces with spaces round them. In a loop I append `piece.strip()` to a list `names`, and then `" / ".join(names)` puts the separator only between them. `line` is unchanged: a string cannot change, so each method builds a new string and returns it. That is also why `piece.strip()` on a line by itself would be lost; I have to use what it gives back. Splitting with no argument would keep the commas stuck to the words, so I pick the separator the data uses."',
         belowLevel4:
-          "The player expects `line.strip()` to change `line`, or calls `join` on the list instead of on the separator.",
+          "The player expects `strip` to change the string it is called on, or calls `join` on the list instead of on the separator.",
         followUps: [
           {
             when: 'The player writes `names.join(" / ")`.',
@@ -183,11 +182,11 @@ export default {
         title: "Tuples: pack, unpack, key",
         statement: "Pack and unpack tuples, and say why a tuple can be a dictionary key.",
         opening:
-          '"`box = (40, 25, 10)`. Unpack it into three names. Why can `box` be a dictionary key when `[40, 25, 10]` cannot?"',
+          '"`box = (40, 25, 10)`. Why can `box` be a dictionary key when `[40, 25, 10]` cannot?"',
         level4:
-          '"`length, width, height = box` binds the three names in order. The number of names must match the number of items, or Python raises ValueError. `a, b = b, a` packs the right side into a tuple first, then unpacks it, which is why it swaps. A dictionary finds a key by its value, so a key must never change while it is stored; a tuple cannot change, so it is safe, and a list can, so Python refuses it with TypeError. Two equal tuples are the same key, so `(40, 25, 10)` typed again finds the same entry. If a tuple holds a list inside it, it can no longer be a key either."',
+          '"A dictionary finds a key by its value, so a key must never change while it is stored. A tuple cannot change, so it is safe; a list can, so Python refuses it with TypeError. Two equal tuples are the same key, so `(40, 25, 10)` typed again finds the same entry. If a tuple holds a list inside it, it can no longer be a key either."',
         belowLevel4:
-          "The player says tuples are keys because they are faster, or cannot say what happens when the counts do not match.",
+          "The player says tuples are keys because they are faster, or only repeats that lists are not allowed.",
         followUps: [
           {
             when: "The player cannot say why a list is refused.",
@@ -240,15 +239,9 @@ export default {
           },
         },
         {
-          question: "What are `last` and `songs` after line 4?",
-          answer:
-            "`last` is `'encore'`, and `songs` is `['intro', 'warmup', 'rain', 'drive']`. `pop()` removes the last item and hands it back.",
-          check: {
-            kind: "value",
-            expr: "(last, songs)",
-            expected: "('encore', ['intro', 'warmup', 'rain', 'drive'])",
-            at: { line: 5 },
-          },
+          question: "What is `last` after line 4?",
+          answer: "`'encore'`. `pop()` removes the last item from `songs` and hands it back.",
+          check: { kind: "value", expr: "last", expected: "'encore'", at: { line: 5 } },
         },
         {
           question: "What is `songs` after line 5?",
@@ -262,14 +255,23 @@ export default {
           },
         },
         {
-          question: "What are `middle` and `songs` after line 7?",
+          question: "What is `middle` after line 7?",
           answer:
-            "`middle` is `['warmup', 'rain', 'bonus']`. `songs` is unchanged, because the slice on line 6 is a new list.",
+            "`['warmup', 'rain', 'bonus']`: the slice takes positions 1 and 2, and the append adds one item.",
           check: {
             kind: "value",
-            expr: "(middle, songs)",
-            expected:
-              "(['warmup', 'rain', 'bonus'], ['intro', 'warmup', 'rain', 'drive', 'drive', 'outro'])",
+            expr: "middle",
+            expected: "['warmup', 'rain', 'bonus']",
+            at: { line: 8 },
+          },
+        },
+        {
+          question: "Is `'bonus'` in `songs` after line 7?",
+          answer: "No. The slice on line 6 is a new list, so the append never touches `songs`.",
+          check: {
+            kind: "value",
+            expr: "'bonus' in songs",
+            expected: "False",
             at: { line: 8 },
           },
         },
@@ -313,15 +315,10 @@ export default {
           check: { kind: "value", expr: "dest", expected: "'JFK'", at: { line: 4 } },
         },
         {
-          question: "What are `hour` and `minute`? Write each as Python shows it, quotes included.",
+          question: "What is `hour`?",
           answer:
-            "`'07'` and `'15'`. Position -4 is the 0, and the slice stops before -2; `[-2:]` runs from the second-last character to the end.",
-          check: {
-            kind: "value",
-            expr: "(hour, minute)",
-            expected: "('07', '15')",
-            at: { line: 6 },
-          },
+            "`'07'`. Position -4 is the 0, and the slice stops before -2. It is a string, so the 0 stays.",
+          check: { kind: "value", expr: "hour", expected: "'07'", at: { line: 6 } },
         },
         {
           question: "What is printed?",
@@ -329,8 +326,7 @@ export default {
           check: { kind: "stdout", expected: "LHR JFK 07:15\nTrue 12\nLJ0\n" },
         },
         {
-          question:
-            "Line 7 slices from 12 to 20 and does not fail. What would `code[12]` do instead?",
+          question: "Line 7 slices from 12 to 20. What would `code[12]` do on its own, and why?",
           answer:
             "Raise `IndexError`. The string has positions 0 to 11; a slice past the end is cut short, but an index past the end is an error.",
           check: { kind: "judged" },
@@ -345,11 +341,11 @@ export default {
     {
       id: "change-in-place",
       type: "predict",
-      title: "Which line raises?",
+      title: "A name, sizes and tags",
       subskills: ["what-can-change"],
       prompt: [
         "`(8,)` is a tuple of one item: the comma makes it a tuple.",
-        "Give the output without running the code. If it raises, say which exception and what was printed before it.",
+        "Give the output without running the code.",
       ],
       program: py`
         name = "pip"
@@ -376,12 +372,12 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 10 so that the program prints `(1, 4, 6, 8)` at the end.",
+          question: "Change line 10 so that the last line printed is `(4, 6, 8)`.",
           line: 10,
-          replacement: "sizes = (1,) + sizes[1:]",
+          replacement: "sizes = sizes[1:]",
           expected: {
             kind: "prints",
-            stdout: "['z', 'b']\npips\n(2, 4, 6, 8)\n(1, 4, 6, 8)\n",
+            stdout: "['z', 'b']\npips\n(2, 4, 6, 8)\n(4, 6, 8)\n",
           },
         },
       ],
@@ -419,7 +415,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 2 so that the first line printed is `[Tea, milk ,  sugar]`.",
+          question: "Line 2 becomes `raw = raw.strip()`. What is printed now?",
           line: 2,
           replacement: "raw = raw.strip()",
           expected: {
@@ -475,7 +471,7 @@ export default {
       title: "Pins on a map",
       subskills: ["tuple-packing"],
       prompt: [
-        "`visits = {}` makes an empty dictionary, and `visits[k] = v` stores `v` under the key `k`. Dictionaries come in DSA-B4.1.",
+        "`visits = {}` makes an empty dictionary. `visits[k] = v` stores `v` under the key `k`, and `visits[k]` reads it back.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -527,6 +523,7 @@ export default {
         {
           question: "On the second turn of the loop, what are `stop` and `h`?",
           answer: "`'York'` and `1`: each tuple is unpacked into the two loop names.",
+          format: "stop, then h",
           check: {
             kind: "value",
             expr: "(stop, h)",
@@ -545,13 +542,14 @@ export default {
           },
         },
         {
-          question: "What is `route` after line 8, and what type is it?",
+          question: "What type is `route` after line 8?",
           answer:
-            "`('Leeds', 'Selby')`, a tuple. Two values separated by a comma pack into a tuple, brackets or not.",
+            "A tuple, `('Leeds', 'Selby')`. Two values separated by a comma pack into a tuple, brackets or not.",
+          format: "The name of a type",
           check: {
             kind: "value",
-            expr: "(route, type(route).__name__)",
-            expected: "(('Leeds', 'Selby'), 'tuple')",
+            expr: "type(route).__name__",
+            expected: "'tuple'",
             at: { line: 9 },
           },
         },
@@ -562,7 +560,7 @@ export default {
           check: { kind: "stdout", expected: "10 Leeds Selby 5 4\n" },
         },
         {
-          question: "What would `legs[0][1] = 5` do?",
+          question: "What would `legs[0][1] = 5` do, and why?",
           answer:
             "Raise `TypeError`. `legs` is a list, but `legs[0]` is a tuple, and a tuple cannot change.",
           check: { kind: "judged" },
@@ -1192,95 +1190,6 @@ export default {
   problems: [],
 
   exercises: [
-    {
-      id: "min-max",
-      kind: "code",
-      title: "min_max(nums)",
-      subskills: ["tuple-packing", "list-or-tuple"],
-      statement: [
-        "A weather station keeps one day's temperature readings in a list with at least one number.",
-        "Write `min_max(nums)`, which returns a tuple `(lowest, highest)` so that the caller can write `low, high = min_max(readings)`. Walk the list once and keep both records yourself: do not use `min`, `max`, `sorted` or `sort`.",
-      ],
-      starter: py`
-        def min_max(nums):
-            pass
-      `,
-      forbidden: ["min", "max", "sorted", "sort"],
-      tests: [
-        { call: "min_max([12, 7, 15, 9])", expected: "(7, 15)" },
-        { call: "min_max([-4, -9, -1])", expected: "(-9, -1)" },
-        { call: "min_max([6])", expected: "(6, 6)" },
-        { call: "min_max([3, 3, 3])", expected: "(3, 3)" },
-        { setup: "low, high = min_max([2, 8, 5])", call: "high - low", expected: "6" },
-      ],
-      reference: py`
-        def min_max(nums):
-            low = nums[0]
-            high = nums[0]
-            for x in nums:
-                if x < low:
-                    low = x
-                if x > high:
-                    high = x
-            return (low, high)
-      `,
-      alsoAccepted: [
-        py`
-          def min_max(nums):
-              low, high = nums[0], nums[0]
-              for x in nums[1:]:
-                  if x < low:
-                      low = x
-                  elif x > high:
-                      high = x
-              return low, high
-        `,
-      ],
-      wrong: [
-        {
-          why: "Starts both records at 0, so a list of negative numbers reports 0 as the highest.",
-          code: py`
-            def min_max(nums):
-                low = 0
-                high = 0
-                for x in nums:
-                    if x < low:
-                        low = x
-                    if x > high:
-                        high = x
-                return (low, high)
-          `,
-        },
-        {
-          why: "Returns a list, which never equals a tuple.",
-          code: py`
-            def min_max(nums):
-                low = nums[0]
-                high = nums[0]
-                for x in nums:
-                    if x < low:
-                        low = x
-                    if x > high:
-                        high = x
-                return [low, high]
-          `,
-        },
-        {
-          why: "Packs the tuple the wrong way round, so the caller unpacks the highest into `low`.",
-          code: py`
-            def min_max(nums):
-                low = nums[0]
-                high = nums[0]
-                for x in nums:
-                    if x < low:
-                        low = x
-                    if x > high:
-                        high = x
-                return (high, low)
-          `,
-        },
-      ],
-    },
     {
       id: "rotate-left",
       kind: "code",

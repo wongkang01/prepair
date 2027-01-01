@@ -246,6 +246,7 @@ export default {
       checkpoints: [
         {
           question: "In which order does the loop see the talks?",
+          format: "Talks, separated by commas",
           answer: "`bees`, `jazz`, `maps`, `rust`, `soup`, `kites`: by end time.",
           check: {
             kind: "value",
@@ -255,7 +256,8 @@ export default {
           },
         },
         {
-          question: "In the first call, what is `free_at` each time line 6 tests a talk?",
+          question: "In the first call, list `free_at` each time line 6 tests a talk, in order.",
+          format: "Values, separated by commas",
           answer: "`None`, 30, 30, 30, 60 and 80.",
           check: {
             kind: "value",
@@ -265,9 +267,10 @@ export default {
           },
         },
         {
-          question: "In the first call, why is `jazz` skipped although it starts when `bees` ends?",
+          question:
+            "Line 2 puts the talk that ends first at the front. Why does taking that talk leave more room than taking the one that starts first?",
           answer:
-            "With a changeover of 5 minutes the projector is free from 35, and `jazz` starts at 30.",
+            "It frees the projector at the earliest possible moment, so every talk that could follow another first choice can follow this one too. A talk that starts first may run long and block several others.",
           check: { kind: "judged" },
         },
         {
@@ -279,15 +282,10 @@ export default {
           },
         },
         {
-          question: "Across both calls, how many talks are kept?",
-          answer: "6, three in each call.",
-          check: { kind: "runs", line: 7, expected: 6 },
-        },
-        {
           question:
-            "What would go wrong if the talks were sorted by start and each kept when it fits after the last one kept?",
+            "Suppose line 2 sorted the talks by their start instead, and nothing else changed. Which talks would the first call keep?",
           answer:
-            "`maps` starts first and would be kept, holding the projector until 50, which shuts out `bees`, `jazz` and `rust`. Only `maps` and `kites` would fit, two instead of three.",
+            "`maps` and `kites`. `maps` would be taken first and hold the projector until 50, which shuts out `bees`, `jazz` and `rust`, and `kites` would then shut out `soup`.",
           check: { kind: "judged" },
         },
       ],
@@ -295,10 +293,10 @@ export default {
     {
       id: "no-max",
       type: "predict",
-      title: "watched without max",
+      title: "Seconds of a film watched",
       subskills: ["extend-max"],
       prompt: [
-        "A video site logs the parts of a film a viewer played, as `(start, end)` in seconds; a part counts from its start up to its end, and parts that touch or overlap are merged. `watched(spans)` returns how many merged blocks there are and the total seconds watched.",
+        "A video site logs the parts of a film a viewer played, as `(start, end)` in seconds; a part counts from its start up to its end, and parts that touch or overlap are merged. `watched(spans)` should return how many merged blocks there are and the total seconds watched.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -333,10 +331,10 @@ export default {
     {
       id: "merge-by-end",
       type: "predict",
-      title: "Open gaps from a merge sorted by end",
+      title: "When the crossing is open",
       subskills: ["choose-sort", "sort-compare-last"],
       prompt: [
-        "A level crossing closes for each train, from one minute to another, both included. `open_gaps(closures)` merges the closures into blocks and returns each gap between two blocks, when the crossing is open, as `(from, to)`. It sorts the closures by their end instead of their start.",
+        "A level crossing closes for each train, from one minute to another, both included. `open_gaps(closures)` should return each gap when the crossing is open between two closures, as `(from, to)`.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -401,7 +399,7 @@ export default {
     {
       id: "stays-ahead",
       type: "trace",
-      title: "Why the earliest end stays ahead",
+      title: "Two plans for one tennis court",
       subskills: ["earliest-end"],
       prompt: [
         "A tennis court takes bookings as `(start, end)` in hours, holding the court from start up to end. `greedy_ends(slots)` keeps bookings in order of end time and returns the end of each one it keeps. `other` is another valid plan for the same court, chosen by hand.",
@@ -426,7 +424,7 @@ export default {
       `,
       checkpoints: [
         {
-          question: "In which order does line 5 test the bookings?",
+          question: "In which order does line 5 test the bookings? List them as tuples.",
           answer: "`(2, 4)`, `(3, 6)`, `(5, 8)`, `(1, 9)`, `(9, 11)`, `(7, 12)`, `(10, 14)`.",
           check: {
             kind: "value",
@@ -436,26 +434,21 @@ export default {
           },
         },
         {
-          question: "How many bookings does the greedy keep?",
-          answer: "3, so 4 are skipped.",
-          check: { kind: "runs", line: 6, expected: 3 },
-        },
-        {
           question: "What is printed?",
           answer: "`[4, 8, 11]`, then `[4, 8, 14]`.",
           check: { kind: "stdout", expected: "[4, 8, 11]\n[4, 8, 14]\n" },
         },
         {
           question:
-            "Compare the lists position by position. Why can the greedy's k-th end never be later than the k-th end of any valid plan?",
+            "Compare the two printed lists position by position. Why can the k-th end of `greedy_ends` never be later than the k-th end of any valid plan?",
           answer:
-            "For k = 1 the greedy takes the earliest end of all. If its k-th end is no later than the other plan's, the other plan's next booking starts after that, so it was free for the greedy too, and the greedy takes the earliest-ending booking it can. So its next end is no later either.",
+            "For k = 1 it takes the earliest end of all. If its k-th end is no later than the other plan's, the other plan's next booking starts after that, so `greedy_ends` could take it too, and it takes the earliest-ending booking it can. So its next end is no later either.",
           check: { kind: "judged" },
         },
         {
-          question: "Why does that mean no plan can keep more bookings than the greedy?",
+          question: "Why does that mean no valid plan can keep more bookings than `greedy_ends`?",
           answer:
-            "If a plan had one more booking than the greedy, that booking would start after the plan's last end, which is no earlier than the greedy's last end. The greedy would then have found it too.",
+            "If a plan had one more booking, that booking would start at or after the end of the plan's booking before it, which is no earlier than the last end of `greedy_ends`. So `greedy_ends` would have kept one more too.",
           check: { kind: "judged" },
         },
       ],
@@ -530,11 +523,11 @@ export default {
     {
       id: "reserved-seats",
       type: "implement",
-      title: "The merge step of reserved_seats",
+      title: "The loop body of reserved_seats",
       subskills: ["extend-max", "sort-compare-last"],
       prompt: [
         "A theatre takes reservations as ranges of seat numbers, `(first, last)`, both seats included. Ranges can overlap. `reserved_seats(ranges)` returns how many different seats are reserved.",
-        "The sort and the count are written. Write the body of the loop: add the range to `blocks`, merging it into the last block when they share a seat.",
+        "The sort and the count are written. Write the body of the loop, so that `blocks` ends up as `[first, last]` lists that cover every reserved seat and share none.",
       ],
       starter: py`
         def reserved_seats(ranges):

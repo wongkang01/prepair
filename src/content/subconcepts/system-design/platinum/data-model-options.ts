@@ -375,14 +375,14 @@ export default {
       prompt: [
         "A music app shows a playlist page: the playlist's name, its owner's display name, and each track's title and artist name. This playlist has 4 tracks by 3 different artists.",
         "The normalised model has five tables: `playlists`, `users`, `playlist_tracks` with one row per track on a playlist, `tracks`, and `artists`. The denormalised model is one document per playlist, holding the owner's name and each track's title and artist name.",
-        "For each action, count the rows or documents read or written under each model, reading each distinct row once. Then say what the numbers show.",
+        "For each action, count the rows or documents read or written under each model, reading each distinct row once. Then say what you counted: which rows, and which documents.",
       ],
       table: {
         promptLabel: "Action",
         columns: [
           { id: "normalised", label: "Normalised: rows", marking: "exact" },
           { id: "copied", label: "Denormalised: documents", marking: "exact" },
-          { id: "note", label: "What it shows", marking: "judged" },
+          { id: "counted", label: "What you counted", marking: "judged" },
         ],
         rows: [
           {
@@ -390,16 +390,10 @@ export default {
             cells: {
               normalised: "13",
               copied: "1",
-              note: "One playlist, one owner, 4 link rows, 4 tracks and 3 artists, from 5 tables, against one document. A join sends it as one query, but the database still reads all 13 rows.",
+              counted:
+                "Rows: the playlist, its owner, 4 rows of `playlist_tracks`, 4 tracks and 3 artists. Documents: the playlist.",
             },
-            calc: {
-              normalised: "1 + 1 + 4 + 4 + 3",
-              copied: "1",
-              note: [
-                "1 + 1 + 4 + 4 + 3",
-                "len(['playlists', 'users', 'playlist_tracks', 'tracks', 'artists'])",
-              ],
-            },
+            calc: { normalised: "1 + 1 + 4 + 4 + 3", copied: "1" },
           },
           {
             prompt:
@@ -407,7 +401,8 @@ export default {
             cells: {
               normalised: "1",
               copied: "500",
-              note: "One artist row, against every playlist document that copied her name. Until the last one is written, some pages show the old name.",
+              counted:
+                "Rows: hers in `artists`. Documents: every playlist that holds a copy of her name.",
             },
             calc: { normalised: "1" },
           },
@@ -417,30 +412,36 @@ export default {
             cells: {
               normalised: "1",
               copied: "120",
-              note: "The same trade: the copy that saved reads must now be found and changed in each place.",
+              counted:
+                "Rows: the track's. Documents: every playlist that holds a copy of the title.",
             },
             calc: { normalised: "1" },
           },
           {
-            prompt: "A fifth track is added to this playlist. (rows or documents written)",
+            prompt:
+              "A fifth track, already in the app's catalogue, is added to this playlist. (rows or documents written)",
             cells: {
               normalised: "1",
               copied: "1",
-              note: "One link row, against one document rewritten with the new track, its title and its artist's name copied in.",
+              counted:
+                "Rows: a new one in `playlist_tracks`. Documents: the playlist, with the title and the artist's name copied in.",
             },
             calc: { normalised: "1", copied: "1" },
           },
         ],
       },
+      markingNotes: [
+        "A join fetches the page with one query, but the database still reads all 13 rows.",
+      ],
     },
     {
       id: "into-the-search-index",
       type: "trace",
-      title: "A rename on its way to search",
+      title: "From the products table to search",
       subskills: ["search-store"],
       prompt: [
-        "An outdoor shop's `products` table is the source of truth. Every committed change is appended to a change log. An indexer reads the log every 2 seconds, at t = 2, 4, 6 and so on, and writes what it read to the search index by product ID. The search index makes a write searchable 1 second after it arrives. The indexer records how far it has read only after it has written to the index.",
-        "For each moment, give the title of the product named in the row as the database holds it and as search sees it, and say what a shopper gets.",
+        "An outdoor shop's `products` table is the source of truth. Every committed change is appended to a change log. An indexer reads the log every 2 seconds, at t = 2, 4, 6 and so on, and at once writes what it read to the search index by product ID. The search index makes a write searchable 1 second after it arrives. The indexer records how far it has read only after it has written to the index.",
+        "At each moment, which title does the database hold for the product in the row, which title does a search find it under, and why does search show that? Old means the title from before the change in the row.",
       ],
       table: {
         promptLabel: "Moment",
@@ -449,80 +450,78 @@ export default {
             id: "primary",
             label: "Database",
             marking: "choice",
-            options: ["Old title", "New title", "Absent"],
+            options: ["Old title", "New title", "Not there"],
           },
           {
             id: "search",
             label: "Search",
             marking: "choice",
-            options: ["Old title", "New title", "Absent"],
+            options: ["Old title", "New title", "Not there"],
           },
-          { id: "note", label: "What happens", marking: "judged" },
+          { id: "why", label: "Why search shows that", marking: "judged" },
         ],
         rows: [
           {
             prompt:
-              "t = 0.3 s: product 5120 is renamed from Fell boots to Fell walking boots, and the change commits.",
+              "t = 1.0 s. Product 5120 was renamed from Fell boots to Fell walking boots, and the change committed at t = 0.3 s.",
             cells: {
               primary: "New title",
               search: "Old title",
-              note: "The change is in the log, waiting for the indexer.",
+              why: "The change is waiting in the log: the indexer does not read it until t = 2.",
             },
           },
           {
-            prompt:
-              "t = 1.0 s: a shopper searches for walking boots. The row asks about product 5120.",
+            prompt: "t = 2.5 s. Product 5120 again.",
             cells: {
               primary: "New title",
               search: "Old title",
-              note: "Product 5120 is not found by the new word. A search for fell boots still finds it under the old title.",
+              why: "The indexer wrote it at t = 2, but it is not searchable until t = 3.",
             },
+            calc: { why: "2 + 1" },
           },
           {
-            prompt:
-              "t = 2.0 s: the indexer reads the log and writes product 5120 to the search index.",
-            cells: {
-              primary: "New title",
-              search: "Old title",
-              note: "Written, but not searchable until t = 3.0 s.",
-            },
-            calc: { note: "2.0 + 1" },
-          },
-          {
-            prompt: "t = 2.1 s: product 5133 is renamed, and the change commits.",
-            cells: {
-              primary: "New title",
-              search: "Old title",
-              note: "It just missed the read at t = 2.0, so it waits for t = 4.0 and is searchable at t = 5.0: 2.9 s after its commit, close to the worst case of 3 s.",
-            },
-            calc: { note: ["2.0 + 2", "4.0 + 1", "5.0 - 2.1", "2 + 1"] },
-          },
-          {
-            prompt:
-              "t = 3.0 s: the shopper searches for walking boots again. The row asks about product 5120.",
+            prompt: "t = 3.5 s. Product 5120 again.",
             cells: {
               primary: "New title",
               search: "New title",
-              note: "Found, 2.7 s after the commit.",
+              why: "It has been searchable since t = 3.",
             },
-            calc: { note: "3.0 - 0.3" },
+            calc: { why: "2 + 1" },
           },
           {
             prompt:
-              "t = 4.0 s: the indexer writes product 5133, then crashes before it records how far it read. At t = 9.0 s it restarts, reads the same change again and writes it again. The row asks about product 5133 at t = 9.5 s.",
+              "t = 3.9 s. A bulk edit that began at t = 3.2 s renames product 5141. It has not committed yet.",
+            cells: {
+              primary: "Old title",
+              search: "Old title",
+              why: "Only a committed change goes into the log, so there is nothing for the indexer to read.",
+            },
+          },
+          {
+            prompt: "t = 4.5 s. Product 5133 was renamed, and the change committed at t = 2.1 s.",
+            cells: {
+              primary: "New title",
+              search: "Old title",
+              why: "It just missed the read at t = 2. It was read at t = 4 and is searchable at t = 5.",
+            },
+            calc: { why: ["2 + 2", "4 + 1"] },
+          },
+          {
+            prompt: "t = 6.5 s. Product 5158 was deleted, and the delete committed at t = 4.6 s.",
+            cells: {
+              primary: "Not there",
+              search: "Old title",
+              why: "The delete was read at t = 6 and shows in search at t = 7.",
+            },
+            calc: { why: ["4 + 2", "6 + 1"] },
+          },
+          {
+            prompt:
+              "t = 12.5 s. Product 5165 was renamed, and the change committed at t = 7.2 s. The indexer wrote it to the index at t = 8 s, then crashed. At t = 11 s it restarted, read the same change again and wrote it again.",
             cells: {
               primary: "New title",
               search: "New title",
-              note: "It writes product 5133 a second time. Writing the same title to the same product ID leaves the index as it was, so the replay does no harm.",
-            },
-          },
-          {
-            prompt:
-              "t = 10.0 s: the whole search index is deleted by mistake. The row asks about product 5120.",
-            cells: {
-              primary: "New title",
-              search: "Absent",
-              note: "Nothing is lost. Rebuild the index by reading the products from the database, the source of truth.",
+              why: "The second write put the same title under the same product ID, so it changed nothing.",
             },
           },
         ],
@@ -558,14 +557,14 @@ export default {
             prompt: "The shop name inside each of her 300 listing documents",
             cells: {
               action: "Update it now",
-              why: "Each copy keeps the old name until something rewrites it. A job must find all 300 by seller ID and change each one.",
+              why: "Each copy keeps the old name until something rewrites it.",
             },
           },
           {
             prompt: "The search index entries for her listings",
             cells: {
               action: "It catches up on its own",
-              why: "The listing updates go into the change log, and the indexer carries them into search a little later.",
+              why: "Each listing update goes into the change log, and the indexer carries it into search a little later.",
             },
           },
           {
@@ -579,7 +578,7 @@ export default {
             prompt: "The cached seller page",
             cells: {
               action: "It catches up on its own",
-              why: "It expires within 10 minutes. Invalidate it now only if the old name may not show for that long.",
+              why: "The cached page expires within 10 minutes, and the next one is built with the new name.",
             },
             accept: { action: ["Update it now"] },
           },
@@ -587,11 +586,14 @@ export default {
             prompt: "The `seller_id` stored in each listing",
             cells: {
               action: "Leave it as it is",
-              why: "The ID did not change. Keeping it beside the copy is what lets the job find every listing.",
+              why: "Only the name changed. The ID still leads to the same seller.",
             },
           },
         ],
       },
+      markingNotes: [
+        "Clearing the cached seller page now is right too, when 10 minutes of the old name is too long.",
+      ],
     },
     {
       id: "into-a-key-value-store",
@@ -600,12 +602,17 @@ export default {
       subskills: ["relational-default", "store-types"],
       prompt: [
         "A user service moves its `users` table to a key-value store. Each key is a user ID such as `u_8812`, and each value is the whole profile as JSON. The store can get, put and delete one key, and nothing else.",
-        "For each operation, say whether the store can still do it directly, and what it would take.",
+        "For each operation, say whether gets, puts and deletes by user ID are enough, and what the operation takes.",
       ],
       table: {
         promptLabel: "Operation",
         columns: [
-          { id: "possible", label: "Directly", marking: "choice", options: ["Yes", "No"] },
+          {
+            id: "possible",
+            label: "User IDs are enough",
+            marking: "choice",
+            options: ["Yes", "No"],
+          },
           { id: "takes", label: "What it takes", marking: "judged" },
         ],
         rows: [
@@ -617,8 +624,7 @@ export default {
             prompt: "Change that user's display name",
             cells: {
               possible: "Yes",
-              takes:
-                "Get the profile, change one field, put the whole value back. Two writers doing this at once can overwrite each other's change.",
+              takes: "Get the profile, change one field, and put the whole value back.",
             },
           },
           {
@@ -626,7 +632,7 @@ export default {
             cells: {
               possible: "No",
               takes:
-                "The key is the user ID. It needs a second key from each email to its user ID, which the application must write and keep in step.",
+                "A second key from each email address to its user ID, which the application must write and keep in step.",
             },
           },
           {
@@ -634,7 +640,7 @@ export default {
             cells: {
               possible: "No",
               takes:
-                "Nothing is sorted by sign-up date. It needs a scan of every key, if the store offers one, or a separate index kept by the application.",
+                "A list of user IDs for each week or day, which the application adds to at every sign-up.",
             },
           },
           {
@@ -642,16 +648,12 @@ export default {
             cells: {
               possible: "No",
               takes:
-                "A full scan, or a copy of the data in a store that can group, such as a relational warehouse.",
+                "A count per country that the application keeps, or a copy of the profiles in a store that can group them, such as a relational database.",
             },
           },
           {
-            prompt: "Delete user `u_8812`",
-            cells: {
-              possible: "Yes",
-              takes:
-                "One delete, plus deleting the email key and any other key the application added, with nothing to make the deletes happen together.",
-            },
+            prompt: "Show the profiles of 12 users whose IDs are known",
+            cells: { possible: "Yes", takes: "One get for each of the 12 keys." },
           },
         ],
       },
@@ -663,7 +665,7 @@ export default {
       subskills: ["denormalisation"],
       prompt: [
         "Each row proposes copying data to where it is read.",
-        "Say whether the copy is worth it, and name the read it speeds up and the write it makes harder.",
+        "Say whether the copy is worth it. Then name the read it speeds up and the write it makes harder, or say that no write gets harder.",
       ],
       table: {
         promptLabel: "Proposal",
@@ -677,7 +679,7 @@ export default {
               "Copy each comment author's name into the comment. Comments are read 1,000 times for each one written, and authors rename themselves about once a year.",
             cells: {
               worth: "Yes",
-              why: "Every comment list renders without an author lookup. A rename must rewrite that author's comments, which is rare and can run as a background job.",
+              why: "Comment lists show names without looking up the authors. A rename, which is rare, must rewrite all of that author's comments.",
             },
           },
           {
@@ -685,7 +687,7 @@ export default {
               "Copy each product's price into the lines of every open shopping cart. Prices change hourly, and the cart must always show the current price.",
             cells: {
               worth: "No",
-              why: "The copy would be stale within the hour, and every price change would have to rewrite every cart holding the product. Read the price when the cart is shown.",
+              why: "The cart would show prices without looking up the products. Every hourly price change would have to rewrite every cart that holds the product.",
             },
           },
           {
@@ -693,7 +695,7 @@ export default {
               "Store each order's total on the order row when it is placed. Orders never change after checkout.",
             cells: {
               worth: "Yes",
-              why: "Order lists show totals without adding up line items. Nothing changes after checkout, so there is no later write to pay for it.",
+              why: "Order lists show totals without adding up line items. No write gets harder, because an order never changes.",
             },
           },
           {
@@ -701,7 +703,7 @@ export default {
               "Copy every new post into the feed list of each of the author's followers. One author has 2 million followers and posts 4 times a day.",
             cells: {
               worth: "No",
-              why: "Each feed read becomes one read, but this author alone costs 8,000,000 feed writes a day. Copy posts for ordinary authors and merge this author's posts in at read time.",
+              why: "Opening a feed becomes one read. Publishing gets harder: this author alone costs 8,000,000 feed writes a day.",
             },
             accept: { worth: ["Yes"] },
             calc: { why: "2_000_000 * 4" },
@@ -711,59 +713,73 @@ export default {
               "Copy a customer's delivery address into each shipment record. Customers can edit their address book at any time.",
             cells: {
               worth: "Yes",
-              why: "The shipment must keep the address it was sent to, so this copy is a snapshot. Later edits must not change it, so no write is made harder.",
+              why: "A shipment shows its address without looking up the customer. No write gets harder, because the copy must stay as it was when the parcel left.",
             },
           },
         ],
       },
+      markingNotes: [
+        "For the author with 2 million followers, Yes is right too when you say how many feeds each post must be written to.",
+      ],
     },
     {
       id: "what-each-makes-easy",
       type: "predict",
-      title: "Four stores for a fitness app",
+      title: "Stores for a fitness app",
       subskills: ["store-types"],
       prompt: [
-        "A fitness app keeps users, their friends, workouts with nested exercises and sets, login sessions, and heart-rate samples recorded every second during a workout.",
-        "For each store type, say what it makes easy, what it makes hard, and which part of this app suits it best.",
+        "A fitness app is choosing where to keep each part of its data. It may use the same type of store for more than one part.",
+        "For each part, choose the type of store that suits it best, and say what that store makes easy here.",
       ],
       table: {
-        promptLabel: "Store",
+        promptLabel: "Part of the app",
         columns: [
-          { id: "easy", label: "Makes easy", marking: "judged" },
-          { id: "hard", label: "Makes hard", marking: "judged" },
-          { id: "fits", label: "Fits this part", marking: "judged" },
+          {
+            id: "store",
+            label: "Store",
+            marking: "choice",
+            options: ["Relational", "Document", "Key-value", "Wide-column"],
+          },
+          { id: "easy", label: "What it makes easy here", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Relational",
+            prompt:
+              "People, clubs and who belongs to which. Screens ask for a person's clubs, a club's members, and the clubs two friends share.",
             cells: {
-              easy: "Each fact stored once, joins, constraints, transactions, and any query written later.",
-              hard: "Spreading writes over many machines, and reading a deeply nested record without joins.",
-              fits: "Users and friends: relations queried in many ways.",
+              store: "Relational",
+              easy: "Joins: the same few tables answer all three questions, and new ones later.",
             },
           },
           {
-            prompt: "Document",
+            prompt:
+              "Finished workouts, each with its exercises and sets nested inside. A workout is saved once and always shown whole, and each sport has its own fields.",
             cells: {
-              easy: "Reading or writing one whole entity with its nested parts in one go, and fields that vary between records.",
-              hard: "Joins across documents, and keeping data copied into many documents in step.",
-              fits: "A workout with its exercises and sets, always shown and saved whole.",
+              store: "Document",
+              easy: "Writing and reading one whole nested record in one go, with fields that differ from record to record.",
             },
           },
           {
-            prompt: "Key-value",
+            prompt:
+              "Places on paid challenges. Two people must never both be given the last place.",
             cells: {
-              easy: "A get or put by key, very fast, and easy to spread over many machines.",
-              hard: "Any query that is not a lookup by key.",
-              fits: "Login sessions, fetched by session token.",
+              store: "Relational",
+              easy: "Checking for a place and taking it as one step, in a transaction or under a constraint.",
             },
           },
           {
-            prompt: "Wide-column",
+            prompt: "Login sessions, fetched and renewed by their token on every request.",
             cells: {
-              easy: "Very high write rates, read back by partition key and a sorted range inside it.",
-              hard: "Queries by anything other than the partition and sort keys, joins, and transactions across partitions.",
-              fits: "Heart-rate samples, partitioned by workout and sorted by time.",
+              store: "Key-value",
+              easy: "A very fast get or put by one key, spread over as many machines as it needs.",
+            },
+          },
+          {
+            prompt:
+              "Heart-rate samples, one a second for every workout in progress, read back as one workout's samples between two times.",
+            cells: {
+              store: "Wide-column",
+              easy: "Taking a very high rate of writes and keeping each workout's samples together in time order, so that a stretch of one is a single read.",
             },
           },
         ],
@@ -776,68 +792,52 @@ export default {
       subskills: ["store-types", "queries-first", "denormalisation"],
       prompt: [
         "A cooking site has recipes. Each recipe has a title and an author, an ordered list of ingredients with quantities, an ordered list of steps, and reviews from other users with a star rating. Popular recipes collect tens of thousands of reviews.",
-        "Model a recipe as relational rows and as a document, then say how each model handles the operations below.",
+        "Model a recipe as relational rows and as a document, then answer the questions below for each model. In the first row, show what keeps the steps in order and where the reviews go.",
       ],
       answer: {
-        promptLabel: "Aspect",
+        promptLabel: "Question",
         columns: [
           { id: "rows", label: "As rows", marking: "judged" },
           { id: "document", label: "As a document", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "The model",
+            prompt: "What is the model?",
             cells: {
-              rows: "`recipes(id, title, author_id)`, `ingredients(recipe_id, position, name, quantity)`, `steps(recipe_id, position, text)`, `reviews(id, recipe_id, user_id, stars, body, created_at)`.",
+              rows: "`recipes(id, title, author_id)`, `ingredients(recipe_id, position, name, quantity)`, `steps(recipe_id, position, text)` and `reviews(id, recipe_id, user_id, stars, body)`, with the authors in `users`.",
               document:
-                "`{_id, title, author: {id, name}, ingredients: [{name, quantity}], steps: [text]}`, with reviews in their own collection keyed by recipe ID.",
+                "`{_id, title, author: {id, name}, ingredients: [{name, quantity}], steps: [text]}`, where the lists keep their own order. Reviews go in a collection of their own, each with its recipe's ID.",
             },
           },
           {
-            prompt: "Show one recipe page",
+            prompt:
+              "What is read to show a recipe with its author's name, but without its reviews?",
             cells: {
-              rows: "Read the recipe, its ingredients and its steps: three lookups by recipe ID, or one join.",
-              document: "One read of one document.",
+              rows: "The recipe, its author, its ingredients and its steps, in one query with joins or a few lookups by ID.",
+              document: "One document, because the author's name is copied into it.",
             },
           },
           {
-            prompt: "Find recipes that use tahini",
+            prompt: "What makes it fast to find the recipes that use tahini?",
             cells: {
-              rows: "An index on `ingredients(name)`, then the matching recipes.",
-              document:
-                "An index on the ingredient names inside the documents, which document stores offer.",
+              rows: "An index on `ingredients(name)`.",
+              document: "An index on the ingredient names inside the documents.",
             },
           },
           {
-            prompt: "Average star rating per recipe",
+            prompt: "A recipe that has 20,000 reviews gets one more. What is written?",
             cells: {
-              rows: "One `GROUP BY` over `reviews`.",
-              document:
-                "A grouping query over the reviews collection, or a running total kept on each recipe and updated with each review.",
-            },
-          },
-          {
-            prompt: "A recipe gets its 20,000th review",
-            cells: {
-              rows: "One more row in `reviews`.",
-              document:
-                "One more document in the reviews collection. Embedding reviews in the recipe would make the document grow without limit, which is why they stay out.",
-            },
-          },
-          {
-            prompt: "The author changes their display name",
-            cells: {
-              rows: "One row in the users table; nothing else changes.",
-              document: "Every recipe document that copied the author's name must be updated.",
+              rows: "One new row in `reviews`.",
+              document: "One new document in the reviews collection. The recipe's does not change.",
             },
           },
         ],
       },
       markingNotes: [
-        "Reviews embedded in the recipe document fail that row: the player must say the document would grow without limit.",
-        "Ingredients and steps embedded in the document are expected: they are read with the recipe, bounded in number, and never shared.",
-        "A rows model without `position` columns loses the order of ingredients and steps and is marked down.",
-        "Storing only the author ID in the document, with a second read for the name, is accepted if the player says why.",
+        "Reviews kept inside the recipe make its document grow without limit, and every new review then writes to that document.",
+        "Ingredients and steps belong inside the document: they are read with the recipe, few in number and never shared.",
+        "Rows have no order of their own, so the steps need a column such as `position`.",
+        "A document that holds only the author's ID is fine too. The page then takes a second read for the name.",
       ],
     },
     {
@@ -846,66 +846,67 @@ export default {
       title: "Access patterns before the store",
       subskills: ["queries-first", "relational-default", "search-store"],
       prompt: [
-        "A community tool library lends tools to its members. Every screen of the app shows the member's current loans. Members search the catalogue by words in a tool's description. A nightly job emails members whose loans are overdue. One tool must never be lent to two members at once. Staff can see a tool's full loan history.",
-        "Before choosing a store, write each access pattern: what it reads or writes, its shape, and what it needs from the store. Then choose the model in the last row.",
+        "A community tool library lends tools to its members. Every screen of the app shows the member's current loans. Members search the catalogue by words in a tool's description, with the best matches first. A nightly job emails members whose loans are overdue. One tool must never be lent to two members at once. Staff can open a tool's loan history, newest loan first.",
+        "For each access pattern, write what it filters on, sorts by or must check. Then choose the store that serves it, using as few stores as the patterns allow.",
       ],
       answer: {
         promptLabel: "Access pattern",
         columns: [
-          { id: "shape", label: "Shape", marking: "judged" },
-          { id: "needs", label: "What it needs", marking: "judged" },
+          { id: "shape", label: "Filter, sort or check", marking: "judged" },
+          {
+            id: "store",
+            label: "Store",
+            marking: "choice",
+            options: [
+              "Relational database",
+              "Key-value store",
+              "Wide-column store",
+              "Search index",
+            ],
+          },
         ],
         rows: [
           {
             prompt: "A member's current loans",
             cells: {
-              shape: "Read by member ID, loans not yet returned, on every screen.",
-              needs: "An index on loans by member, so it is a seek, not a scan.",
+              shape: "Filters on the member's ID and on loans not yet returned.",
+              store: "Relational database",
             },
           },
           {
-            prompt: "Search tools by description",
+            prompt: "Tools found by description",
             cells: {
-              shape: "Words anywhere in a text field, best matches first.",
-              needs: "A search index fed from the database.",
+              shape:
+                "Filters on words anywhere in the text, and sorts by how well each tool matches.",
+              store: "Search index",
             },
           },
           {
             prompt: "Overdue loans",
             cells: {
-              shape: "A range on the due date, among unreturned loans, once a night.",
-              needs:
-                "Little: a once-a-night job can afford a scan, or a small index on the due date.",
+              shape: "Filters on a due date before today and on loans not yet returned.",
+              store: "Relational database",
             },
           },
           {
-            prompt: "Lend a tool",
+            prompt: "Lending a tool",
             cells: {
-              shape: "Check that the tool is free and record the loan, as one step.",
-              needs: "A transaction, or a constraint allowing one open loan per tool.",
+              shape: "Checks that the tool has no open loan and records the new one, as one step.",
+              store: "Relational database",
             },
           },
           {
             prompt: "A tool's loan history",
             cells: {
-              shape: "Read by tool ID, sorted by date.",
-              needs: "An index on loans by tool and date.",
-            },
-          },
-          {
-            prompt: "The model",
-            cells: {
-              shape: "Members, tools and loans, related to each other and queried several ways.",
-              needs:
-                "A relational database with those indexes, plus a search index for descriptions fed from it.",
+              shape: "Filters on the tool's ID and sorts by loan date, newest first.",
+              store: "Relational database",
             },
           },
         ],
       },
       markingNotes: [
-        "A player who names a store before writing the patterns is below level 4 on starting from the queries, even if the store is right.",
-        "A document or key-value store for loans is marked down unless the player says how the one-open-loan rule is enforced.",
-        "Searching descriptions with `LIKE '%word%'` fails the search row.",
+        "The rule about lending a tool twice needs a transaction or a constraint over the loans, so the other patterns that read loans use the same store.",
+        "The search index is fed from the relational database, which stays the source of truth for the tools.",
       ],
     },
     {
@@ -914,7 +915,7 @@ export default {
       title: "Stay relational, or leave it",
       subskills: ["relational-default", "store-types"],
       prompt: [
-        "For each workload, choose the store and say what is given up compared with a relational database.",
+        "For each workload, choose the store. If you leave the relational default, name one thing you give up. If you stay, name one thing you keep.",
       ],
       answer: {
         promptLabel: "Workload",
@@ -925,7 +926,7 @@ export default {
             marking: "choice",
             options: ["Relational", "Document", "Key-value", "Wide-column"],
           },
-          { id: "given-up", label: "Given up", marking: "judged" },
+          { id: "given-up", label: "Given up by leaving, or kept by staying", marking: "judged" },
         ],
         rows: [
           {
@@ -934,7 +935,7 @@ export default {
             cells: {
               store: "Relational",
               "given-up":
-                "Nothing. The relations and the double-booking rule are what a relational database is for.",
+                "Kept: a rule inside the database that stops two bookings of one slot, and joins from patients to invoices.",
             },
           },
           {
@@ -943,7 +944,7 @@ export default {
             cells: {
               store: "Key-value",
               "given-up":
-                "Every query except by cart ID, such as carts holding a given product, and joins.",
+                "Given up: finding carts by anything but their ID, such as those holding one product, and joins.",
             },
             accept: { store: ["Document"] },
           },
@@ -953,7 +954,7 @@ export default {
             cells: {
               store: "Wide-column",
               "given-up":
-                "Queries by anything but van and time, joins, and transactions across vans. Other questions need a copy elsewhere.",
+                "Given up: cheap queries by anything but van and time, joins, and transactions across vans.",
             },
           },
           {
@@ -962,7 +963,7 @@ export default {
             cells: {
               store: "Document",
               "given-up":
-                "Joins, and a schema the database enforces. The application must check each submission's shape.",
+                "Given up: a schema that the database checks, so the application must check each submission, and joins.",
             },
             accept: { store: ["Relational"] },
           },
@@ -970,15 +971,16 @@ export default {
             prompt: "An equipment tracker used by 40 staff inside one company.",
             cells: {
               store: "Relational",
-              "given-up": "Nothing. There is no load to justify leaving the default.",
+              "given-up":
+                "Kept: joins, constraints, and any query the staff think of later. The load is no reason to leave.",
             },
           },
         ],
       },
       markingNotes: [
-        "For the form builder, Relational with a JSON column for the submission is accepted when the player says how the shape is checked.",
-        'A departure justified only by "it scales better" fails its row: the player must name the access pattern that pays for it.',
-        "For the carts, Document is accepted if the player still names what is given up.",
+        "Any one of the things listed is enough.",
+        "For the form builder, Relational is right too, with each submission in a JSON column. It keeps joins and transactions.",
+        "For the carts, Document is right too. It gives up joins and constraints.",
       ],
     },
   ],
@@ -1402,53 +1404,27 @@ export default {
         id: "first-step",
         subskill: "queries-first",
         question:
-          "A team must choose a database for a new returns-handling feature. What should they do first?",
-        options: [
-          {
-            correct: true,
-            text: "List the queries the feature will run, how often, and what each filters and sorts on.",
-          },
-          {
-            correct: false,
-            text: "Pick the store the team knows best, then shape the queries to fit it.",
-            wrongIdea: "The store is chosen before the queries are known.",
-          },
-          {
-            correct: false,
-            text: "Pick a document store now, since requirements always change later.",
-            wrongIdea: "The store is chosen before the queries are known.",
-          },
-          {
-            correct: false,
-            text: "Pick a key-value store, since a non-relational store will scale better whatever the queries are.",
-            wrongIdea: "A non-relational store always scales better.",
-          },
-        ],
-      },
-      {
-        id: "venue-saturday",
-        subskill: "queries-first",
-        question:
-          "A team stored bookings in a key-value store keyed by booking ID. A month later the product asks for every booking at one venue next Saturday. What went wrong?",
+          "A team is building a feature that handles returned parcels. One engineer wants a document store and another wants a relational database. Which of these would do most to settle it?",
         options: [
           {
             correct: false,
-            text: "Nothing: the store scales better than a relational one, so one missing query is a fair price.",
-            wrongIdea: "A non-relational store always scales better.",
+            text: "A diagram of the entities and how they relate to one another.",
+            wrongIdea: "The shape of the data decides the store, whatever is asked of it.",
           },
           {
             correct: true,
-            text: "The store was picked before the access patterns were listed, and this one needs a lookup by venue and date that the key cannot give.",
+            text: "A list of the reads and writes the feature makes, and how often.",
           },
           {
             correct: false,
-            text: "The query is fine: the store will find bookings by venue once it has enough data.",
-            wrongIdea: "A key-value store can query inside its values.",
+            text: "A forecast of how many rows there will be three years from now.",
+            wrongIdea: "The size of the data decides the store, whatever is asked of it.",
           },
           {
             correct: false,
-            text: "The team should have waited to list queries until after launch.",
-            wrongIdea: "The store is chosen before the queries are known.",
+            text: "A benchmark of both stores on the same machine, one record at a time.",
+            wrongIdea:
+              "One store is faster at everything, so the store can be chosen before the queries.",
           },
         ],
       },
@@ -1456,23 +1432,26 @@ export default {
         id: "profile-in-one-read",
         subskill: "store-types",
         question:
-          "Which store makes it easiest to fetch one user's whole profile, with nested addresses and preferences, in one read, while still filtering profiles on a field inside them?",
+          "A user's profile has nested addresses and preferences. The app must load a whole profile by reading one record, and support staff must be able to find profiles cheaply by the city in an address. Which design does both?",
         options: [
-          { correct: true, text: "A document store." },
           {
             correct: false,
-            text: "A key-value store, which can filter on fields inside each value.",
-            wrongIdea: "A key-value store can query inside its values.",
+            text: "A key-value store, with the user ID as key and the profile as value.",
+            wrongIdea: "A key-value store can search by what is inside its values.",
           },
           {
             correct: false,
-            text: "A search index, used as the only home of the profiles.",
-            wrongIdea: "A search index can be the source of truth.",
+            text: "A wide-column store, partitioned by user ID, with the city as a column.",
+            wrongIdea: "A wide-column store finds rows cheaply by any column, not only by the key.",
+          },
+          {
+            correct: true,
+            text: "A document store, with one document per user and an index on the city.",
           },
           {
             correct: false,
-            text: "A wide-column store, because a non-relational store always scales better.",
-            wrongIdea: "A non-relational store always scales better.",
+            text: "A relational database, with addresses in a table indexed on the city.",
+            wrongIdea: "A join over several tables is the same as reading one record.",
           },
         ],
       },
@@ -1498,34 +1477,35 @@ export default {
           },
           {
             correct: false,
-            text: "Any non-relational store, since each of them scales better than relational.",
-            wrongIdea: "A non-relational store always scales better.",
+            text: "A key-value store with one key per reading, since it scales better than tables.",
+            wrongIdea: "A non-relational store always scales better, whatever the reads ask for.",
           },
         ],
       },
       {
         id: "good-reason-to-leave",
         subskill: "relational-default",
-        question: "Which is a sound reason to move a workload off the relational default?",
+        question:
+          "Four teams ask to move their data out of the company's relational database. Whose case is strongest?",
         options: [
           {
             correct: false,
-            text: "Non-relational stores scale better, so it is safer to start there.",
-            wrongIdea: "A non-relational store always scales better.",
+            text: "Staff records: the table gains new columns every few months.",
+            wrongIdea: "A schema that changes needs a store without a schema.",
+          },
+          {
+            correct: false,
+            text: "Stock levels: the table has reached 70 million rows and is growing.",
+            wrongIdea: "A large table is too much for a relational database, even with indexes.",
           },
           {
             correct: true,
-            text: "Its only access pattern is a lookup by key, at a write rate one machine cannot take.",
+            text: "Device settings: 90,000 writes a second, read back by device ID.",
           },
           {
             correct: false,
-            text: "Choosing the store early lets the team skip listing the queries.",
-            wrongIdea: "The store is chosen before the queries are known.",
-          },
-          {
-            correct: false,
-            text: "The data has relationships between several entities.",
-            wrongIdea: "Relations are a reason to leave the relational model.",
+            text: "Order pages: each one joins five tables to show a single order.",
+            wrongIdea: "Joins are slow even when they follow indexed keys for one order.",
           },
         ],
       },
@@ -1533,26 +1513,26 @@ export default {
         id: "what-is-given-up",
         subskill: "relational-default",
         question:
-          "Invoices move from a relational table to a key-value store keyed by invoice ID. What is given up?",
+          "Invoices move from relational tables to a document store. Each invoice becomes one document, stored under its invoice number, with its lines and its customer's ID inside. Which guarantee does the database stop giving?",
         options: [
           {
+            correct: false,
+            text: "That an invoice and its lines are saved together or not at all.",
+            wrongIdea: "A document store cannot write one document as a single step.",
+          },
+          {
+            correct: false,
+            text: "That two invoices are never stored under the same number.",
+            wrongIdea: "Only a relational database can keep a key unique.",
+          },
+          {
+            correct: false,
+            text: "That an invoice is still there after the server restarts.",
+            wrongIdea: "Only a relational database writes its data safely to disk.",
+          },
+          {
             correct: true,
-            text: "Queries by anything but the invoice ID, and joins.",
-          },
-          {
-            correct: false,
-            text: "Nothing that matters: a non-relational store always scales better and serves the same queries.",
-            wrongIdea: "A non-relational store always scales better.",
-          },
-          {
-            correct: false,
-            text: "Only the SQL syntax; every query still works through the key.",
-            wrongIdea: "A key-value store can query inside its values.",
-          },
-          {
-            correct: false,
-            text: "The ability to keep more than one field per invoice.",
-            wrongIdea: "A value can hold only one field.",
+            text: "That the customer an invoice points to really exists.",
           },
         ],
       },
@@ -1560,52 +1540,52 @@ export default {
         id: "old-copies",
         subskill: "denormalisation",
         question:
-          "Each review stores a copy of its reviewer's display name. A reviewer renames themself. What happens to the copies?",
+          "Each review holds its reviewer's ID and a copy of their display name. A month after one reviewer changed their name, half of their reviews show the new name and half show the old one. What is the most likely cause?",
         options: [
           {
+            correct: false,
+            text: "The database is still passing the new name on to the remaining copies.",
+            wrongIdea: "The database keeps copied data in step on its own.",
+          },
+          {
             correct: true,
-            text: "They keep the old name until a job finds and updates each one.",
+            text: "The job that rewrites the copies stopped before it reached them all.",
           },
           {
             correct: false,
-            text: "The database updates them, because a copy follows its source.",
-            wrongIdea: "Copied data stays consistent on its own.",
+            text: "Nobody has opened the other reviews since the name was changed.",
+            wrongIdea: "A copy is brought up to date when someone reads it.",
           },
           {
             correct: false,
-            text: "They update the next time someone reads them.",
-            wrongIdea: "Copied data stays consistent on its own.",
-          },
-          {
-            correct: false,
-            text: "They are deleted, since they no longer match.",
-            wrongIdea: "The database polices copies.",
+            text: "The other reviews hold an ID that still leads to the old name.",
+            wrongIdea: "A change of name leaves the old name behind under the same ID.",
           },
         ],
       },
       {
         id: "define-denormalisation",
         subskill: "denormalisation",
-        question: "Which sentence describes denormalisation?",
+        question: "Which of these changes to a library's database is a denormalisation?",
         options: [
           {
             correct: false,
-            text: "Splitting tables so that each fact is stored once.",
-            wrongIdea: "Confuses denormalisation with normalisation.",
+            text: "Moving author names to a table of their own, so that each is stored once.",
+            wrongIdea: "Denormalising means splitting tables up, when that is normalising.",
+          },
+          {
+            correct: false,
+            text: "Indexing books by author name, so that a search by author reads less.",
+            wrongIdea: "Any structure that speeds up reads is a denormalisation.",
+          },
+          {
+            correct: false,
+            text: "Splitting loans into a table per year, so that this year's stays small.",
+            wrongIdea: "Dividing a table's rows is a denormalisation, when it is partitioning.",
           },
           {
             correct: true,
-            text: "Copying data to where it is read, so reads get faster and every change must update each copy.",
-          },
-          {
-            correct: false,
-            text: "Copying data to where it is read, after which the copies keep themselves in step.",
-            wrongIdea: "Copied data stays consistent on its own.",
-          },
-          {
-            correct: false,
-            text: "Removing the indexes from a table to speed up writes.",
-            wrongIdea: "Confuses denormalisation with dropping indexes.",
+            text: "Storing each book's title on its loans, so that a loan list needs no join.",
           },
         ],
       },
@@ -1613,23 +1593,27 @@ export default {
         id: "fan-out-writes",
         subskill: "denormalisation",
         question:
-          "Each new post is copied into the feed of every follower. An account with 350,000 followers posts 9 times a day. How many feed writes is that a day?",
+          "An app copies the full text of every post into the feed of each follower, so that opening a feed reads one list. Which of these causes the most writes?",
         options: [
-          { correct: true, text: "3,150,000" },
           {
             correct: false,
-            text: "9",
-            wrongIdea: "A post is written once however many feeds hold a copy.",
+            text: "A million people open their feeds within the same minute.",
+            wrongIdea: "Reading the copies costs writes too.",
           },
           {
             correct: false,
-            text: "350,000",
-            wrongIdea: "Counts the copies of one post, not of the day's posts.",
+            text: "A person with 900 followers publishes 35 posts in a day.",
+            wrongIdea: "The number of posts matters more than the number of copies.",
+          },
+          {
+            correct: true,
+            text: "A person with 350,000 followers corrects a typo in one post.",
           },
           {
             correct: false,
-            text: "About 38,900",
-            wrongIdea: "Divides the followers by the posts.",
+            text: "Fifty people with 600 followers each publish a post at once.",
+            wrongIdea:
+              "Posts that arrive together cost more writes than one post with many copies.",
           },
         ],
       },
@@ -1637,78 +1621,82 @@ export default {
         id: "source-of-truth",
         subskill: "search-store",
         question:
-          "A shop adds text search over its catalogue. Where should the catalogue's source of truth live?",
+          "A shop's product database feeds its search index through a change log. To fix a wrong price quickly, someone corrects it in the search index and nowhere else. What happens?",
         options: [
           {
+            correct: false,
+            text: "The indexer sees that the two differ and copies the fix to the database.",
+            wrongIdea: "The feed between the two stores runs both ways.",
+          },
+          {
             correct: true,
-            text: "In the primary database, with the search index a copy fed from its changes.",
+            text: "The fix lasts until the product next changes, and then the index loses it.",
           },
           {
             correct: false,
-            text: "In the search index alone, since it already holds every field.",
-            wrongIdea: "A search index can be the source of truth.",
+            text: "Checkout charges the corrected price, because it is the latest version.",
+            wrongIdea: "The newest copy is the true one, whichever store holds it.",
           },
           {
             correct: false,
-            text: "In both, with the API writing to each and trusting them to agree.",
-            wrongIdea: "Copied data stays consistent on its own.",
-          },
-          {
-            correct: false,
-            text: "In whichever store was set up first, before the queries were written down.",
-            wrongIdea: "The store is chosen before the queries are known.",
+            text: "The indexer stops at that product, because the two prices conflict.",
+            wrongIdea: "The indexer compares the two stores before it writes.",
           },
         ],
       },
       {
         id: "index-lost",
         subskill: "search-store",
-        question: "The search cluster loses its data in a disk failure. What follows?",
+        question:
+          "A disk failure destroys a shop's search index. The change log that feeds it keeps the last 7 days of changes. How does the team get a complete, current index back?",
         options: [
           {
+            correct: false,
+            text: "Restart the indexer, and let it carry on from the last change it recorded.",
+            wrongIdea: "The feed refills an index, when it only carries changes to it.",
+          },
+          {
+            correct: false,
+            text: "Replay the log from its oldest change, and let the index fill up as it goes.",
+            wrongIdea: "The log holds every product, not only those changed in the last 7 days.",
+          },
+          {
+            correct: false,
+            text: "Restore last night's copy of the index, then carry on from the newest change.",
+            wrongIdea:
+              "A restored copy is current, when it lacks every change made since it was taken.",
+          },
+          {
             correct: true,
-            text: "Rebuild it by reading every product from the database. Nothing is lost.",
-          },
-          {
-            correct: false,
-            text: "The products are gone, because the search index was their only full copy.",
-            wrongIdea: "A search index can be the source of truth.",
-          },
-          {
-            correct: false,
-            text: "Nothing needs doing: the index will refill itself from the database without a feed or a rebuild.",
-            wrongIdea: "Copied data stays consistent on its own.",
-          },
-          {
-            correct: false,
-            text: "Copy the search index back into the database to restore it.",
-            wrongIdea: "A search index can be the source of truth.",
+            text: "Load every product from the database, then apply the changes logged meanwhile.",
           },
         ],
       },
       {
         id: "search-lag",
         subskill: "search-store",
-        question: "Why is a newly added product sometimes missing from search for a few seconds?",
+        question:
+          "A seller saves a new price and is taken to the listing's page, which is filled from the search index. The index is fed from the database and runs about 3 seconds behind, so the page shows the old price. Which is the soundest fix?",
         options: [
           {
-            correct: false,
-            text: "It should never be: a copy stays in step with its source on its own.",
-            wrongIdea: "Copied data stays consistent on its own.",
-          },
-          {
-            correct: false,
-            text: "The search index is the source of truth, and the database is behind it.",
-            wrongIdea: "A search index can be the source of truth.",
-          },
-          {
             correct: true,
-            text: "The index is fed after the commit, through a log or a queue, so it trails the database.",
+            text: "Fill the listing's page from the database, and keep the index for searches.",
           },
           {
             correct: false,
-            text: "The database write failed and will be retried.",
-            wrongIdea: "Any delay means a failure.",
+            text: "Write the new price to the index first, and to the database after that.",
+            wrongIdea:
+              "The index can be the source of truth, even when the database write then fails.",
+          },
+          {
+            correct: false,
+            text: "Put the database write and the index write into one database transaction.",
+            wrongIdea: "A database transaction also covers a write to another store.",
+          },
+          {
+            correct: false,
+            text: "Hold the seller's page back for 3 seconds after each save before loading it.",
+            wrongIdea: "A delay that is usually 3 seconds is never longer.",
           },
         ],
       },
@@ -1726,13 +1714,13 @@ export default {
           {
             id: "document",
             label: "As a document",
-            asks: "The document's shape: what is embedded, what is referenced, and why.",
+            asks: "The document's shape: what is embedded, what is kept elsewhere, and why.",
             subskills: ["store-types", "denormalisation"],
           },
           {
             id: "easy",
             label: "Queries each makes easy",
-            asks: "For each model, the queries it serves in one cheap read.",
+            asks: "For each model, one or two queries it serves cheaply.",
             subskills: ["queries-first", "store-types"],
           },
           {
@@ -1755,25 +1743,25 @@ export default {
           {
             id: "patterns",
             label: "Access patterns",
-            asks: "For each workload, what it reads and writes, how often, and by which key or filter.",
+            asks: "For each workload, its main reads and writes, and the key, filter or rule each one depends on.",
             subskills: ["queries-first"],
           },
           {
             id: "store",
             label: "Store",
-            asks: "The store for each workload.",
+            asks: "The store for each workload, and the access pattern that decides it.",
             subskills: ["store-types", "relational-default"],
           },
           {
             id: "given-up",
             label: "Given up",
-            asks: "For each store that is not relational, what it gives up and why that is acceptable.",
+            asks: "For each store that is not relational, one thing it gives up, and why that is acceptable.",
             subskills: ["relational-default"],
           },
           {
             id: "search",
             label: "Search",
-            asks: "Where text search runs, and how it is fed.",
+            asks: "Where text search runs, how it is fed, and which store is the source of truth.",
             subskills: ["search-store"],
           },
         ],
@@ -1813,13 +1801,13 @@ export default {
         id: "blog-two-ways",
         form: "two-models",
         prompt:
-          "Model a blog post with comments as rows and as a document, and list the queries each makes easy.",
+          "Model a blog post with comments as rows and as a document, and list the queries each makes easy. Every post and every comment has an author, and a popular post collects thousands of comments.",
         judgeLooksFor: [
-          "Rows: `posts` and `comments` with `post_id` as a foreign key, and an author table referenced by ID.",
-          "Document: the post with its text and metadata; comments either embedded with a stated limit, or kept in their own collection because they grow without limit.",
-          "Rows make it easy to list one user's comments across all posts and to count comments per post.",
-          "The document makes it easy to render one post with its comments in one read.",
-          "A copied author name named as a write that gets harder.",
+          "Rows: `posts` and `comments`, with `post_id` as a foreign key, and a table of authors that both point to.",
+          "Document: the post with its text, and the comments either embedded up to a stated limit or kept in a collection of their own, with the reason.",
+          "A query that the rows serve cheaply, such as one person's comments across all posts.",
+          "A query that the document serves cheaply, such as one post with its newest comments in one read.",
+          "For each model, a query or write that gets harder, such as renaming an author whose name is copied into documents.",
           "A choice tied to the access pattern that decided it.",
         ],
       },
@@ -1829,35 +1817,37 @@ export default {
         prompt:
           "Choose and defend a database for a booking system, a chat history and product search.",
         judgeLooksFor: [
+          "The main reads and writes of each workload, with the key, filter or rule each depends on.",
           "Booking: relational, because a seat or slot must not be sold twice and a transaction or constraint enforces it.",
-          "Chat history: a wide-column store partitioned by conversation and sorted by time, or relational until the write rate demands otherwise, with the reason.",
+          "Chat history: a wide-column store, partitioned by conversation and sorted by time, or relational with an index on the same two columns, with the reason.",
           "Product search: a search index fed from the relational catalogue, which stays the source of truth.",
-          "What each non-relational choice gives up, stated.",
-          "Access patterns written before the stores are named.",
+          "One thing each non-relational choice gives up, and why that is acceptable here.",
         ],
       },
       {
         id: "copied-author-name",
         form: "copy-and-sync",
         prompt:
-          "Copy an author's name into each post and state what must happen when the name changes.",
+          "A news site copies an author's name into each post, so that a post's page needs one read. One author has written 6,400 posts, and keeps publishing. State what must happen when the name changes, including to a post published while the change is under way.",
         judgeLooksFor: [
-          "The authors table stays the source of truth, and each post keeps the author ID beside the copied name.",
-          "A rename updates the author row, then a job finds every post by author ID and rewrites the copy.",
-          "Readers can see old and new names side by side until the job finishes.",
-          "The job can be rerun safely, and a failed run is repaired by running it again.",
+          "The authors table is the source of truth, and each post keeps the author's ID beside the copied name.",
+          "The author's row changes first, so that a post published from then on copies the new name.",
+          "A job then finds the author's posts by author ID and rewrites the copied name in each.",
+          "Readers can see the old name on some posts and the new name on others until the job ends, with a rough idea of how long that is.",
+          "A job that fails part of the way is run again, which is safe because writing the same name twice changes nothing.",
         ],
       },
       {
         id: "search-in-step",
         form: "copy-and-sync",
-        prompt: "Explain how a search index stays in step with the primary database.",
+        prompt:
+          "A job board's API writes each vacancy to the database and then to the search index, and search still lists some vacancies that employers withdrew weeks ago. Explain how a search index stays in step with the primary database when it is fed from the database instead. Follow one withdrawn vacancy through your steps, and say how to correct the vacancies that are already wrong.",
         judgeLooksFor: [
           "The database is the source of truth, and the index is a copy.",
-          "Committed changes flow through change data capture or an outbox into a log, and an indexer writes them to the index by ID.",
-          "A short delay before a change is searchable, stated as expected behaviour.",
-          "Replaying a change is harmless, because each write sets a document by its ID.",
-          "A lost index is rebuilt from the database.",
+          "The withdrawal commits in the database, is recorded in a change log through change data capture or an outbox, and is then carried to the index by an indexer, by vacancy ID.",
+          "Search can still list the vacancy for a short while, in seconds.",
+          "An indexer that fails reads the change again when it restarts, which is harmless because each write or removal goes by ID.",
+          "The vacancies already wrong are put right from the database, by rebuilding the index or by comparing the two.",
         ],
       },
     ],

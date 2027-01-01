@@ -22,6 +22,8 @@ const PARENT_SESSION_VARS = [
   "CLAUDE_CODE_MESSAGING_SOCKET",
   "CLAUDE_CODE_MESSAGING_TOKEN",
   "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+  "CLAUDE_CODE_STARTUP_FAILURE_RESULTS",
+  "CLAUDE_CODE_TASK_LIST_ID",
 ];
 
 /**
@@ -48,6 +50,8 @@ export function claudeEnv(configDir: string | null): Record<string, string | und
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",
     CLAUDE_CODE_DISABLE_ATTACHMENTS: "1",
+    // Claude in Chrome: its browser tools have no place in a match or an answer.
+    CLAUDE_CODE_ENABLE_CFC: "0",
     CLAUDE_AGENT_SDK_CLIENT_APP: "prepair",
   };
 }

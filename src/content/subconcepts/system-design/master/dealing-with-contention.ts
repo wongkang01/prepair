@@ -168,7 +168,7 @@ export default {
       },
       {
         kind: "text",
-        text: "When the resource spans systems with no shared database, a lock in a shared store such as Redis serialises access. It needs an expiry, or a crashed holder blocks everyone; with one, a paused holder can wake after someone else took over. A fencing token, a number that grows with each grant and that the resource checks, stops that late write.",
+        text: "When the resource spans systems with no shared database, a lock in a shared store such as Redis serialises access. It needs an expiry, or a crashed holder blocks everyone; with one, a paused holder can wake after someone else took over. A fencing token, a number that grows with each grant, stops that write once a newer token is recorded.",
       },
       {
         kind: "text",
@@ -245,7 +245,7 @@ export default {
         opening:
           '"A boat-hire firm\'s boats can be booked on its own site and on a marketplace, and each keeps its own database. How do you stop a boat being double-booked, and what can go wrong with your answer?"',
         level4:
-          '"There is no one database to put a condition in, so both sides take a lock named for the boat and the day in a shared store before they book, set only if absent and with an expiry, and the lock value is a unique token so that only the holder can release it. The expiry is what makes a crashed holder harmless, but it creates the main risk: a holder that pauses, for a garbage collection or a slow network, can wake after its lock expired and someone else took it, and both then write. So each grant also carries a fencing token, a number that only grows, and the booking store refuses a write with a token lower than one it has seen. Other risks: a single lock server failing over to a replica that never saw the lock, and a lock taken where one database\'s conditional write would do. If the marketplace offers a hold on its side, I would rather use that with a saga and avoid the lock altogether."',
+          '"There is no one database to put a condition in, so both sides take a lock named for the boat and the day in a shared store before they book, set only if absent and with an expiry, and the lock value is a unique token so that only the holder can release it. The expiry is what makes a crashed holder harmless, but it creates the main risk: a holder that pauses, for a garbage collection or a slow network, can wake after its lock expired and someone else took it, and both then write. So each grant also carries a fencing token, a number that only grows. The new holder records its token in both databases before it checks the boat, and from then on they refuse a write with a lower one. Other risks: a single lock server failing over to a replica that never saw the lock, and a lock taken where one database\'s conditional write would do. If the marketplace offers a hold on its side, I would rather use that with a saga and avoid the lock altogether."',
         belowLevel4:
           "The player uses a lock with no expiry, or treats an expiring lock as safe on its own.",
         followUps: [
@@ -276,14 +276,12 @@ export default {
       title: "One ferry seat under three schemes",
       subskills: ["one-database", "resource-and-rule"],
       prompt: [
-        "Seat 14C on a ferry is a row with `status`, `holder` and `version`. It starts free, held by nobody, at version 7. In rows 1 to 8 each statement runs on its own and commits at once. The database is PostgreSQL at read committed, its default.",
-        "Rows 1 to 4 use no protection: the app reads the seat, and if it is free it runs `UPDATE seats SET status = 'sold', holder = :me WHERE id = '14C'`.",
-        "Rows 5 to 8 start again from a free seat at version 7 and use a version check: `UPDATE seats SET status = 'sold', holder = :me, version = version + 1 WHERE id = '14C' AND version = :seen`.",
-        "Rows 9 to 13 start again from a free seat at version 7 and lock the row: each buyer runs `BEGIN`, then `SELECT * FROM seats WHERE id = '14C' FOR UPDATE`, then the plain update above if the seat is free, then `COMMIT`.",
-        "For each statement, give the holder and the version afterwards, and what the app does.",
+        "Seat 14C on a ferry is one row with a `holder` and a `version`, and Ana and Ben both want it. The database is PostgreSQL at read committed, its default. A statement outside a transaction commits at once, and an app that reads the seat as taken does not try to buy it.",
+        "Each scheme starts again from a free seat at version 7, and the rows of a scheme happen in order.",
+        "For each event, give the holder in the row afterwards, and say what the app that acted does next and why.",
       ],
       table: {
-        promptLabel: "Statement",
+        promptLabel: "Event",
         columns: [
           {
             id: "holder",
@@ -291,115 +289,63 @@ export default {
             marking: "choice",
             options: ["Nobody", "Ana", "Ben"],
           },
-          { id: "version", label: "Version afterwards", marking: "exact" },
-          { id: "app", label: "The app", marking: "judged" },
+          { id: "app", label: "What that app does next, and why", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "1. Ana reads the seat.",
-            cells: { holder: "Nobody", version: "7", app: "Sees it free and goes on to buy." },
-            calc: { version: "7" },
+            prompt:
+              "No protection. Both apps have read the seat as free. Ana's app runs `UPDATE seats SET holder = 'Ana' WHERE id = '14C'`.",
+            cells: { holder: "Ana", app: "Tells Ana the seat is hers, because one row changed." },
           },
           {
-            prompt: "2. Ben reads the seat.",
-            cells: {
-              holder: "Nobody",
-              version: "7",
-              app: "Sees it free too: Ana has not written yet.",
-            },
-            calc: { version: "7" },
-          },
-          {
-            prompt: "3. Ana's update.",
-            cells: {
-              holder: "Ana",
-              version: "7",
-              app: "One row changed, so Ana is told the seat is hers. Nothing touches the version.",
-            },
-            calc: { version: "7" },
-          },
-          {
-            prompt: "4. Ben's update.",
+            prompt: "No protection, next. Ben's app runs the same update with his name.",
             cells: {
               holder: "Ben",
-              version: "7",
-              app: "One row changed, so Ben is told the seat is his too. Ana holds a confirmation for a seat the row says is Ben's: a double booking, from a decision made on a stale read.",
+              app: "Tells Ben the seat is his, because one row changed for him too. Ana has been told the same.",
             },
-            calc: { version: "7" },
-          },
-          {
-            prompt: "5. Ana reads the seat.",
-            cells: { holder: "Nobody", version: "7", app: "Free at version 7." },
-            calc: { version: "7" },
-          },
-          {
-            prompt: "6. Ben reads the seat.",
-            cells: { holder: "Nobody", version: "7", app: "Free at version 7." },
-            calc: { version: "7" },
-          },
-          {
-            prompt: "7. Ana's version-checked update, with `:seen` = 7.",
-            cells: {
-              holder: "Ana",
-              version: "8",
-              app: "One row changed, so Ana has the seat.",
-            },
-            calc: { version: "7 + 1" },
-          },
-          {
-            prompt: "8. Ben's version-checked update, with `:seen` = 7.",
-            cells: {
-              holder: "Ana",
-              version: "8",
-              app: "No row changed, because the version is no longer 7. Ben is told the seat was just taken, and his app reads again and offers another seat.",
-            },
-            calc: { version: "7 + 1" },
-          },
-          {
-            prompt: "9. Ana's `SELECT ... FOR UPDATE`.",
-            cells: {
-              holder: "Nobody",
-              version: "7",
-              app: "Sees the seat free, and her transaction now holds the row lock.",
-            },
-            calc: { version: "7" },
-          },
-          {
-            prompt: "10. Ben's `SELECT ... FOR UPDATE`.",
-            cells: {
-              holder: "Nobody",
-              version: "7",
-              app: "Returns nothing yet: Ben's statement waits for Ana's lock, so he has not read the seat at all.",
-            },
-            calc: { version: "7" },
           },
           {
             prompt:
-              "11. Ana's update, not yet committed. Give the row as her own transaction sees it.",
-            cells: {
-              holder: "Ana",
-              version: "7",
-              app: "One row changed, not yet committed. Ben is still waiting, and nothing touches the version.",
-            },
-            calc: { version: "7" },
+              "Version check. Both apps have read the seat as free at version 7. Ana's app runs `UPDATE seats SET holder = 'Ana', version = version + 1 WHERE id = '14C' AND version = 7`.",
+            cells: { holder: "Ana", app: "Tells Ana the seat is hers, because one row changed." },
           },
           {
-            prompt: "12. Ana's `COMMIT`.",
+            prompt: "Version check, next. Ben's app runs the same update with his name.",
             cells: {
               holder: "Ana",
-              version: "7",
-              app: "Ana is told the seat is hers. The lock is released, and Ben's waiting statement returns the committed row: sold to Ana.",
+              app: "Tells Ben the seat has gone. No row changed, because the version is now 8.",
             },
-            calc: { version: "7" },
+            calc: { app: "7 + 1" },
           },
           {
-            prompt: "13. Ben's app looks at what it read.",
+            prompt:
+              "Row lock. Ana's app runs `BEGIN`, then `SELECT * FROM seats WHERE id = '14C' FOR UPDATE`.",
+            cells: {
+              holder: "Nobody",
+              app: "Goes on to buy: it has read a free seat and holds the lock on its row.",
+            },
+          },
+          {
+            prompt: "Row lock, next. Ben's app runs the same two statements.",
+            cells: {
+              holder: "Nobody",
+              app: "Waits. Its `SELECT` returns nothing until Ana's transaction ends.",
+            },
+          },
+          {
+            prompt:
+              "Row lock, next. Ana's app runs the plain update with her name, and then `COMMIT`.",
             cells: {
               holder: "Ana",
-              version: "7",
-              app: "The seat is sold, so it skips the update, ends the transaction and tells Ben the seat was just taken. Only one buyer was ever told yes.",
+              app: "Tells Ana the seat is hers, because one row changed and the change is committed.",
             },
-            calc: { version: "7" },
+          },
+          {
+            prompt: "Row lock, next. Ben's `SELECT` returns.",
+            cells: {
+              holder: "Ana",
+              app: "Tells Ben the seat has gone and ends the transaction without an update, because the committed row it has read is Ana's.",
+            },
           },
         ],
       },
@@ -410,56 +356,57 @@ export default {
       title: "A row lock held across a payment",
       subskills: ["one-database", "reservations"],
       prompt: [
-        "The ferry app now locks the row. Ana's transaction runs `SELECT ... FOR UPDATE` on seat 14C at 0 ms, then calls the card provider inside the transaction, which answers at 2,400 ms; then it marks the seat sold and commits at once.",
-        "Ben runs the same `SELECT ... FOR UPDATE` at 300 ms and Cara at 1,000 ms. Their sessions give up on a lock after waiting 2,000 ms. The database uses read committed, PostgreSQL's default.",
-        "Answer each question in milliseconds, with times counted from 0 ms, and say what follows.",
+        "A ferry app locks a seat's row while the buyer pays. Ana's transaction runs `SELECT ... FOR UPDATE` on seat 14C at 0 ms, then calls the card provider inside the transaction, which answers at 2,400 ms; then it marks the seat sold and commits at once.",
+        "Ben runs the same `SELECT ... FOR UPDATE` at 300 ms and Cara at 1,000 ms. A session gives up on a lock after waiting 2,000 ms. The database uses read committed, PostgreSQL's default, and every open transaction holds one connection from a small pool.",
+        "Each row asks for a number of milliseconds, with times counted from 0 ms, and then for a short explanation.",
       ],
       table: {
         promptLabel: "Question",
         columns: [
           { id: "when", label: "Answer (ms)", marking: "exact" },
-          { id: "what", label: "What follows", marking: "judged" },
+          { id: "what", label: "Explanation", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "At what time does Ben's statement give up?",
+            prompt:
+              "At what time does Ben's statement give up? Explain what his app knows about the seat then.",
             cells: {
               when: "2,300",
-              what: "A lock timeout error after 2,000 ms of waiting. Ben's app shows an error and has learnt nothing about the seat.",
+              what: "Nothing. It waited for the lock and got an error, so it never read the row.",
             },
             calc: { when: "300 + 2_000" },
           },
           {
-            prompt: "At what time does Ana commit?",
+            prompt: "At what time does Ana commit? Explain what kept the row locked until then.",
             cells: {
               when: "2,400",
-              what: "The seat is sold to Ana and the lock is released. The row was locked the whole time the card provider took.",
+              what: "The card provider's answer. The call sits inside the transaction, and a row lock lasts until the transaction ends.",
             },
             calc: { when: "0 + 2_400" },
           },
           {
-            prompt: "At what time does Cara's statement return?",
+            prompt: "At what time does Cara's statement return? Explain what it returns.",
             cells: {
               when: "2,400",
-              what: "She waited 1,400 ms, inside her 2,000 ms limit, and reads the committed row: sold to Ana. Her app offers another seat.",
+              what: "The committed row, sold to Ana. Cara had waited 1,400 ms, which is inside the limit.",
             },
             calc: { when: "0 + 2_400", what: "2_400 - 1_000" },
           },
           {
             prompt:
-              "Suppose the card provider hangs for 30 s. How long does a buyer who asks for 14C's lock at 5,000 ms wait before an error?",
+              "Suppose the card provider hangs for 30 s. How long does a buyer who asks for 14C's lock at 5,000 ms wait before an error? Explain how a run of such buyers can stop people buying other seats.",
             cells: {
               when: "2,000",
-              what: "Every buyer waits the full limit and fails, and each waiting session holds a database connection, so a slow provider can drain the pool.",
+              what: "Each of them holds a connection while waiting. Once the pool is empty, a buyer of any other seat cannot get one.",
             },
             calc: { when: "2_000" },
           },
           {
             prompt:
-              "The fix moves the payment out: Ana's transaction now locks the row, marks it held for her, and commits, 5 ms in all. At what time does a statement that Ben starts at 3 ms return?",
+              "The team moves the payment out: Ana's transaction now locks the row, marks it held for her, and commits, 5 ms in all. At what time does a statement that Ben starts at 3 ms return? Explain what it returns.",
             cells: {
               when: "5",
-              what: "After 2 ms. He sees the seat held, not free, and the payment happens outside any lock, protected by the hold.",
+              what: "The row as Ana left it, held for her, so his app says it is not free. He waited 2 ms.",
             },
             calc: { when: "0 + 5", what: "5 - 3" },
           },
@@ -472,8 +419,8 @@ export default {
       title: "Who gets the last pitch",
       subskills: ["one-database"],
       prompt: [
-        "Kofi and Lena both want pitch 9 at a campsite for a festival weekend. The database is PostgreSQL at read committed, its default.",
-        "For each setup, say who gets the pitch and what the other one sees.",
+        "Kofi and Lena both want pitch 9 at a campsite for a festival weekend. The database is PostgreSQL at read committed, its default. Where a setup reads the pitch first, the app writes only if the pitch it read is free.",
+        "For each setup, say who gets the pitch and what happens to the other one's request. Where both are told yes, say whose name the row ends with instead.",
       ],
       table: {
         promptLabel: "Setup",
@@ -484,7 +431,7 @@ export default {
             marking: "choice",
             options: ["Kofi", "Lena", "Both are told yes"],
           },
-          { id: "other", label: "What the other sees", marking: "judged" },
+          { id: "other", label: "The other one's request", marking: "judged" },
         ],
         rows: [
           {
@@ -492,7 +439,7 @@ export default {
               "`UPDATE pitches SET guest = :me WHERE id = 9 AND guest IS NULL`, and Lena's update reaches the database first.",
             cells: {
               winner: "Lena",
-              other: "Kofi's update changes no rows, so his app tells him the pitch has gone.",
+              other: "Kofi's update changes no rows, because the guest is no longer empty.",
             },
           },
           {
@@ -508,31 +455,32 @@ export default {
             prompt: "As above, but Lena's transaction rolls back instead of committing.",
             cells: {
               winner: "Kofi",
-              other:
-                "Once the rollback releases the row, Kofi's update finds the guest still empty and changes one row. Lena is told her booking failed.",
+              other: "Lena's update is undone, and Kofi's then finds the guest still empty.",
             },
           },
           {
-            prompt: "A version check. Both read version 3, and Kofi's update runs first.",
+            prompt:
+              "A version check. Both have read the pitch as free at version 3, and Kofi's update runs first.",
             cells: {
               winner: "Kofi",
               other: "Lena's update looks for version 3, finds 4, and changes no rows.",
             },
+            calc: { other: "3 + 1" },
           },
           {
             prompt: "A version check, but Lena reads only after Kofi has committed.",
             cells: {
               winner: "Kofi",
-              other: "Lena reads the pitch as taken and never tries to write.",
+              other: "Lena's app reads the pitch as taken, so it never tries to write.",
             },
           },
           {
             prompt:
-              "`SELECT ... FOR UPDATE` in a transaction. Kofi holds the lock, and his app server crashes before he commits.",
+              "`SELECT ... FOR UPDATE` in a transaction. Kofi holds the lock and Lena is waiting for it when his app server crashes, before he commits.",
             cells: {
               winner: "Lena",
               other:
-                "The database rolls back Kofi's transaction when his connection drops, which releases the lock. Kofi never got a confirmation.",
+                "The database rolls back Kofi's transaction when his connection drops, which releases the lock.",
             },
           },
           {
@@ -540,8 +488,7 @@ export default {
               "No protection: each reads the pitch, then runs `UPDATE pitches SET guest = :me WHERE id = 9`. Both read before either writes, and Lena writes last.",
             cells: {
               winner: "Both are told yes",
-              other:
-                "The row ends with Lena, and Kofi holds a confirmation for a pitch that is not his.",
+              other: "The row ends with Lena's name, and Kofi's write is lost.",
             },
           },
           {
@@ -550,7 +497,7 @@ export default {
             cells: {
               winner: "Kofi",
               other:
-                "Lena's insert waits for Kofi's transaction, then fails with a unique violation, which the app turns into \"already booked\".",
+                "Lena's insert waits for Kofi's transaction, then fails with a unique violation.",
             },
           },
         ],
@@ -564,30 +511,27 @@ export default {
       prompt: [
         "A roaster sells 300 bags of a rare coffee, one bag per buyer, and the stock is one row.",
         "Under a version check, every buyer still trying sends one update against the version it last read. Exactly one update succeeds in each round, and every loser reads again and tries in the next round. A buyer who reads a stock of 0 stops.",
-        "Under a conditional decrement, each buyer sends `UPDATE stock SET left = left - 1 WHERE id = 1 AND left > 0` once.",
-        "For each case, count the updates sent.",
+        "Under a conditional decrement, each buyer sends `UPDATE stock SET remaining = remaining - 1 WHERE id = 1 AND remaining > 0` once.",
+        "For each case, count the updates sent and show how you counted them.",
       ],
       table: {
         promptLabel: "Case",
         columns: [
           { id: "updates", label: "Updates sent", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "why", label: "How you counted", marking: "judged" },
         ],
         rows: [
           {
             prompt: "Version check, 300 buyers",
             cells: {
               updates: "45,150",
-              why: "300 in the first round, 299 in the second, down to 1: the sum from 1 to 300. Work grows with the square of the crowd.",
+              why: "300 in the first round, 299 in the second, down to 1: the sum from 1 to 300.",
             },
             calc: { updates: "sum(range(1, 301))", why: ["300 - 1", "1"] },
           },
           {
             prompt: "Conditional decrement, 300 buyers",
-            cells: {
-              updates: "300",
-              why: "One each. They queue briefly on the row lock, and every one succeeds.",
-            },
+            cells: { updates: "300", why: "One each, and every one of them succeeds." },
             calc: { updates: "300 * 1" },
           },
           {
@@ -602,7 +546,7 @@ export default {
             prompt: "Conditional decrement, 1,000 buyers",
             cells: {
               updates: "1,000",
-              why: "One each: 300 change a row, and 700 change none and are told it is sold out.",
+              why: "One each: 300 change a row and 700 change none.",
             },
             calc: { updates: "1_000 * 1", why: ["300", "1_000 - 300"] },
           },
@@ -612,15 +556,15 @@ export default {
     {
       id: "conditional-updates",
       type: "implement",
-      title: "Write the conditional update",
+      title: "Write the statement that keeps the rule",
       subskills: ["one-database"],
       prompt: [
-        "For each rule, write one SQL statement that cannot break it however many requests run at once, and say how the app learns that it lost.",
+        "For each rule, write one SQL statement that cannot break it however many requests run at once, and say how the app learns that it lost. If the statement relies on a constraint, name it.",
       ],
       answer: {
         promptLabel: "Rule",
         columns: [
-          { id: "sql", label: "Statement", marking: "judged" },
+          { id: "sql", label: "Statement, and any constraint", marking: "judged" },
           { id: "lost", label: "How the app knows it lost", marking: "judged" },
         ],
         rows: [
@@ -628,22 +572,22 @@ export default {
             prompt: "The first courier to accept delivery job 5531 gets it.",
             cells: {
               sql: "`UPDATE jobs SET courier = :me WHERE id = 5531 AND courier IS NULL`",
-              lost: "No row changed: another courier has it.",
+              lost: "No row changed.",
             },
           },
           {
             prompt:
               "A gig sells standing tickets one at a time, and the count left never goes below zero.",
             cells: {
-              sql: "`UPDATE gigs SET left = left - 1 WHERE id = :gig AND left > 0`",
-              lost: "No row changed: sold out.",
+              sql: "`UPDATE gigs SET remaining = remaining - 1 WHERE id = :gig AND remaining > 0`",
+              lost: "No row changed.",
             },
           },
           {
             prompt: "A voucher may be used 100 times in all.",
             cells: {
               sql: "`UPDATE vouchers SET used = used + 1 WHERE code = :code AND used < 100`",
-              lost: "No row changed: the voucher is used up.",
+              lost: "No row changed.",
             },
           },
           {
@@ -651,22 +595,22 @@ export default {
               "A help article is saved only if nobody has saved it since the editor opened it.",
             cells: {
               sql: "`UPDATE articles SET body = :body, version = version + 1 WHERE id = :id AND version = :seen`",
-              lost: "No row changed: show the newer text and let the editor merge.",
+              lost: "No row changed.",
             },
           },
           {
             prompt: "One person per desk per day in an office booking app.",
             cells: {
               sql: "`INSERT INTO desk_bookings (desk, day, person) VALUES (...)`, with a unique constraint on desk and day",
-              lost: "The insert fails with a unique violation: the desk is taken that day.",
+              lost: "The insert fails with a unique violation.",
             },
           },
         ],
       },
       markingNotes: [
-        "Any statement whose `WHERE` clause or constraint carries the rule is accepted.",
-        "Reading the value first and writing it back computed in the app fails the row: that is the broken pattern.",
-        "Ignoring the row count fails the row: the app must check it to know it lost.",
+        "Any statement whose `WHERE` clause or constraint carries the rule is right.",
+        "Reading the value first and writing back a result worked out in the app is not: two requests can read the same value.",
+        "The app has to look at the number of rows changed, or a loser is told yes.",
       ],
     },
     {
@@ -677,8 +621,8 @@ export default {
       prompt: [
         "One place is left on a Saturday pottery class. Times are minutes after booking opens.",
         "Taking a hold runs `UPDATE places SET held_by = :me, held_until = now + 8 WHERE id = 5 AND sold_to IS NULL AND (held_until IS NULL OR held_until < now)`. Paying confirms with `UPDATE places SET sold_to = :me WHERE id = 5 AND held_by = :me AND held_until > now`.",
-        "Rows 1 to 5 are one story. Rows 6 and 7 change the design.",
-        "For each event, give the name in `held_by` afterwards, the minute in `held_until`, and what the person sees.",
+        "Rows 1 to 5 are one story. Rows 6 and 7 change the design, after a hold that Mia took at minute 1 and left unpaid.",
+        "For each event, give the name in `held_by` afterwards and the minute in `held_until`, and say why the event did or did not change the row.",
       ],
       table: {
         promptLabel: "Event",
@@ -689,8 +633,8 @@ export default {
             marking: "choice",
             options: ["Nobody", "Mia", "Raj"],
           },
-          { id: "until", label: "Held until (minute)", marking: "exact" },
-          { id: "sees", label: "What they see", marking: "judged" },
+          { id: "until", label: "Held until (minute)", marking: "exact", format: "a minute" },
+          { id: "sees", label: "Why the row did or did not change", marking: "judged" },
         ],
         rows: [
           {
@@ -698,7 +642,7 @@ export default {
             cells: {
               holder: "Mia",
               until: "9",
-              sees: "The payment page, with an 8-minute countdown.",
+              sees: "It changed: the place was unsold and nobody held it.",
             },
             calc: { until: "1 + 8" },
           },
@@ -707,54 +651,54 @@ export default {
             cells: {
               holder: "Mia",
               until: "9",
-              sees: "Raj's update changes no rows. He is told someone is paying and the place may free up in 5 minutes.",
+              sees: "No change: Mia's hold is still live, so his condition matches no row.",
             },
-            calc: { until: "1 + 8", sees: "9 - 4" },
+            calc: { until: "1 + 8" },
           },
           {
             prompt: "3. Minute 6: Mia closes the tab without paying.",
             cells: {
               holder: "Mia",
               until: "9",
-              sees: "Nothing runs. The hold simply runs out at minute 9.",
+              sees: "No change: closing a tab runs no statement.",
             },
-            calc: { until: "1 + 8", sees: "1 + 8" },
+            calc: { until: "1 + 8" },
           },
           {
             prompt: "4. Minute 9.5: Raj tries again.",
             cells: {
               holder: "Raj",
               until: "17.5",
-              sees: "The expired hold counts as free in the condition, so his update changes a row. No sweeper had to run.",
+              sees: "It changed: Mia's hold ended at minute 9, and the condition takes an expired hold as free.",
             },
-            calc: { until: "9.5 + 8" },
+            calc: { until: "9.5 + 8", sees: "1 + 8" },
           },
           {
             prompt: "5. Minute 10: a payment Mia began at minute 8 in another tab completes.",
             cells: {
               holder: "Raj",
               until: "17.5",
-              sees: "Mia's confirm changes no rows, because her hold has lapsed and is no longer hers. She is refunded and told the place was released.",
+              sees: "No change: the hold is Raj's now, so her confirm matches no row.",
             },
             calc: { until: "9.5 + 8" },
           },
           {
             prompt:
-              "6. Another design: taking a hold checks only `held_by IS NULL`, and a sweeper clears expired holds at minutes 0, 5, 10 and 15. Raj tries at minute 9.5.",
+              "6. Another design: taking a hold checks only `held_by IS NULL`, and a job clears expired holds at minutes 0, 5, 10 and 15. Raj tries at minute 9.5.",
             cells: {
               holder: "Mia",
               until: "9",
-              sees: "Refused, though Mia's hold expired 0.5 minutes earlier. The place looks taken until the next sweep; in general up to 5 minutes are lost after each expiry.",
+              sees: "No change: her hold has ended, but nothing clears `held_by` until minute 10.",
             },
-            calc: { until: "1 + 8", sees: ["10 - 9.5", "5 - 0"] },
+            calc: { until: "1 + 8", sees: "10" },
           },
           {
             prompt:
-              "7. Another design: holds have no expiry. Raj tries at minute 30. For a hold with no expiry, write `Never` under Held until.",
+              "7. Another design: taking a hold checks only `held_by IS NULL`, and holds have no end time. Raj tries at minute 30. Write `never` under Held until.",
             cells: {
               holder: "Mia",
-              until: "Never",
-              sees: "Refused, and every later buyer too. One closed tab has taken the place off sale for good.",
+              until: "never",
+              sees: "No change: `held_by` still says Mia, and nothing will ever clear it.",
             },
           },
         ],
@@ -766,76 +710,78 @@ export default {
       title: "Holds on grocery delivery slots",
       subskills: ["reservations"],
       prompt: [
-        "A grocer's delivery slots each take 20 orders. A customer picks a slot first and then fills the basket, which usually takes under 15 minutes.",
-        "Write the hold design, one decision per row, with a reason.",
+        "A grocer's delivery slots each take 20 orders. A customer picks a slot first and then fills the basket, which usually takes under 15 minutes, and pays at the end. Slots and orders are tables in one database.",
+        "Design the holds: answer each question, and give one reason for your answer.",
       ],
       answer: {
-        promptLabel: "Decision",
+        promptLabel: "Question",
         columns: [
-          { id: "choice", label: "Choice", marking: "judged" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "choice", label: "Your answer", marking: "judged" },
+          { id: "why", label: "One reason", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Where a hold lives",
-            cells: {
-              choice: "A holds table: slot, customer, expiry time, one row per hold.",
-              why: "A slot takes 20 orders, so holds are counted, not a single column on the slot.",
-            },
-          },
-          {
-            prompt: "Taking a hold",
+            prompt: "Where is a hold stored, and what does it record?",
             cells: {
               choice:
-                "In one transaction, lock the slot row, count orders plus live holds, and insert a hold only if the total is under 20.",
-              why: "The count and the insert must not interleave with another customer's, so the slot row is the lock.",
+                "In a holds table, one row per hold: the slot, the customer and the end time.",
+              why: "A slot can have many holds at once, so one column on the slot is not enough.",
             },
           },
           {
-            prompt: "Hold length",
+            prompt: "How is a hold taken, so that a slot never goes over 20?",
             cells: {
               choice:
-                "About 20 minutes, shown as a countdown, and extended once if the customer is still active.",
-              why: "Longer than the usual 15 minutes, so most customers never see it lapse, but short enough that abandoned holds return.",
+                "In one transaction: lock the slot's row, count its orders and live holds, and insert the hold only if the total is under 20.",
+              why: "Two customers could otherwise both count 19 and both insert.",
             },
-            calc: { choice: "20" },
+            calc: { why: "20 - 1" },
           },
           {
-            prompt: "Showing availability",
+            prompt: "How long does a hold last?",
             cells: {
-              choice: "Orders plus holds whose expiry is still in the future.",
-              why: "An expired hold counts as free the moment it lapses, with nothing needing to run.",
+              choice: "About 25 minutes.",
+              why: "Most customers finish in 15, and an abandoned place still comes back soon.",
             },
+            calc: { choice: "25" },
           },
           {
-            prompt: "The customer leaves",
+            prompt: "How does the site work out how many places a slot has left?",
             cells: {
-              choice: "Nothing: the hold expires. A sweeper deletes old hold rows later.",
-              why: "Release must not depend on the customer doing anything.",
+              choice: "20, less its orders, less the holds whose end time is still ahead.",
+              why: "A hold then stops counting the moment it ends.",
             },
           },
           {
-            prompt: "Checkout after the hold lapsed",
+            prompt: "What gives the place back when a customer leaves without paying?",
+            cells: {
+              choice: "The hold's end time. Nothing has to run.",
+              why: "A customer who leaves cannot be relied on to tell the site.",
+            },
+          },
+          {
+            prompt: "What happens at checkout if the hold has already ended?",
             cells: {
               choice:
-                "Try to take a fresh hold; if the slot is full, ask the customer to pick another before payment.",
-              why: "Payment comes after the slot is confirmed, so no refund is needed.",
+                "The site tries to take a new hold before payment, and if the slot is full it asks for another slot.",
+              why: "Nobody is charged for a slot they cannot have.",
             },
           },
           {
-            prompt: "One customer holding many slots",
+            prompt: "What stops one customer holding a whole evening's slots?",
             cells: {
-              choice: "One live hold per customer: taking a new one replaces the old.",
-              why: "Otherwise a single account can block a whole evening.",
+              choice: "A limit of one live hold per customer: a new one replaces the old.",
+              why: "A customer needs one slot, and the others stay free for everyone else.",
             },
           },
         ],
       },
       markingNotes: [
-        "Any hold length from about 15 to 45 minutes is accepted with a reason tied to the 15-minute shop.",
-        "A conditional update on a counter of free places is also accepted for taking a hold, if the player says how expired holds are given back.",
-        "A hold released only by a sweeper or by the customer pressing cancel is marked down for subskill 3.",
-        "A database lock held while the customer shops fails subskill 3.",
+        "Any true reason that supports your answer is right; the ones shown are examples.",
+        "Any hold from about 15 to 45 minutes is right.",
+        "A conditional update on a counter of free places also keeps a slot under its limit, as long as an ended hold is given back to the counter.",
+        "A cancel button or a clean-up job alone is not enough to give the place back: until one of them runs, an ended hold still blocks it.",
+        "A database lock held while the customer shops is not a hold: it ties up a connection for as long as they take.",
       ],
     },
     {
@@ -844,9 +790,9 @@ export default {
       title: "A paused lock holder and a fencing token",
       subskills: ["distributed-lock"],
       prompt: [
-        "Car 73 of a car club can be booked through the club's app and through a partner's app. A booking must be written to the car's keybox controller, which both sides write to, and there is no shared database. So each side takes a lock named `car:73` in a shared Redis before writing, with an expiry of 15 s. Each grant also returns a fencing token from a counter that only grows, and the keybox refuses a write whose token is lower than the highest it has accepted.",
+        "Car 73 of a car club can be booked through the club's app and through a partner's app. A booking must be written to the car's keybox controller, which both sides write to, and there is no shared database. So each side takes a lock named `car:73` in a shared Redis before writing, with an expiry of 15 s. Each grant also returns a fencing token from a counter that goes up by one, and the keybox refuses a write whose token is lower than the highest it has accepted.",
         "At 0 s the club's worker A takes the lock with token 41. At 3 s A stalls in a garbage-collection pause that lasts 20 s. At 16 s the partner's worker B asks for the lock.",
-        "For each event, give when it happens, who holds the lock afterwards, and the outcome.",
+        "For each event, give when it happens and who holds the lock afterwards, and answer the row's question.",
       ],
       table: {
         promptLabel: "Event",
@@ -858,53 +804,54 @@ export default {
             marking: "choice",
             options: ["A", "B", "Nobody"],
           },
-          { id: "outcome", label: "Outcome", marking: "judged" },
+          { id: "outcome", label: "Answer to the question", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "A's lock expires.",
+            prompt: "A's lock expires. Does A find out?",
             cells: {
               when: "15",
               holder: "Nobody",
-              outcome: "A is still paused and does not know.",
+              outcome: "No: A is still paused, and nothing tells it.",
             },
             calc: { when: "0 + 15" },
           },
           {
-            prompt: "B takes the lock.",
+            prompt: "B takes the lock. Which token does it get, and until when does its lock last?",
             cells: {
               when: "16",
               holder: "B",
-              outcome: "B gets token 42, and its lock lasts until 31 s.",
+              outcome: "Token 42, and until 31 s.",
             },
             calc: { when: "16", outcome: ["41 + 1", "16 + 15"] },
           },
           {
-            prompt: "B writes its booking to the keybox, 1 s after taking the lock.",
+            prompt:
+              "B writes its booking to the keybox, 1 s after taking the lock. What does the keybox do?",
             cells: {
               when: "17",
               holder: "B",
-              outcome: "Accepted. The keybox now remembers 42 as the highest token.",
+              outcome: "It accepts the write and remembers 42 as the highest token.",
             },
             calc: { when: "16 + 1", outcome: "41 + 1" },
           },
           {
-            prompt: "A wakes and writes its booking with token 41.",
+            prompt:
+              "A wakes and writes its booking with token 41. What does the keybox do, and why?",
             cells: {
               when: "23",
               holder: "B",
-              outcome:
-                "Refused, because 41 is lower than 42. Without fencing it would be accepted and the car would be booked twice.",
+              outcome: "It refuses the write, because 41 is lower than 42.",
             },
             calc: { when: "3 + 20", outcome: "41 + 1" },
           },
           {
-            prompt: "A then releases `car:73` with a plain delete of the key.",
+            prompt: "A then releases `car:73` with a plain delete of the key. What goes wrong?",
             cells: {
               when: "23",
               holder: "Nobody",
               outcome:
-                "A deletes B's lock, and a third client could now take it while B is working. Release must delete the key only if it still holds A's own value.",
+                "It deletes B's lock, so a third client can take the lock while B is still working.",
             },
             calc: { when: "3 + 20" },
           },
@@ -932,7 +879,7 @@ export default {
               "Each side sells with a conditional write on the seat in its own database, and nothing else.",
             cells: {
               works: "No",
-              why: "Each database knows only its own sales, so both conditions pass and the seat is sold twice. The rule spans two systems, so no one `WHERE` clause can hold it.",
+              why: "Each database knows only its own sales, so both conditions pass and the seat is sold twice.",
             },
           },
           {
@@ -940,38 +887,38 @@ export default {
               "Both sides take a lock per seat in a shared Redis, with an expiry longer than a sale normally takes. While holding it, the seller checks that the seat is free in both databases, then marks it sold in both.",
             cells: {
               works: "No",
-              why: "A seller that checks the seat and then pauses past the expiry wakes after the other side has sold it, and sells it again. The expiry keeps a crashed seller from blocking the seat, but it is also the gap.",
+              why: "A seller can check the seat and then pause past the expiry. The other side sells it meanwhile, and the first wakes and sells it again.",
             },
           },
           {
             prompt:
-              "As above, and each lock grant carries a fencing token. Both databases refuse a write with a lower token than one they have seen for that seat, and a repair job undoes a sale that a crash left in only one of them.",
+              "As above, and each grant of the lock carries a number higher than the last. A seller first records its number for the seat in both databases, then checks the seat, then marks it sold. Each database refuses anything that comes with a lower number than the one it has recorded. A repair job, which takes the lock in the same way, undoes a sale that is in only one of them.",
             cells: {
               works: "Yes",
-              why: "The other side wrote its higher token to both databases, so a late sale from a paused holder is refused in both. The cost is a lock store to run, and a change to both databases, which a partner may refuse to make.",
+              why: "Once the next seller has recorded its number, anything a paused seller still sends is refused in both databases, and whatever it wrote earlier is seen by the next seller's check.",
             },
           },
           {
             prompt: "The shared lock has no expiry, and a seller crashes while holding one.",
             cells: {
               works: "No",
-              why: "Nothing is sold twice, but that seat stays locked until someone deletes the key by hand, so it is never sold at all.",
+              why: "Nothing is sold twice, but nobody can take that seat's lock again, so the seat is never sold at all.",
             },
           },
           {
             prompt:
-              "The partner offers an API to hold a seat for 5 minutes, then confirm or release it. The reseller holds the seat there before selling, and releases it if the buyer does not pay.",
+              "The partner's database becomes the only record of the seats, and it offers an API that holds a seat for 5 minutes and then confirms it. The reseller tells its buyer yes only after the partner has confirmed.",
             cells: {
               works: "Yes",
-              why: "The partner's own database enforces the rule, and the hold expires by itself. The reseller runs a small saga instead of sharing a lock.",
+              why: "One database now decides every sale, and a hold that a crashed or paused seller leaves behind ends by itself.",
             },
           },
           {
             prompt:
-              "Both sides' seats move into one shared database, where each sale is one conditional write, and the Redis lock with its expiry is kept.",
+              "Both sides' seats move into one shared database, where each sale is one conditional write, and the Redis lock with its expiry is kept. Say in Why whether the lock is still needed.",
             cells: {
               works: "Yes",
-              why: "The conditional write keeps the rule on its own. The lock is now an extra system that can fail and adds a round trip, so drop it.",
+              why: "The conditional write keeps the rule on its own, so the lock is no longer needed.",
             },
           },
         ],
@@ -984,7 +931,7 @@ export default {
       subskills: ["queue-in-front"],
       prompt: [
         "A shop sells 500 consoles at noon, and 60,000 people press Buy in the first few seconds.",
-        "With the queue, every request joins a queue, and one consumer applies purchases in arrival order at 200 a second, each as a conditional decrement and an order insert in one transaction. The consumer starts with the queue already full, and the queue delivers again any message the consumer had not acknowledged when it stopped.",
+        "With the queue, every request joins a queue, and one consumer applies purchases in arrival order at 200 a second. Each purchase is one transaction: a conditional decrement, and an order row whose request ID must be unique. The consumer starts with the queue already full, and the queue delivers again any message the consumer had not acknowledged when it stopped.",
         "Answer each row and say why.",
       ],
       table: {
@@ -999,9 +946,9 @@ export default {
               "No queue: every buyer runs a version check against the one stock row. How many updates does the first round send?",
             cells: {
               answer: "60,000",
-              why: "Every buyer sends one, and one succeeds. The other 59,999 read again and retry, all against one row.",
+              why: "Every buyer has read the same version and tries once.",
             },
-            calc: { answer: "60_000", why: "60_000 - 1" },
+            calc: { answer: "60_000" },
           },
           {
             prompt:
@@ -1014,17 +961,14 @@ export default {
               "Without any cut-off: how many seconds does the 30,000th person wait to be told it is sold out?",
             cells: {
               answer: "150",
-              why: "The consumer reaches them only after 29,999 others, at 200 a second.",
+              why: "The consumer works through everyone ahead of them first, at 200 a second.",
             },
-            calc: { answer: "30_000 / 200", why: "30_000 - 1" },
+            calc: { answer: "30_000 / 200" },
           },
           {
             prompt:
               "With a cut-off: the API admits only the first 500 requests to the queue and answers the rest at once. How many are told sold out at once?",
-            cells: {
-              answer: "59,500",
-              why: "Everyone after the 500th, with no wait and no load on the stock row.",
-            },
+            cells: { answer: "59,500", why: "Everyone after the 500th." },
             calc: { answer: "60_000 - 500" },
           },
           {
@@ -1032,12 +976,21 @@ export default {
               "The consumer crashes after 300 sales and is back 20 s later. How many seconds after it first started is the last console sold?",
             cells: {
               answer: "22.5",
-              why: "1.5 s for the first 300, 20 s down, then 1 s for the last 200. If the crash fell between a sale's commit and its acknowledgement, that purchase is delivered again, so the order insert must be keyed on the request ID to avoid a second order.",
+              why: "1.5 s for the first 300, 20 s down, then 1 s for the last 200.",
             },
             calc: {
               answer: "300 / 200 + 20 + 200 / 200",
               why: ["300 / 200", "200 / 200", "500 - 300"],
             },
+          },
+          {
+            prompt:
+              "The crash came after a purchase was committed and before its message was acknowledged. How many orders does that buyer end up with?",
+            cells: {
+              answer: "1",
+              why: "The message is delivered again, but the second order row has the same request ID, so that transaction fails as a whole.",
+            },
+            calc: { answer: "1" },
           },
         ],
       },
@@ -1047,7 +1000,9 @@ export default {
       type: "implement",
       title: "The resource and the rule",
       subskills: ["resource-and-rule"],
-      prompt: ["For each product, name the contended resource and the rule that must never break."],
+      prompt: [
+        "For each product, name the resource that requests compete for, and the rule that must never break.",
+      ],
       answer: {
         promptLabel: "Product",
         columns: [
@@ -1063,10 +1018,10 @@ export default {
             },
           },
           {
-            prompt: "A car club whose members book cars by the hour",
+            prompt: "An online chess site that pairs up players who are waiting for a game",
             cells: {
-              resource: "A car over a span of time",
-              rule: "No two bookings of one car overlap. Harder than a slot, because two different time ranges can clash.",
+              resource: "Each waiting player",
+              rule: "A player is put into at most one game at a time.",
             },
           },
           {
@@ -1081,7 +1036,8 @@ export default {
             cells: { resource: "The username", rule: "One account per username." },
           },
           {
-            prompt: "A ride-hailing app matching riders to drivers",
+            prompt:
+              "A ride-hailing app matching riders to drivers. Two things are contended here: name both, with a rule for each.",
             cells: {
               resource: "Each driver, and each ride request",
               rule: "A driver takes one ride at a time, and a request gets one driver.",
@@ -1094,8 +1050,7 @@ export default {
         ],
       },
       markingNotes: [
-        'An answer that names the code path, such as "the booking endpoint", instead of the data fails the row.',
-        "The ride-hailing row needs both sides; one side alone is half credit.",
+        'The resource is a piece of data. A code path such as "the booking endpoint" is not one: two requests may run the same code without competing for anything.',
       ],
     },
     {
@@ -1103,9 +1058,7 @@ export default {
       type: "implement",
       title: "Choose the protection",
       subskills: ["one-database", "reservations", "distributed-lock", "queue-in-front"],
-      prompt: [
-        "For each situation, choose the main protection and say why it fits better than the others.",
-      ],
+      prompt: ["For each situation, choose the main protection and say why it fits."],
       answer: {
         promptLabel: "Situation",
         columns: [
@@ -1130,7 +1083,7 @@ export default {
               "Two editors rarely change the same help-desk macro, and an edit takes minutes.",
             cells: {
               pick: "Version check",
-              why: "Conflicts are rare and nobody should be locked out while someone types; the rare loser merges.",
+              why: "Conflicts are rare, and nobody should be locked out while someone types.",
             },
           },
           {
@@ -1145,7 +1098,7 @@ export default {
               "A transfer reads two balances in one database, checks a daily limit, and writes both.",
             cells: {
               pick: "Row lock",
-              why: "Several reads and checks before the writes; lock both rows in a fixed order to avoid deadlock.",
+              why: "There are several reads and checks before the writes, and nothing may change in between.",
             },
           },
           {
@@ -1160,7 +1113,7 @@ export default {
               "A nightly job and a partner's system both rewrite one customer's record, which lives in two separate systems.",
             cells: {
               pick: "Distributed lock",
-              why: "No one database can hold the condition. Use an expiry and a fencing token.",
+              why: "No single database sees both copies, so no condition or row lock can guard them together.",
             },
           },
           {
@@ -1168,14 +1121,14 @@ export default {
               "Two hundred thousand people try to buy a thousand pairs of trainers the moment a drop opens.",
             cells: {
               pick: "Queue in front",
-              why: "The crowd, not the rule, is the problem: admit buyers in order at a rate the store can take.",
+              why: "The size of the crowd is the problem: even attempts that fail would overload the store.",
             },
           },
         ],
       },
       markingNotes: [
-        "For the gift card, a row lock is accepted with half credit: it works, but holds a lock for what one statement can do.",
-        "For the trainers, a conditional write behind the queue is expected; a conditional write alone is marked down because the store still takes every attempt.",
+        "A row lock would keep the gift card's rule too, but it takes a read and a write where one statement does both.",
+        "Behind the queue for the trainers, each purchase is still a conditional write. On its own that write never oversells, but the store takes every attempt.",
       ],
     },
   ],
@@ -1425,49 +1378,29 @@ export default {
   questions: {
     multipleChoice: [
       {
-        id: "ski-trip-rule",
-        subskill: "resource-and-rule",
-        question:
-          "A school sells places on a ski trip that has 48 places. Which rule must never break?",
-        options: [
-          {
-            correct: false,
-            text: "Requests are handled in the order they arrive.",
-            wrongIdea: "Fairness of order is the rule, instead of the limit.",
-          },
-          { correct: true, text: "No more than 48 places are sold." },
-          {
-            correct: false,
-            text: "Each request reads the places left and writes back one fewer.",
-            wrongIdea: "Reading a value and then writing it back is safe under load.",
-          },
-          {
-            correct: false,
-            text: "The page always shows the exact number left.",
-            wrongIdea: "A display detail is the rule.",
-          },
-        ],
-      },
-      {
         id: "meeting-rooms",
         subskill: "resource-and-rule",
-        question: "A meeting-room app keeps double-booking rooms. What is the contended resource?",
+        question:
+          "A meeting-room app lets staff choose any start time and any length. Two teams keep arriving for the same room. Which resource and rule should the app protect?",
         options: [
           {
             correct: false,
-            text: "The booking endpoint",
-            wrongIdea: "The code path is the resource, instead of the data.",
-          },
-          { correct: true, text: "Each room over a span of time" },
-          {
-            correct: false,
-            text: "The organiser's calendar",
-            wrongIdea: "Names a side the rule does not limit.",
+            text: "The room: it may have one open booking at a time.",
+            wrongIdea: "A room that is booked for one hour is taken for every other hour too.",
           },
           {
             correct: false,
-            text: "The database connection pool",
-            wrongIdea: "The infrastructure is the resource, instead of the data.",
+            text: "The room and the start time: no two bookings may share both.",
+            wrongIdea: "Two bookings clash only when they start together.",
+          },
+          {
+            correct: true,
+            text: "The room over a span of time: no two bookings may overlap.",
+          },
+          {
+            correct: false,
+            text: "The organiser over a span of time: one person may not hold two rooms.",
+            wrongIdea: "The person who books is what the teams compete for.",
           },
         ],
       },
@@ -1475,26 +1408,26 @@ export default {
         id: "read-then-write",
         subskill: "one-database",
         question:
-          "Under load, a booking service reads a table's status and, if it is free, writes the diner's name. What goes wrong?",
+          "A restaurant site runs on several servers. To book a table it reads the table's status and, if it is free, writes the diner's name. Now and then two diners are given one table. The database is PostgreSQL at its default level, read committed. Which change stops it?",
         options: [
           {
+            correct: false,
+            text: "Put the read and the write in one transaction, so that they happen as a unit.",
+            wrongIdea: "A transaction stops other requests from reading the same row.",
+          },
+          {
+            correct: false,
+            text: "Read the status a second time just before the write, and stop if it has changed.",
+            wrongIdea: "A short enough gap between a read and a write is no gap.",
+          },
+          {
+            correct: false,
+            text: "Take a mutex in the booking code, so that one request at a time runs those lines.",
+            wrongIdea: "A lock inside one process also covers the other servers.",
+          },
+          {
             correct: true,
-            text: "Two diners can both read free and both write; the last write wins, and both are told yes.",
-          },
-          {
-            correct: false,
-            text: "Nothing: the read and the write are only milliseconds apart.",
-            wrongIdea: "Reading a value and then writing it back is safe under load.",
-          },
-          {
-            correct: false,
-            text: "The database refuses the second write on its own.",
-            wrongIdea: "Reading a value and then writing it back is safe under load.",
-          },
-          {
-            correct: false,
-            text: "The two requests deadlock.",
-            wrongIdea: "Any clash between two requests is a deadlock.",
+            text: "Make the write itself match only a free table, and look at how many rows changed.",
           },
         ],
       },
@@ -1506,48 +1439,49 @@ export default {
         options: [
           {
             correct: false,
-            text: "A version check, because it never blocks anyone",
+            text: "A version check: write only if the version is still the one you read, or else start again",
             wrongIdea: "A version check suits a resource everyone wants at once.",
           },
           {
             correct: true,
-            text: "A conditional decrement, `WHERE stock > 0`, checked by row count",
+            text: "A conditional update: take one only where the stock is above 0, and see if a row changed",
           },
           {
             correct: false,
-            text: "Read the stock and write it back minus one",
+            text: "A transaction: read the stock, take one away in the code, and write the result back",
             wrongIdea: "Reading a value and then writing it back is safe under load.",
           },
           {
             correct: false,
-            text: "A version check with immediate retries until each shopper wins",
-            wrongIdea: "A version check suits a resource everyone wants at once.",
+            text: "A row lock: take it when a shopper opens the page, and let go once they have paid",
+            wrongIdea: "A row lock can be held while a person makes up their mind.",
           },
         ],
       },
       {
         id: "when-version-check",
         subskill: "one-database",
-        question: "When does a version check fit best?",
+        question:
+          "A wiki saves each page with a version check, and writers are rarely turned away. Which change would make the version check a poor fit?",
         options: [
           {
             correct: false,
-            text: "When everyone wants the same row at the same moment",
-            wrongIdea: "A version check suits a resource everyone wants at once.",
+            text: "The wiki moves from one app server to several behind a load balancer.",
+            wrongIdea: "A version check works only inside one app server.",
           },
           {
             correct: true,
-            text: "When conflicts are rare, such as two people editing one profile",
+            text: "Each team's separate pages are merged into one page for the whole company.",
           },
           {
             correct: false,
-            text: "For a counter that thousands of requests change each second",
-            wrongIdea: "A version check suits a resource everyone wants at once.",
+            text: "Every page is read a hundred times as often as it is today.",
+            wrongIdea: "Readers clash with a writer's version check.",
           },
           {
             correct: false,
-            text: "Never: reading and writing back is enough if the code is fast",
-            wrongIdea: "Reading a value and then writing it back is safe under load.",
+            text: "The number of pages grows from a few thousand to a few million.",
+            wrongIdea: "More rows in a table mean more clashes on each row.",
           },
         ],
       },
@@ -1555,52 +1489,26 @@ export default {
         id: "closed-app-hold",
         subskill: "reservations",
         question:
-          "A customer holds a hotel room for checkout and closes the app. What releases the hold?",
-        options: [
-          {
-            correct: true,
-            text: "Its expiry time: every availability check treats an expired hold as free.",
-          },
-          {
-            correct: false,
-            text: "Nothing: the hold is kept until the customer comes back.",
-            wrongIdea: "A reservation needs no time limit.",
-          },
-          {
-            correct: false,
-            text: "The customer pressing cancel the next time they log in.",
-            wrongIdea: "A reservation needs no time limit.",
-          },
-          {
-            correct: false,
-            text: "The database lock opened at checkout, which is safe to leave open.",
-            wrongIdea: "A lock with no expiry is safe.",
-          },
-        ],
-      },
-      {
-        id: "hold-length",
-        subskill: "reservations",
-        question: "How should a hold on concert seats during checkout be set?",
+          "A hotel app holds a room while the customer checks out. The customer's phone dies halfway through. Which design makes the room bookable at the moment the hold is due to end?",
         options: [
           {
             correct: false,
-            text: "With no limit, so no customer is rushed",
-            wrongIdea: "A reservation needs no time limit.",
+            text: "The app sends a release request as it closes, and the server frees the room.",
+            wrongIdea: "An app can always tell the server that it is going away.",
           },
           {
             correct: true,
-            text: "A few minutes, from how long a normal checkout takes, shown as a countdown",
+            text: "The query for free rooms compares each hold's end time with the clock.",
           },
           {
             correct: false,
-            text: "As a row lock in a transaction that stays open until payment",
-            wrongIdea: "A lock with no expiry is safe.",
+            text: "A job runs every hour and deletes each hold that is past its end time.",
+            wrongIdea: "A hold ends when something deletes it.",
           },
           {
             correct: false,
-            text: "Until the end of the on-sale, then released in one batch",
-            wrongIdea: "A reservation needs no time limit.",
+            text: "The checkout keeps a transaction open, which the database ends when the phone goes.",
+            wrongIdea: "The database notices when a user's phone goes away.",
           },
         ],
       },
@@ -1608,26 +1516,26 @@ export default {
         id: "holder-crashes",
         subskill: "distributed-lock",
         question:
-          "A lock in a shared store guards a resource that lives in two systems. The holder crashes. What should happen?",
+          "Workers take a lock with an expiry before they change a record that lives in two systems, and release it when they finish. After some late writes, the team raises the expiry from a few seconds to most of an hour. What does that cost?",
         options: [
           {
             correct: false,
-            text: "Nothing: only the holder may release it, which keeps it safe.",
-            wrongIdea: "A lock with no expiry is safe.",
+            text: "When a holder finishes early, the others still wait for the expiry.",
+            wrongIdea: "A lock with an expiry cannot be released before it.",
+          },
+          {
+            correct: false,
+            text: "When a holder pauses, its lock is now more likely to pass to another worker.",
+            wrongIdea: "A longer expiry makes it easier to lose the lock.",
           },
           {
             correct: true,
-            text: "The lock expires after its time to live, and another client can take it.",
+            text: "When a holder crashes, nobody can change the record until the expiry passes.",
           },
           {
             correct: false,
-            text: "It stays until an operator deletes it, which is the safest choice.",
-            wrongIdea: "A lock with no expiry is safe.",
-          },
-          {
-            correct: false,
-            text: "Each system reads the resource and writes back its change; the lock was never needed.",
-            wrongIdea: "Reading a value and then writing it back is safe under load.",
+            text: "When a holder is slow, the locks on other records are held up as well.",
+            wrongIdea: "A lock store gives out one lock at a time.",
           },
         ],
       },
@@ -1635,26 +1543,26 @@ export default {
         id: "paused-holder",
         subskill: "distributed-lock",
         question:
-          "A lock with a 12-second expiry protects a write. The holder pauses for 25 seconds and then writes. What stops a bad write?",
+          "A worker holds a lock with a 12-second expiry, and a thread in the worker keeps renewing it. Other workers want the same lock. The whole process freezes for 35 seconds, then wakes and carries on with its write. What is true of the lock?",
         options: [
           {
             correct: false,
-            text: "Nothing is needed: the expiry already makes the lock safe.",
-            wrongIdea: "A lock with an expiry is always safe.",
+            text: "The worker still holds it, because the renewing thread ran through the freeze.",
+            wrongIdea: "A thread keeps running while its process is frozen.",
           },
           {
             correct: false,
-            text: "Removing the expiry, so the lock can never be lost.",
-            wrongIdea: "A lock with no expiry is safe.",
+            text: "The worker gets it back on waking, because the missed renewals then run first.",
+            wrongIdea: "A late renewal wins back a lock that has expired.",
           },
           {
             correct: true,
-            text: "A fencing token that the resource checks, refusing any token lower than one it has seen.",
+            text: "Another worker may have it by now, and this one will go on to write all the same.",
           },
           {
             correct: false,
-            text: "A version check on the lock key, retried at once.",
-            wrongIdea: "A version check suits a resource everyone wants at once.",
+            text: "It has expired, and the lock store has already told the worker to stop writing.",
+            wrongIdea: "A lock store stops a holder whose lock has expired.",
           },
         ],
       },
@@ -1662,52 +1570,26 @@ export default {
         id: "big-sale",
         subskill: "queue-in-front",
         question:
-          "Fifty thousand people try to buy eight hundred tickets the moment a sale opens. Which approach keeps the database healthy?",
+          "Fifty thousand people press Buy for eight hundred tickets as a sale opens. Each purchase changes the stock row safely, so nothing is oversold, but the database runs out of connections and every page slows down. What should change?",
         options: [
           {
             correct: false,
-            text: "Version checks with immediate retries for every buyer",
-            wrongIdea: "A version check suits a resource everyone wants at once.",
+            text: "Add read replicas, so that the buyers are spread over several databases.",
+            wrongIdea: "Copies of a database can share the writes to one row.",
           },
           {
             correct: false,
-            text: "Read the count and write it back; the database is fast enough",
-            wrongIdea: "Reading a value and then writing it back is safe under load.",
+            text: "Give each buyer a timed hold, so that they do not all have to pay at once.",
+            wrongIdea: "Taking a hold costs the database nothing.",
+          },
+          {
+            correct: false,
+            text: "Raise the connection limit, so that every buyer can reach the stock row at once.",
+            wrongIdea: "More connections let more writes to one row run side by side.",
           },
           {
             correct: true,
-            text: "A queue in front that admits buyers in order at a rate the database can take",
-          },
-          {
-            correct: false,
-            text: "Give everyone who arrives a hold with no time limit",
-            wrongIdea: "A reservation needs no time limit.",
-          },
-        ],
-      },
-      {
-        id: "in-line",
-        subskill: "queue-in-front",
-        question: "With a queue in front of a flash sale, what does a buyer see?",
-        options: [
-          {
-            correct: true,
-            text: "A place in line, and a clear answer when their turn comes, sold out included",
-          },
-          {
-            correct: false,
-            text: "Repeated conflict errors until one of their retries wins",
-            wrongIdea: "A version check suits a resource everyone wants at once.",
-          },
-          {
-            correct: false,
-            text: "An item held for them with no expiry from the moment they join",
-            wrongIdea: "A reservation needs no time limit.",
-          },
-          {
-            correct: false,
-            text: "A spinner while their request waits on a database lock that never times out",
-            wrongIdea: "A lock with no expiry is safe.",
+            text: "Keep the buyers in a line outside, and let a small group in at a time.",
           },
         ],
       },
@@ -1725,13 +1607,13 @@ export default {
           {
             id: "schedule",
             label: "The bad schedule",
-            asks: "The order of statements from each user that breaks the rule.",
+            asks: "The statements of each user, in the order that breaks the rule.",
             subskills: ["one-database"],
           },
           {
             id: "protections",
             label: "Protections",
-            asks: "The ways to prevent it, with the cost of each.",
+            asks: "The ways to prevent it, with what each costs and when you would choose it.",
             subskills: ["one-database", "reservations", "distributed-lock"],
           },
           {
@@ -1760,13 +1642,13 @@ export default {
           {
             id: "release",
             label: "Release",
-            asks: "How the hold ends when the user pays, cancels or leaves.",
+            asks: "How the hold ends when the user pays, cancels or leaves, and what has to run for it to end.",
             subskills: ["reservations"],
           },
           {
             id: "payment",
             label: "Payment",
-            asks: "How payment confirms the hold, and what happens if it lands late.",
+            asks: "How payment confirms the hold, what is locked in the database while the user pays, and what happens if the payment lands late.",
             subskills: ["reservations"],
           },
         ],
@@ -1801,7 +1683,7 @@ export default {
           {
             id: "data-flow",
             label: "Data flow",
-            asks: "The main request as numbered steps, from the client to the stored result.",
+            asks: "The main request as numbered steps, from the client to the stored result, including any call to an outside service.",
             subskills: ["one-database", "reservations"],
           },
           {
@@ -1822,9 +1704,9 @@ export default {
         judgeLooksFor: [
           "The seat as the resource, and one buyer per seat as the rule.",
           "Both reads before either write, then two writes that both succeed.",
-          "A conditional write checked by row count, a row lock with select for update, and a version check, or a unique constraint on bookings.",
-          "When each fits: a row lock kept short and never held across a payment, and a version check for rare conflicts, which turns into a retry storm when many buyers update one count.",
-          "The loser told the seat has gone, not shown an error.",
+          "Three sound protections, such as a conditional write checked by row count, a row lock with select for update, a version check, or a unique constraint on bookings.",
+          "What each one costs and when it fits, such as a row lock that makes others wait and so must be short, or a version check that suits rare conflicts because every loser has to try again.",
+          "How the losing request learns that it lost, such as from a count of no rows changed, and a user who is told that the seat has gone.",
         ],
       },
       {
@@ -1833,20 +1715,21 @@ export default {
         prompt: "Hold a seat for ten minutes while the user pays, and release it if they leave.",
         judgeLooksFor: [
           "A held-by and held-until on the seat, set by a conditional update.",
-          "An expired hold treated as free by every check, so release needs nothing to run.",
+          "A hold that ends by its own end time, because every check treats an expired hold as free, so nothing has to run.",
           "Payment that confirms only a live hold the user still owns.",
-          "A refund or a clear message when payment lands after the hold lapsed.",
+          "A late payment dealt with, such as by a refund when someone else now has the seat.",
           "No database lock held while the user pays.",
         ],
       },
       {
         id: "auction-bidding",
         form: "design",
-        prompt: "Design bidding for an online auction, where the highest bid must always win.",
+        prompt:
+          "Design bidding for an online auction, where the highest bid must always win. Say what the bidders compete for, how a bid is accepted and recorded, what happens when bids pour in just before the close, how ties and the closing time are decided, and how bidders learn whether they lead.",
         judgeLooksFor: [
           "The current highest bid per lot as the contended resource.",
           "A bid accepted by a conditional write that requires it to beat the stored highest bid, with every bid also recorded.",
-          "A plan for the burst at the close, such as a queue per lot that applies bids in order.",
+          "A plan for the burst just before the close, such as a queue per lot that applies bids in order.",
           "A clear rule for the close time and for ties, applied on the server's clock.",
           "Bidders told at once whether they lead, and pushed updates when they are outbid.",
         ],
@@ -1857,13 +1740,13 @@ export default {
         id: "ticket-site",
         form: "design",
         prompt:
-          "Design a site that sells tickets to concerts and sports events, with seat maps and very popular on-sales.",
+          "Design a site that sells tickets to concerts and sports events, with seat maps and very popular on-sales. Say how a seat is kept for a buyer who is paying, what happens when news of a payment arrives late or twice, how the seat map still loads when a crowd opens it, and how the booking path gets through a popular on-sale.",
         judgeLooksFor: [
           "Requirements: users can view an event with its seat map and book seats, with numbers such as the size of a popular on-sale, and no seat ever sold twice.",
           "Entities and API: events, seats or tickets with a status, and bookings, with endpoints to view the seat map, reserve seats and confirm the purchase, and what each returns.",
           "A hold that takes the seat for a few minutes in one atomic step, such as a conditional update, a row lock or a lock with an expiry, and that frees the seat if the user does not pay.",
-          "The booking as numbered steps from choosing a seat to a stored sale, with payment outside any database transaction.",
-          "Payment that succeeds late or is reported twice handled, so the user is neither charged for a lost seat nor charged twice.",
+          "The booking as numbered steps from choosing a seat to a stored sale, including where the payment falls.",
+          "Payment news that arrives late or twice handled, so the buyer neither pays for a lost seat nor pays twice.",
           "A plan for very popular on-sales, such as a waiting room that admits users at a rate the booking path can take.",
           "Seat-map and event reads kept from overloading the booking database, such as with a cache or replicas, with the final check made at the reservation.",
         ],

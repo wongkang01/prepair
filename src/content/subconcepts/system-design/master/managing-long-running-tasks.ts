@@ -346,9 +346,9 @@ export default {
         title: "Scaling and isolating workers",
         statement: "Scale workers on queue depth, and isolate untrusted work.",
         opening:
-          '"A podcast host transcribes uploaded episodes. The queue holds 4,800 jobs, each takes 90 seconds on one worker, and the backlog must clear in 24 minutes. How many workers, and what changes if hosts can upload their own transcription plugins?"',
+          "\"A podcast host runs each show's own transcription plugin on the episodes it uploads, and uploads come in waves. What decides how many workers run, and where does a plugin's code run?\"",
         level4:
-          "\"4,800 jobs at 90 seconds is 432,000 worker-seconds, and 24 minutes is 1,440 seconds, so I need 300 workers, before any new uploads. I scale on queue depth, or better on the age of the oldest message, because transcription workers may sit waiting on storage at low CPU and a CPU rule would never add one. I set a maximum, because the speech model or the database behind the workers has its own limit, and a minimum so the first job of the morning does not wait for a cold start. Plugins change everything: a plugin is someone else's code, so it runs in its own sandbox per job, a microVM or a locked-down container, with no network, no credentials, a read-only image and limits on CPU, memory and wall-clock time, and the sandbox is thrown away afterwards. Running it inside the worker process is the alternative I reject: it could read every other host's audio and the worker's cloud keys.\"",
+          "\"The queue decides. I scale on its depth, or better on the age of the oldest message, because transcription workers may sit waiting on storage at low CPU and a CPU rule would never add one. If a wave leaves 4,800 jobs of 90 seconds each and I want it gone in 24 minutes, that is 432,000 worker-seconds over 1,440, so 300 workers. I set a maximum, because the speech model or the database behind the workers has its own limit, and a minimum so the first job of the morning does not wait for a cold start. A plugin is someone else's code, so it runs in its own sandbox per job, a microVM or a locked-down container, with no network, no credentials, a read-only image and limits on CPU, memory and wall-clock time, and the sandbox is thrown away afterwards. Running it inside the worker process is the alternative I reject: it could read every other host's audio and the worker's cloud keys.\"",
         belowLevel4:
           "The player scales on CPU or request rate, or runs customer code in the worker process with only a try block around it.",
       },
@@ -418,89 +418,61 @@ export default {
       title: "A photo-book render with a worker crash",
       subskills: ["job-handoff", "job-failure"],
       prompt: [
-        "A photo-book shop renders a print-ready PDF of an album. A render takes 250 s of work. The API stores a job row with a status and an attempt count, puts a message on a queue and answers at once. A worker that takes a message must acknowledge it within 600 s, or the queue makes it visible to other workers again. A worker writes the PDF under a name made from the job ID, marks the job done, and then acknowledges.",
-        "Workers W1 and W2 are idle. W1 takes the message 40 s after the request, and crashes after 190 s of work. W2 takes any visible message at once. The phone app polls the job every 30 s, starting at 0 s.",
-        "For each event, give when it happens, in seconds after the request, the job row afterwards, and what the app shows.",
+        "A photo-book shop renders a print-ready PDF of an album, which takes 250 s of work. The API stores a job row as queued with attempt 0, puts a message on a queue and answers at once. A worker that takes a message marks the job running and adds one to the attempt. It must acknowledge the message within 600 s of taking it, or the queue makes it visible to other workers again. When the PDF is written, the worker marks the job done.",
+        "Workers W1 and W2 are idle. W1 takes the message 40 s after the request, and crashes after 190 s of work. W2 takes any visible message at once. The phone app polls the job every 30 s, starting at 0 s, and shows the status in the last answer it got.",
+        "For each event, give when it happens, in seconds after the request, the job row just afterwards, and what the app shows at that moment.",
       ],
       table: {
         promptLabel: "Event",
         columns: [
           { id: "when", label: "When (s)", marking: "exact" },
-          { id: "row", label: "Job row afterwards", marking: "judged" },
-          { id: "app", label: "The app shows", marking: "judged" },
+          { id: "row", label: "Job row: status and attempt", marking: "judged" },
+          {
+            id: "app",
+            label: "The app shows",
+            marking: "choice",
+            options: ["Queued", "Running", "Done"],
+          },
         ],
         rows: [
           {
             prompt: "The API answers the request.",
-            cells: {
-              when: "0",
-              row: "Job b-17: queued, attempt 0.",
-              app: '202 with job b-17. "Your book is in the queue."',
-            },
-            calc: { when: "0" },
+            cells: { when: "0", row: "Queued, attempt 0.", app: "Queued" },
+            calc: { when: "0", row: "0" },
           },
           {
             prompt: "W1 takes the message.",
-            cells: {
-              when: "40",
-              row: "Running, attempt 1.",
-              app: '"Your book is in the queue." The app last polled at 30 s and learns of the change only at the poll at 60 s.',
-            },
-            calc: { when: "0 + 40", app: ["30", "-(-40 // 30) * 30"] },
+            cells: { when: "40", row: "Running, attempt 1.", app: "Queued" },
+            calc: { when: "0 + 40", row: "0 + 1" },
           },
           {
             prompt: "W1 crashes.",
             cells: {
               when: "230",
-              row: "Still running, attempt 1. Nothing has told the table that W1 is gone.",
-              app: '"Rendering your book." The row is now wrong, and the app cannot tell.',
+              row: "Still running, attempt 1: nothing has told the table that W1 is gone.",
+              app: "Running",
             },
-            calc: { when: "40 + 190" },
+            calc: { when: "40 + 190", row: "0 + 1" },
           },
           {
-            prompt: "The message becomes visible again.",
-            cells: {
-              when: "640",
-              row: "Still running, attempt 1. Nobody has retried for 410 s, which a heartbeat or a shorter hidden period with extensions would cut.",
-              app: '"Rendering your book."',
-            },
-            calc: { when: "40 + 600", row: "640 - 230" },
+            prompt: "The message becomes visible again, and W2 takes it.",
+            cells: { when: "640", row: "Running, attempt 2.", app: "Running" },
+            calc: { when: "40 + 600", row: "1 + 1" },
           },
           {
-            prompt: "W2 takes the message.",
-            cells: {
-              when: "640",
-              row: "Running, attempt 2.",
-              app: '"Rendering your book."',
-            },
-            calc: { when: "40 + 600" },
+            prompt: "W2 finishes the PDF and marks the job done.",
+            cells: { when: "890", row: "Done, attempt 2.", app: "Running" },
+            calc: { when: "640 + 250", row: "1 + 1" },
           },
           {
-            prompt: "W2 writes the PDF and marks the job done.",
-            cells: {
-              when: "890",
-              row: "Done, with the PDF's location. The file is named after the job ID, so any partial file from W1 is overwritten, not doubled.",
-              app: '"Rendering your book." The app has not polled since the change.',
-            },
-            calc: { when: "640 + 250" },
+            prompt: "The app first shows the book as done.",
+            cells: { when: "900", row: "Done, attempt 2.", app: "Done" },
+            calc: { when: "-(-890 // 30) * 30", row: "1 + 1" },
           },
           {
-            prompt: "W2 acknowledges the message.",
-            cells: {
-              when: "890",
-              row: "No change. The queue deletes the message.",
-              app: '"Rendering your book."',
-            },
-            calc: { when: "640 + 250" },
-          },
-          {
-            prompt: "The app shows the finished book.",
-            cells: {
-              when: "900",
-              row: "No change.",
-              app: "The next poll after 890 s is at 900 s, and it returns done with the PDF's link. Without the crash the customer would have waited 300 s.",
-            },
-            calc: { when: "-(-890 // 30) * 30", app: ["890", "900", "-(-(40 + 250) // 30) * 30"] },
+            prompt: "If W1 had not crashed: the app first shows the book as done.",
+            cells: { when: "300", row: "Done, attempt 1.", app: "Done" },
+            calc: { when: "-(-(40 + 250) // 30) * 30", row: "0 + 1" },
           },
         ],
       },
@@ -511,15 +483,15 @@ export default {
       title: "What the user sees while a course is built",
       subskills: ["job-handoff"],
       prompt: [
-        "A language app builds a personal audio course for each learner. `POST /course-jobs` creates the job and `GET /course-jobs/{id}` reports it. A job is retried after a failure, at most 3 attempts in all, and after the third failure it goes to a dead-letter queue and the job is marked failed. The app polls while it is open and gets a push notification when a job ends.",
-        "For each moment, give the HTTP status the app receives, the job's status field, and what the learner sees.",
+        "A language app builds a personal audio course for each learner in the background. `POST /course-jobs` starts a job and `GET /course-jobs/{id}` reports it. A job is retried after a failure, at most 3 attempts in all, and after the third failure it is marked failed. The app polls while it is open.",
+        "For each moment, give the HTTP status the app receives, the job's status field, and what the app should show the learner.",
       ],
       table: {
         promptLabel: "Moment",
         columns: [
           { id: "status", label: "HTTP status", marking: "exact" },
           { id: "field", label: "Job status field", marking: "judged" },
-          { id: "sees", label: "The learner sees", marking: "judged" },
+          { id: "sees", label: "What the app should show", marking: "judged" },
         ],
         rows: [
           {
@@ -527,29 +499,29 @@ export default {
             cells: {
               status: "202",
               field: "queued",
-              sees: "A progress screen they can leave, not a spinner that must stay open.",
+              sees: "That the course is on its way, on a screen they can leave.",
             },
           },
           {
             prompt:
-              "A poll while 40 jobs are ahead of it, 8 workers are busy, and each job takes 5 minutes",
+              "A poll while 40 jobs are ahead of it. 8 workers share them, and each job takes 5 minutes. The app shows a waiting time: give it.",
             cells: {
               status: "200",
               field: "queued",
-              sees: "An estimate: it should start in about 25 minutes, when the 40 jobs ahead have gone through 8 workers.",
+              sees: "That it should start in about 25 minutes.",
             },
             calc: { sees: "40 / 8 * 5" },
           },
           {
             prompt: "A poll during attempt 1",
-            cells: { status: "200", field: "running", sees: '"Building your course."' },
+            cells: { status: "200", field: "running", sees: "That the course is being built." },
           },
           {
             prompt: "A poll after attempt 1 failed on a timeout from the voice service",
             cells: {
               status: "200",
-              field: "queued or retrying, attempt 1 of 3 used",
-              sees: "Still in progress. A failure that will be retried is not news for the learner.",
+              field: "queued, or retrying",
+              sees: "That the course is still in progress: the job will be tried again.",
             },
           },
           {
@@ -557,7 +529,7 @@ export default {
             cells: {
               status: "200",
               field: "failed",
-              sees: "A clear message that the course could not be built, and a button to try again. The poll itself worked, so it is still 200; the failure is in the body.",
+              sees: "That the course could not be built, with a way to try again.",
             },
           },
           {
@@ -565,16 +537,23 @@ export default {
               "The first poll after the app is reopened. The job succeeded while the app was closed.",
             cells: {
               status: "200",
-              field: "done, with a link to the course",
-              sees: "The course. A push notification had already said it was ready.",
+              field: "done",
+              sees: "The course, or a link to it.",
             },
           },
           {
-            prompt: "A poll for a job ID that does not exist",
-            cells: { status: "404", field: "None", sees: "An error, not an endless spinner." },
+            prompt: "A poll for a job ID that does not exist. There is no job: write none.",
+            cells: {
+              status: "404",
+              field: "None",
+              sees: "An error that says the course was not found.",
+            },
           },
         ],
       },
+      markingNotes: [
+        "Any name for a status is right when its meaning is clear, such as `pending` for queued or `succeeded` for done.",
+      ],
     },
     {
       id: "queue-depth-autoscaler",
@@ -584,7 +563,7 @@ export default {
       prompt: [
         "A mapping firm turns survey uploads into map tiles. Each worker finishes 25 jobs a minute. Once a minute the autoscaler sets the number of workers to one per 100 jobs waiting, rounded up, with at least 2 and at most 10. New workers start at once, and no new jobs arrive during these rows.",
         "At the start, after a large survey upload, the queue holds 1,800 jobs.",
-        "Answer each row, and say why.",
+        "Answer each row with a number, and say why.",
       ],
       table: {
         promptLabel: "Question",
@@ -634,12 +613,12 @@ export default {
           },
           {
             prompt:
-              "Later the queue holds only 60 jobs, but the oldest has waited 14 minutes. Does the depth rule add workers? Answer yes or no here, and say in Why what the old job suggests.",
+              "Later the queue holds only 60 jobs, but the oldest has waited 14 minutes. How many workers does the rule give? In Why, say what so old a job suggests.",
             cells: {
-              answer: "No",
-              why: "60 waiting jobs need 1 worker by the rule, so the minimum of 2 stands. A job that old with a short queue points at stuck workers or a job that keeps failing, so alert on the age of the oldest message as well as on depth.",
+              answer: "2",
+              why: "A job that old in so short a queue suggests stuck workers, or a job that keeps failing.",
             },
-            calc: { why: "-(-60 // 100)" },
+            calc: { answer: "max(2, -(-60 // 100))" },
           },
         ],
       },
@@ -650,8 +629,8 @@ export default {
       title: "Where a customer's build script runs",
       subskills: ["workers"],
       prompt: [
-        "A continuous-integration service runs each customer's build script on its workers. One customer submits a hostile script that tries to read other customers' files, read the worker's cloud credentials, and use up the machine.",
-        "For each setup, say whether the script can reach other customers' data or credentials, whether it can use up CPU or memory that other customers' builds need, and why.",
+        "A continuous-integration service runs each customer's build script on its workers. One customer submits a hostile script that tries to read other customers' files, read the worker's cloud credentials, and use up the machine. Assume that the container software itself has no bugs.",
+        "For each setup, say whether the script can reach other customers' data or credentials, and whether it can take CPU or memory from another customer's build, either at the same time or later. Then say why.",
       ],
       table: {
         promptLabel: "Setup",
@@ -664,7 +643,7 @@ export default {
           },
           {
             id: "others",
-            label: "Takes CPU or memory from other builds",
+            label: "Takes CPU or memory from a build now or later",
             marking: "choice",
             options: ["Yes", "No"],
           },
@@ -676,7 +655,7 @@ export default {
             cells: {
               data: "Yes",
               others: "Yes",
-              why: "The script runs with everything the worker has: its files, its memory and its credentials. Catching errors stops nothing deliberate.",
+              why: "The script runs with everything the worker has: its files, its memory and its credentials.",
             },
           },
           {
@@ -685,7 +664,7 @@ export default {
             cells: {
               data: "Yes",
               others: "Yes",
-              why: "Same user, same files and the same metadata endpoint, and nothing stops it eating all the memory or starting endless processes.",
+              why: "The same user can read the same files and credentials, and nothing stops the script from taking all the memory.",
             },
           },
           {
@@ -694,7 +673,7 @@ export default {
             cells: {
               data: "No",
               others: "No",
-              why: "It sees only its own files and cannot call out. The remaining risk is an escape through the shared kernel, which a microVM per build closes at the cost of a slower start.",
+              why: "It sees only its own files, cannot call out, and is stopped at its limits.",
             },
           },
           {
@@ -703,7 +682,7 @@ export default {
             cells: {
               data: "Yes",
               others: "Yes",
-              why: "Files left behind reach the next customer, and a process left running eats into the next build's CPU and memory. A sandbox is thrown away after each job.",
+              why: "A process the script leaves running can read the next customer's files, and it uses up part of the next build's CPU and memory.",
             },
           },
           {
@@ -712,7 +691,7 @@ export default {
             cells: {
               data: "Yes",
               others: "No",
-              why: "The limits protect other builds, but the script can read the credentials and use them over the network. Untrusted work gets no credentials and no network it does not need.",
+              why: "The limits protect other builds, but the script can read the credentials and use them over the network.",
             },
           },
         ],
@@ -725,13 +704,13 @@ export default {
       subskills: ["job-failure"],
       prompt: [
         "Each job below finished its work, and then its worker crashed before acknowledging the message. The queue delivers it again and another worker runs it from the start.",
-        "Say whether the second run does harm, and how to make the job safe to run twice.",
+        "Say whether the second run does harm. If it does, give one way to make the job safe to run twice; if it does not, say why not.",
       ],
       table: {
         promptLabel: "Job",
         columns: [
           { id: "harm", label: "Harm on a second run", marking: "choice", options: ["Yes", "No"] },
-          { id: "fix", label: "Fix, or why none is needed", marking: "judged" },
+          { id: "fix", label: "A fix, or why none is needed", marking: "judged" },
         ],
         rows: [
           {
@@ -745,14 +724,14 @@ export default {
             prompt: 'Append a line "paid £40" to a customer\'s ledger table.',
             cells: {
               harm: "Yes",
-              fix: "The ledger shows two payments. Give the line the job ID and a unique constraint on it, so the second insert is refused.",
+              fix: "Give the line the job ID, with a unique constraint on it, so the second insert is refused.",
             },
           },
           {
             prompt: "Send a text message reminding a patient of an appointment.",
             cells: {
               harm: "Yes",
-              fix: "Two texts. Record the send against the job ID and check it first, and pass the job ID as the provider's idempotency key to cover the gap between sending and recording.",
+              fix: "Record the send against the job ID and check for it first, or pass the job ID to the provider as an idempotency key.",
             },
           },
           {
@@ -763,9 +742,8 @@ export default {
             prompt: "Add 10 loyalty points to a member's balance.",
             cells: {
               harm: "Yes",
-              fix: "20 points. Store each award as a row keyed on the job ID, and sum the rows, or skip the update when that key is already recorded.",
+              fix: "Store each award as a row keyed on the job ID and sum the rows, or skip the update when that job ID is already recorded.",
             },
-            calc: { fix: "10 + 10" },
           },
           {
             prompt:
@@ -784,8 +762,8 @@ export default {
       title: "The state machine of a job",
       subskills: ["job-handoff", "job-failure"],
       prompt: [
-        "A document-conversion service keeps one row per job with a status: queued, running, succeeded, failed or cancelled. A job gets at most 3 attempts. A user can cancel a job.",
-        "For each state and event, give the next state and what the system does.",
+        "A document-conversion service keeps one row per job with a status (queued, running, succeeded, failed or cancelled) and an attempt count. A job gets at most 3 attempts. A user can cancel a job.",
+        "For each state and event, give the next state, and answer the question in brackets.",
       ],
       answer: {
         promptLabel: "State and event",
@@ -796,81 +774,80 @@ export default {
             marking: "choice",
             options: ["queued", "running", "succeeded", "failed", "cancelled"],
           },
-          { id: "does", label: "What the system does", marking: "judged" },
+          { id: "does", label: "Answer to the question", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "queued: a worker takes the message",
-            cells: {
-              next: "running",
-              does: "Add one to the attempt count and record which worker has it and when it started.",
-            },
+            prompt:
+              "queued: a worker takes the message (what else changes in the job row before the work starts?)",
+            cells: { next: "running", does: "The attempt count goes up by one." },
           },
           {
-            prompt: "running: the work finishes",
+            prompt:
+              "running: the work finishes (in what order does the worker store the output, acknowledge the message and mark the row?)",
             cells: {
               next: "succeeded",
-              does: "Store the output under the job ID, mark the row succeeded, then acknowledge the message, in that order.",
+              does: "Store the output, mark the row, and only then acknowledge the message.",
             },
           },
           {
-            prompt: "running: a timeout from a dependency on attempt 1",
+            prompt:
+              "running: a timeout from a dependency on attempt 1 (when should the next attempt start?)",
             cells: {
               next: "queued",
-              does: "Record the error and put the job back with a delay that grows each attempt.",
+              does: "After a delay, and a longer one after each failure.",
             },
           },
           {
-            prompt: "running: the same timeout on attempt 3",
+            prompt: "running: the same timeout on attempt 3 (where does the message go?)",
             cells: {
               next: "failed",
-              does: "Move the message to the dead-letter queue, record the error, tell the user and alert the team.",
+              does: "To a dead-letter queue, where a person can look at it.",
             },
           },
           {
-            prompt: "running: the uploaded file is not a document at all",
+            prompt:
+              "running: on attempt 1 the worker finds that the uploaded file is not a document at all (should it be tried again, and why?)",
             cells: {
               next: "failed",
-              does: "Fail at once with no retries, because it will fail the same way every time, and tell the user what to fix.",
+              does: "No: the file will be just as wrong on the next attempt.",
             },
           },
           {
-            prompt: "running: the worker dies and the message's hidden period ends",
+            prompt:
+              "running: the worker dies, the message becomes visible again, and a second worker takes it (where does the second worker start?)",
             cells: {
               next: "running",
-              does: "The queue delivers again, and the next worker sees a run that has gone quiet, counts a new attempt and starts over. The output named after the job ID keeps the rerun harmless.",
-            },
-            accept: { next: ["queued"] },
-          },
-          {
-            prompt: "succeeded: the same message is delivered again",
-            cells: {
-              next: "succeeded",
-              does: "Acknowledge it and do nothing. This happens when a worker crashed after marking the row but before acknowledging.",
+              does: "From the beginning, as a new attempt.",
             },
           },
           {
-            prompt: "queued: the user cancels",
+            prompt:
+              "succeeded: the same message is delivered again (what does the worker do with it?)",
+            cells: { next: "succeeded", does: "Acknowledges it without doing the work again." },
+          },
+          {
+            prompt:
+              "queued: the user cancels, and the message is still in the queue (what happens when a worker takes it?)",
             cells: {
               next: "cancelled",
-              does: "Mark it cancelled. The message stays in the queue, and the worker that takes it sees the status, acknowledges and skips it.",
+              does: "The worker reads the row, sees that the job is cancelled, and acknowledges the message without doing the work.",
             },
           },
           {
-            prompt: "failed: the user presses Retry",
+            prompt:
+              "failed: after 3 attempts the user presses Retry (what else must change, so that the job can run?)",
             cells: {
               next: "queued",
-              does: "Reset the attempt count and enqueue a new message for the same job.",
+              does: "The attempt count goes back to zero, and a new message goes on the queue.",
             },
           },
         ],
       },
       markingNotes: [
-        "For the dead worker, `queued` is accepted when the player says that the next worker starts a new attempt.",
-        "A separate `retrying` state is accepted in place of `queued` after a failed attempt.",
-        "Acknowledging before storing the output and marking the row fails subskill 3: a crash in between loses the job.",
-        "Retrying the not-a-document case fails subskill 3.",
-        "Answers that move a running job to cancelled at once must say how the worker learns of it, such as checking the row between steps.",
+        "Acknowledging before the output is stored and the row is marked loses the job if the worker crashes in between.",
+        "For the second worker, starting from saved progress is right too, if the answer says where the progress was saved.",
+        "For Retry, either change is enough: the count starting again, or the new message.",
       ],
     },
     {
@@ -880,7 +857,7 @@ export default {
       subskills: ["sagas"],
       prompt: [
         "A furniture shop's checkout calls three services, each with its own database: Stock reserves the sofa, Payments charges the card, and Delivery books a van slot. A developer wants the three to succeed or fail together.",
-        "For each proposal, say how it gets all or nothing across the three services, if it does, and why.",
+        "For each proposal, say how it gets all or nothing across the three services, if it does. Then say why it fails or, if it works, one thing it costs.",
       ],
       table: {
         promptLabel: "Proposal",
@@ -889,9 +866,9 @@ export default {
             id: "works",
             label: "How it gets all or nothing",
             marking: "choice",
-            options: ["One atomic commit", "Only in the end, by compensating", "It does not"],
+            options: ["One atomic commit", "Later, by compensating", "It does not"],
           },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "why", label: "Why it fails, or one cost", marking: "judged" },
         ],
         rows: [
           {
@@ -899,14 +876,14 @@ export default {
               "Begin a transaction in the checkout service's database, make the three HTTP calls, and commit or roll back at the end.",
             cells: {
               works: "It does not",
-              why: "The transaction covers only checkout's own tables. The three calls have already changed the other databases, and a rollback here does not reach them.",
+              why: "It fails because the transaction covers only checkout's own tables: a rollback does not reach what the three calls changed.",
             },
           },
           {
             prompt: "Run all three with the strictest isolation level in each service's database.",
             cells: {
               works: "It does not",
-              why: "Isolation controls how transactions inside one database see each other. It does nothing to tie three databases' commits together.",
+              why: "It fails because isolation works inside one database: it does not tie three commits together.",
             },
           },
           {
@@ -914,7 +891,7 @@ export default {
               "Two-phase commit: a coordinator asks all three to prepare, then tells all three to commit.",
             cells: {
               works: "One atomic commit",
-              why: "All three commit or none does, at a cost: every service must support it, which a card provider does not, and each holds its locks while it waits; if the coordinator dies after prepare, they stay blocked.",
+              why: "A cost: each service holds its locks while it waits for the coordinator, and stays blocked if the coordinator dies.",
             },
           },
           {
@@ -922,19 +899,22 @@ export default {
               "Put the three services' tables in one shared database and use one transaction. Assume the card charge is a row in that database too.",
             cells: {
               works: "One atomic commit",
-              why: "It works, but the services are no longer separate: they share a schema and a database. In practice the card provider would still sit outside it.",
+              why: "A cost: the services share a schema and a database, so they can no longer change or fail separately.",
             },
           },
           {
             prompt:
               "Run the three as steps of a saga, with a compensation for each step that might need undoing.",
             cells: {
-              works: "Only in the end, by compensating",
-              why: "All or nothing in the end, not at every moment: in between, others can see the sofa reserved, and each compensation must succeed eventually.",
+              works: "Later, by compensating",
+              why: "A cost: for a while others can see a half-finished order, such as a sofa reserved for a payment that will fail.",
             },
           },
         ],
       },
+      markingNotes: [
+        "Any real cost is right. For two-phase commit, that every service has to support it is another; for the saga, that each compensation has to be written and must succeed in the end.",
+      ],
     },
     {
       id: "trip-saga",
@@ -942,9 +922,9 @@ export default {
       title: "A trip saga that fails at step three",
       subskills: ["sagas"],
       prompt: [
-        "A travel site books a trip with an orchestrator. Step 1 reserves two flight seats with Flights, step 2 books a hotel room with Hotels, and step 3 hires a car with Cars. Each service has its own database. Flights' compensation cancels the reservation, and Hotels' compensation cancels the room.",
+        "A travel site books a trip with an orchestrator. Step 1 reserves two flight seats with Flights, step 2 books a hotel room with Hotels, and step 3 hires a car with Cars. Each service has its own database. Flights' compensation cancels the reservation, and Hotels' compensation cancels the room. Cancelling twice has the same effect as cancelling once.",
         "Cars answers step 3 with no cars left. The first cancel call to Flights times out.",
-        "For each event in order, name the service it reaches, the action, and the state afterwards.",
+        "For each event in order, name the service it reaches, what the orchestrator does, and the state of that booking afterwards, as far as the orchestrator knows.",
       ],
       table: {
         promptLabel: "Event",
@@ -955,7 +935,7 @@ export default {
             marking: "choice",
             options: ["Flights", "Hotels", "Cars", "None"],
           },
-          { id: "action", label: "Action", marking: "judged" },
+          { id: "action", label: "What the orchestrator does", marking: "judged" },
           { id: "state", label: "State afterwards", marking: "judged" },
         ],
         rows: [
@@ -963,60 +943,56 @@ export default {
             prompt: "Event 1, step 1",
             cells: {
               service: "Flights",
-              action: "Reserve two seats.",
-              state: "Flight reservation F-208 is held.",
+              action: "Reserves two seats.",
+              state: "The seats are reserved.",
             },
           },
           {
             prompt: "Event 2, step 2",
             cells: {
               service: "Hotels",
-              action: "Book the room.",
-              state: "Room booking H-55 is confirmed. Other customers now see one room fewer.",
+              action: "Books the room.",
+              state: "The room is booked.",
             },
           },
           {
             prompt: "Event 3, step 3",
             cells: {
               service: "Cars",
-              action: "Hire a car.",
-              state: "Refused. Cars changed nothing, so it needs no compensation.",
+              action: "Tries to hire a car.",
+              state: "No car is hired, and Cars has changed nothing.",
             },
           },
           {
             prompt: "Event 4, the first compensation",
             cells: {
               service: "Hotels",
-              action: "Cancel H-55, the compensation for step 2.",
-              state:
-                "The room is free again. The compensations run in reverse order, latest step first.",
+              action: "Cancels the room.",
+              state: "The room is free again.",
             },
           },
           {
             prompt: "Event 5, the second compensation",
             cells: {
               service: "Flights",
-              action: "Cancel F-208, the compensation for step 1.",
-              state:
-                "Unknown: the call timed out, so the orchestrator cannot tell whether the cancel happened.",
+              action: "Sends the cancel for the seats.",
+              state: "Unknown: the call timed out, so the cancel may or may not have happened.",
             },
           },
           {
             prompt: "Event 6, after the timeout",
             cells: {
               service: "Flights",
-              action: "Send the same cancel for F-208 again, after a wait.",
-              state:
-                "F-208 is cancelled. Cancelling a reservation that is already cancelled changes nothing, which is why the retry is safe.",
+              action: "Sends the same cancel again.",
+              state: "The seats are free again.",
             },
           },
           {
             prompt: "Event 7, after the last call to a service",
             cells: {
               service: "None",
-              action: "Tell the customer.",
-              state:
-                "The trip is not booked because no car was available, and nothing is held. A compensation that keeps failing goes to a person, never silently dropped.",
+              action: "Tells the customer that the trip is not booked.",
+              state: "Nothing is reserved or booked.",
             },
           },
         ],
@@ -1029,15 +1005,15 @@ export default {
       subskills: ["sagas"],
       prompt: [
         "Each row is one step of some saga that has already completed. A later step has failed, so this step must be compensated.",
-        "Give the compensation, say whether the world afterwards looks as if the step never happened, and why.",
+        "Give the compensation. Then say whether, once it has run, anyone outside the service could still tell that the step happened, and why.",
       ],
       table: {
         promptLabel: "Completed step",
         columns: [
           { id: "compensation", label: "Compensation", marking: "judged" },
           {
-            id: "no-trace",
-            label: "Leaves no trace",
+            id: "visible",
+            label: "Someone outside can still tell",
             marking: "choice",
             options: ["Yes", "No"],
           },
@@ -1045,44 +1021,62 @@ export default {
         ],
         rows: [
           {
-            prompt: "Charged £65 to a card.",
+            prompt: "Put a flat on the public letting site, where it stayed for an hour.",
             cells: {
-              compensation: "Refund £65.",
-              "no-trace": "No",
-              why: "The statement shows a charge and a refund, and the refund may take days to arrive.",
+              compensation: "Take the listing down.",
+              visible: "Yes",
+              why: "People may have seen it, saved it or asked about it in that hour.",
             },
           },
           {
             prompt: 'Emailed the customer "Your booking is confirmed".',
             cells: {
-              compensation: "Send a second email saying it was cancelled.",
-              "no-trace": "No",
-              why: "An email cannot be unsent. Better to send it only after every step that can fail.",
+              compensation: "Send a second email saying that it was cancelled.",
+              visible: "Yes",
+              why: "The customer has the first email, and it cannot be unsent.",
             },
           },
           {
             prompt:
-              "Reserved the last three units of stock for ten minutes, while other shoppers saw it as sold out.",
+              "Wrote a draft order in the service's own table. No customer and no other service can see drafts.",
             cells: {
-              compensation: "Release the three units.",
-              "no-trace": "No",
-              why: "The count ends where it began, but while they were reserved other shoppers saw none left and some may have gone elsewhere.",
+              compensation: "Delete the draft.",
+              visible: "No",
+              why: "Nobody outside ever saw the draft, and now it is gone.",
             },
           },
           {
-            prompt: "Added 200 points to a loyalty balance.",
+            prompt:
+              "Took the last morning slot in a clinic's public diary, and kept it for ten minutes.",
+            cells: {
+              compensation: "Free the slot.",
+              visible: "Yes",
+              why: "Anyone who looked in those ten minutes saw no morning slot, and may have gone elsewhere.",
+            },
+          },
+          {
+            prompt: "Added 200 points to a loyalty balance, which the member can see and spend.",
             cells: {
               compensation: "Subtract 200 points.",
-              "no-trace": "No",
-              why: "The member may have spent the points in between, so the balance can go negative, and the business needs a rule for that.",
+              visible: "Yes",
+              why: "The member may have seen the higher balance, or already spent from it.",
+            },
+          },
+          {
+            prompt:
+              "Gave a job a place in a printer's internal queue, and nothing was printed for it. Only the print service reads that queue.",
+            cells: {
+              compensation: "Take the job out of the queue.",
+              visible: "No",
+              why: "Nothing came out of the service, so there is nothing to notice.",
             },
           },
           {
             prompt: "Handed a parcel to the courier.",
             cells: {
-              compensation: "None that software can run: arrange a return.",
-              "no-trace": "No",
-              why: "A step that cannot be undone belongs last, after every step that can fail.",
+              compensation: "Ask the courier to bring it back.",
+              visible: "Yes",
+              why: "The parcel has left, and no change to a database brings it back.",
             },
           },
         ],
@@ -1094,14 +1088,14 @@ export default {
       title: "The saga for a business account",
       subskills: ["sagas", "orchestration"],
       prompt: [
-        "A bank opens a business account in five steps, each owned by a different service: check the owner's identity (Checks), create the account (Ledger), credit a £50 opening bonus (Ledger), issue a debit card (Cards), and post a welcome pack (Mail). An orchestrator runs them.",
-        "Write the steps in the order you would run them, with the compensation for each and the reason for its place.",
+        "A bank opens a business account in five steps, each owned by the service in brackets: check the owner's identity (Checks), create the account (Ledger), credit a £50 opening bonus (Ledger), issue a debit card (Cards), and post a welcome pack (Mail). An orchestrator runs them. The identity check is the step that fails most often, a card needs an account number, and the ledger never deletes a record.",
+        "Write the steps in the order you would run them, with the compensation for each, or none and why, and the reason for its place.",
       ],
       answer: {
         promptLabel: "Order",
         columns: [
           { id: "step", label: "Step", marking: "judged" },
-          { id: "compensation", label: "Compensation", marking: "judged" },
+          { id: "compensation", label: "Compensation, or why there is none", marking: "judged" },
           { id: "why", label: "Why here", marking: "judged" },
         ],
         rows: [
@@ -1109,8 +1103,7 @@ export default {
             prompt: "1",
             cells: {
               step: "Check identity",
-              compensation:
-                "None: it changes nothing, though the result is kept for the audit trail.",
+              compensation: "None: a check changes nothing that needs undoing.",
               why: "It is the step most likely to fail, and failing first means nothing needs undoing.",
             },
           },
@@ -1118,25 +1111,24 @@ export default {
             prompt: "2",
             cells: {
               step: "Create the account",
-              compensation:
-                "Close the account and mark why. A bank keeps the record, so it is closed, not deleted.",
-              why: "Every later step needs the account number.",
+              compensation: "Close the account.",
+              why: "The card and the bonus both need the account.",
             },
           },
           {
             prompt: "3",
             cells: {
               step: "Issue the debit card",
-              compensation: "Cancel the card so it can never be used.",
-              why: "It can fail, for example when the card supplier is down, so it runs before the bonus and the letter.",
+              compensation: "Cancel the card.",
+              why: "It can fail, so it runs before the steps that are harder to take back.",
             },
           },
           {
             prompt: "4",
             cells: {
               step: "Credit the £50 bonus",
-              compensation: "Post a reversing debit of £50, never delete the credit.",
-              why: "After the card, so a failed card does not leave money to claw back.",
+              compensation: "Post a debit of £50 that reverses it.",
+              why: "After the card, so a failed card does not leave money to take back.",
             },
           },
           {
@@ -1150,11 +1142,10 @@ export default {
         ],
       },
       markingNotes: [
-        "Mark the rows as one sequence: a step counts in whichever row it appears, and its place is right when it follows the rule in the notes below.",
-        "Bonus before card is accepted if the player says the bonus is reversed when the card fails.",
-        "Any answer that puts the welcome pack before a step that can fail is marked down.",
-        "A compensation that deletes the account or the credit fails subskill 4: ledgers record a reversal, which is the point that a compensation is a new action and not a rollback.",
-        "Each compensation must be safe to run twice, because the orchestrator retries it until it succeeds; credit the player who says so.",
+        "A step is right in whichever row it stands, as long as the reason for its place holds.",
+        "The bonus may come before the card, because a reversing debit can undo it.",
+        "The welcome pack belongs after every step that can fail.",
+        "Deleting the account or the credit is not a compensation here: the ledger keeps every record, so a new action has to reverse the old one.",
       ],
     },
     {
@@ -1226,54 +1217,52 @@ export default {
       title: "A crash between step two and step three",
       subskills: ["workflow-engine", "sagas"],
       prompt: [
-        "A bike-share sign-up has three steps: create the account (Accounts), take a £50 deposit (Payments), and issue a key fob (Fobs). The process running the flow crashes after step 2 and before step 3, unless a row says otherwise.",
-        "For each design, give the state straight after the crash and what happens next.",
+        "A bike-share sign-up has three steps: create the account (Accounts), take a £50 deposit (Payments), and issue a key fob (Fobs). Payments takes a new deposit every time it is called. The process running the flow crashes after step 2 and before step 3, unless a row says otherwise.",
+        "For each design, say what any stored record shows about the flow's progress just after the crash, and what happens next to the sign-up.",
       ],
       table: {
         promptLabel: "Design",
         columns: [
-          { id: "state", label: "State after the crash", marking: "judged" },
+          { id: "state", label: "What the record shows", marking: "judged" },
           { id: "next", label: "What happens next", marking: "judged" },
         ],
         rows: [
           {
             prompt: "The flow runs as plain code in one process, with its progress held in memory.",
             cells: {
-              state: "An account and a £50 deposit, no fob.",
-              next: "Nothing. No record says the flow was unfinished, so the rider has paid and has no fob until they complain.",
+              state: "Nothing: the progress was lost with the process.",
+              next: "Nothing. The rider has an account and has paid, but gets no fob.",
             },
           },
           {
             prompt:
               "The orchestrator writes the step reached to its own table after each step, and a sweeper resumes any sign-up untouched for 5 minutes.",
             cells: {
-              state: "The same, and the table says step 2 is done.",
-              next: "Within about 5 minutes the sweeper resumes it at step 3 and the fob is issued. The team has built a small workflow engine by hand.",
+              state: "That step 2 is done.",
+              next: "The sweeper resumes it at step 3 after about 5 minutes, and the fob is issued.",
             },
           },
           {
             prompt: "The flow is a workflow on a workflow engine.",
             cells: {
-              state: "The same, and the engine's history holds the results of steps 1 and 2.",
-              next: "Another worker replays the code. Steps 1 and 2 return their recorded results without calling Accounts or Payments, and step 3 runs.",
+              state: "The results of steps 1 and 2.",
+              next: "Another worker replays the code. Steps 1 and 2 return their recorded results without a call, and step 3 runs.",
             },
           },
           {
             prompt:
               "A workflow engine, but the crash came after Payments took the deposit and before the engine recorded the result.",
             cells: {
-              state:
-                "An account and a deposit, and a history that shows step 2 started but not finished.",
-              next: "The engine runs step 2 again. Without an idempotency key, such as the workflow ID, the rider pays twice.",
+              state: "That step 1 is done, and that step 2 has no result yet.",
+              next: "The engine runs step 2 again, so the rider pays a second deposit, and then step 3 runs.",
             },
           },
           {
             prompt:
-              'No orchestrator: each service reacts to the previous service\'s event on a durable stream. Fobs crashes after reading "deposit taken" and before recording that it read it.',
+              'No orchestrator: each service reacts to the previous service\'s event on a durable stream. Fobs crashes after reading "deposit taken" and before it issues the fob or records that it read the event.',
             cells: {
-              state:
-                "An account and a deposit, no fob, and the event is still unread as far as the stream knows.",
-              next: "Fobs restarts and reads the event again, then issues the fob. Fobs must also be idempotent, in case it had issued one before crashing.",
+              state: "That Fobs has not yet read the event.",
+              next: "Fobs restarts, reads the event again and issues the fob.",
             },
           },
         ],
@@ -1285,9 +1274,9 @@ export default {
       title: "A worker replays a gym workflow",
       subskills: ["workflow-engine"],
       prompt: [
-        "A gym's joining workflow runs on a workflow engine. Its code calls four things in order: the activity `check_id(member)`, the activity `charge_joining_fee(member)`, a durable `sleep` of 7 days, and the activity `send_survey(member)`.",
+        "A gym's joining workflow runs on a workflow engine. Its code calls four things in order: the activity `check_id(member)`, the activity `charge_joining_fee(member)`, a durable `sleep` of 7 days, and the activity `send_survey(member)`, which sends an email every time it runs.",
         'On day 0 worker W1 ran it as far as the sleep. The history holds: workflow started; `check_id` completed with `"verified"`; `charge_joining_fee` completed with `"payment p-4410"`; a 7-day timer started. On day 2 W1\'s machine is replaced. On day 7 the timer fires, the engine adds that to the history, and worker W2 takes the workflow.',
-        "For each point in W2's run, say whether the activity runs, uses the stored result, or neither, and what follows.",
+        "For each point in W2's run, say whether an activity runs, a stored result is used, or neither, and answer the row's question.",
       ],
       table: {
         promptLabel: "Point in the run",
@@ -1298,59 +1287,55 @@ export default {
             marking: "choice",
             options: ["Runs", "Uses the stored result", "Neither"],
           },
-          { id: "effect", label: "Result or effect", marking: "judged" },
+          { id: "effect", label: "Answer to the question", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "W2 reaches `check_id`.",
+            prompt: "W2 reaches `check_id`. What does the call return?",
+            cells: { runs: "Uses the stored result", effect: '`"verified"`' },
+          },
+          {
+            prompt: "W2 reaches `charge_joining_fee`. What happens to the member's card?",
             cells: {
               runs: "Uses the stored result",
-              effect: '`"verified"`, with no call to the ID service.',
+              effect: "Nothing: it was charged once, on day 0.",
             },
           },
           {
-            prompt: "W2 reaches `charge_joining_fee`.",
-            cells: {
-              runs: "Uses the stored result",
-              effect: '`"payment p-4410"`. The card is not charged again.',
-            },
-          },
-          {
-            prompt: "W2 reaches the `sleep`.",
+            prompt: "W2 reaches the `sleep`. How long does it wait, and why?",
             cells: {
               runs: "Neither",
               effect:
-                "The history shows the timer started and fired, so the code moves straight past it without sleeping again. The crash on day 2 cost nothing, because no worker held the workflow while it slept.",
+                "It does not wait: the history shows that the timer has already started and fired.",
             },
           },
           {
-            prompt: "W2 reaches `send_survey`.",
+            prompt: "W2 reaches `send_survey`. What does the engine do when it returns?",
             cells: {
               runs: "Runs",
-              effect:
-                "The survey is sent for the first time, and its completion is added to the history.",
+              effect: "It adds the activity's completion and result to the history.",
             },
           },
           {
             prompt:
-              "Suppose the worker running `send_survey` dies after the email left but before the engine recorded the completion.",
-            cells: {
-              runs: "Runs",
-              effect:
-                "The engine retries the activity, so the member gets two surveys unless the activity checks a sent record keyed on the workflow ID.",
-            },
+              "Suppose the worker running `send_survey` dies after the email left but before the engine recorded the completion. The engine hands the activity out again. How many surveys does the member get?",
+            cells: { runs: "Runs", effect: "2: each run of the activity sends one." },
+            calc: { effect: "1 + 1" },
           },
           {
             prompt:
-              "Suppose the code had read `if random() < 0.5: send_coupon(member)` between the charge and the sleep, and W1 had sent the coupon. On W2 `random()` gives 0.8. What happens to `send_coupon`?",
+              "Suppose the code had read `if random() < 0.5: send_coupon(member)` between the charge and the sleep, and W1 had sent the coupon. On W2 `random()` gives 0.8. What happens to `send_coupon` on W2, and why is that a problem for the engine?",
             cells: {
               runs: "Neither",
               effect:
-                "On replay `random()` gives a different value, so the code skips the coupon and no longer matches the history. An engine such as Temporal then reports a nondeterminism error, and the workflow cannot go on until the code is fixed. Random values and the time must come through the engine.",
+                "W2 skips it, so its run no longer matches the history, which has a coupon at that point.",
             },
           },
         ],
       },
+      markingNotes: [
+        "An engine such as Temporal stops a run that does not match its history and reports an error.",
+      ],
     },
   ],
 
@@ -2002,53 +1987,26 @@ export default {
         id: "report-response",
         subskill: "job-handoff",
         question:
-          "Building a sales report takes about seven minutes. What should `POST /reports` do?",
+          "Building a sales report takes about seven minutes. The page polls for its progress as soon as `POST /reports` answers, and a deploy may restart any API server at any time. What should `POST /reports` do?",
         options: [
           {
             correct: false,
-            text: "Keep the connection open and answer 201 when the report exists.",
+            text: "Insert a job row, answer 202 with a status URL, and build the report in a background thread.",
+            wrongIdea: "Work in a background thread outlives the server it runs on.",
+          },
+          {
+            correct: false,
+            text: "Put the request on a queue, answer 202 with a status URL, and let the worker insert the job row.",
+            wrongIdea: "Nobody asks about a job before a worker has started it.",
+          },
+          {
+            correct: false,
+            text: "Send a byte every few seconds so that the connection stays open, then answer 200 with the report.",
             wrongIdea: "A long task should hold the request open until it finishes.",
           },
           {
             correct: true,
-            text: "Store a job, enqueue it, and answer 202 at once with the job ID and a status URL.",
-          },
-          {
-            correct: false,
-            text: "Build the report in a thread of the web server and answer 200 when it is done.",
-            wrongIdea: "A long task should hold the request open until it finishes.",
-          },
-          {
-            correct: false,
-            text: "Answer 504 and ask the client to try again later.",
-            wrongIdea: "A timeout response tells the client how the work went.",
-          },
-        ],
-      },
-      {
-        id: "closed-tab",
-        subskill: "job-handoff",
-        question:
-          "A user starts a twelve-minute video export and closes the browser tab. How do they learn it finished?",
-        options: [
-          {
-            correct: false,
-            text: "They cannot: the export stopped when the connection closed.",
-            wrongIdea: "A long task should hold the request open until it finishes.",
-          },
-          {
-            correct: true,
-            text: "The job row keeps the result, a notification tells them, and the page reads the job's status when it reopens.",
-          },
-          {
-            correct: false,
-            text: "They start the export again, which is harmless because it is the same video.",
-            wrongIdea: "A retried job is safe without idempotency.",
-          },
-          {
-            correct: false,
-            text: "The server holds the finished response until the same tab reconnects.",
-            wrongIdea: "A long task should hold the request open until it finishes.",
+            text: "Insert a job row, put the job's ID on a queue, and then answer 202 with a status URL.",
           },
         ],
       },
@@ -2080,26 +2038,26 @@ export default {
         id: "plugin-placement",
         subskill: "workers",
         question:
-          "A photo-editing site lets users upload filters written in Python, which it runs on their images. Where should a filter run?",
+          "A photo-editing site runs filters that its users write in Python. Each run gets a fresh container with limits on CPU, memory and time, which fetches a photo from the site's storage and saves the result there. One filter has been copying other people's photos to a server of its author's. Which change stops it?",
         options: [
           {
             correct: false,
-            text: "Inside the worker process, with every error caught",
-            wrongIdea: "Catching errors makes untrusted code safe.",
+            text: "Search each filter's source for network calls before it is accepted.",
+            wrongIdea: "Reading the source finds every hostile program.",
           },
           {
             correct: true,
-            text: "In a sandbox per job with no network, no credentials, and limits on CPU, memory and time",
+            text: "Let the worker fetch and save each photo, and give the container no network.",
           },
           {
             correct: false,
-            text: "In the web server during the upload request, so the user sees the result",
-            wrongIdea: "A long task should hold the request open until it finishes.",
+            text: "Run each filter in the container as a user with no admin rights.",
+            wrongIdea: "Only an admin can read storage or open a connection.",
           },
           {
             correct: false,
-            text: "In one long-lived container shared by all users, to save start-up time",
-            wrongIdea: "One customer's leftovers cannot reach the next.",
+            text: "Encrypt the photos in storage, and give each container the key.",
+            wrongIdea: "Encryption hides data from code that holds the key.",
           },
         ],
       },
@@ -2107,23 +2065,26 @@ export default {
         id: "credits-twice",
         subskill: "job-failure",
         question:
-          "A queue delivers at least once. A worker finishes a job that adds 35 credits to an account, then crashes before acknowledging. With no further care, what happens?",
+          "A job adds 35 credits to an account, and its queue delivers at least once. The worker first checks whether the job is marked done. If not, it adds the credits in one transaction, marks the job done in a second one, and then acknowledges. When can the account still gain the credits twice?",
         options: [
-          { correct: true, text: "The job runs again and the account gains 35 more credits." },
           {
             correct: false,
-            text: "Nothing: the queue knows the work was done and drops the message.",
-            wrongIdea: "A retried job is safe without idempotency.",
+            text: "When the worker crashes before the first transaction commits",
+            wrongIdea: "A transaction that never committed leaves its changes behind.",
           },
           {
             correct: false,
-            text: "The job runs again, which is fine because it is the same job.",
-            wrongIdea: "A retried job is safe without idempotency.",
+            text: "When the acknowledgement is lost after both have committed",
+            wrongIdea: "Only the acknowledgement keeps a job from taking effect twice.",
+          },
+          {
+            correct: true,
+            text: "When the worker crashes between the two transactions",
           },
           {
             correct: false,
-            text: "The database rolls back the first run when the worker crashes.",
-            wrongIdea: "A compensating action is the same as a rollback.",
+            text: "When the queue delivers the message again a day later",
+            wrongIdea: "A record that a job is done protects it only for a while.",
           },
         ],
       },
@@ -2131,26 +2092,26 @@ export default {
         id: "last-attempt",
         subskill: "job-failure",
         question:
-          "A job has failed its final attempt because the map service it calls has been down for an hour. What should happen to it?",
+          "The map service that a job calls has been down for an hour. The job has used up its attempts, and its message is now in the dead-letter queue. What should happen next?",
         options: [
           {
             correct: false,
-            text: "Retry it with backoff until it succeeds.",
-            wrongIdea: "Every failure will pass if retried often enough.",
+            text: "Keep the job as running, so that the user does not see a failure that will pass.",
+            wrongIdea: "A failure that may pass need not be reported.",
+          },
+          {
+            correct: false,
+            text: "Leave it there, since the dead-letter queue goes on retrying until the job works.",
+            wrongIdea: "A dead-letter queue retries its messages by itself.",
+          },
+          {
+            correct: false,
+            text: "Raise the attempt limit for every job, so that an outage no longer uses it up.",
+            wrongIdea: "Enough quick attempts outlast any outage.",
           },
           {
             correct: true,
-            text: "Move it to a dead-letter queue, mark the job failed, tell the user and alert the team.",
-          },
-          {
-            correct: false,
-            text: "Retry it at once on three workers in parallel, since retries are harmless.",
-            wrongIdea: "A retried job is safe without idempotency.",
-          },
-          {
-            correct: false,
-            text: "Acknowledge it and delete the job row, so the queue stays clean.",
-            wrongIdea: "A failure nobody records is a failure nobody has.",
+            text: "Show the job as failed, and send the message back once the map service works.",
           },
         ],
       },
@@ -2158,26 +2119,26 @@ export default {
         id: "stock-and-payments",
         subskill: "sagas",
         question:
-          "An order touches a stock service and a payments service, each with its own database. How can the order end all or nothing?",
+          "An order is a saga: it reserves stock in one service and takes payment in another, and each service has its own PostgreSQL database. A shopper sees the last lamp as sold out, and a minute later it is on sale again. Nobody restocked it. What happened?",
         options: [
           {
-            correct: false,
-            text: "Open a transaction in the stock database and make the payments call inside it.",
-            wrongIdea: "A database transaction can span several services.",
-          },
-          {
-            correct: false,
-            text: "Use the strictest isolation level in both databases.",
-            wrongIdea: "A database transaction can span several services.",
-          },
-          {
             correct: true,
-            text: "Run the steps as a saga, with a compensating action for each step that may need undoing.",
+            text: "Another order reserved the lamp, its payment was refused, and the lamp was released.",
           },
           {
             correct: false,
-            text: "Let each database roll back its own commit when the other fails.",
+            text: "Another order's transaction spanned both services, and it was rolled back at the end.",
+            wrongIdea: "A database transaction can span several services.",
+          },
+          {
+            correct: false,
+            text: "The stock database undid its own commit when it learnt that the payment had failed.",
             wrongIdea: "A compensating action is the same as a rollback.",
+          },
+          {
+            correct: false,
+            text: "The page had read a reservation that the stock service had not committed yet.",
+            wrongIdea: "Other readers see a change before it is committed.",
           },
         ],
       },
@@ -2212,23 +2173,26 @@ export default {
         id: "stuck-claims",
         subskill: "orchestration",
         question:
-          "A six-step flow has compensations for three of its steps, and support must be able to say where any case is stuck. Which fits best?",
+          "An order flow has no orchestrator: each service listens for the event of the one before it. Compared with an orchestrator, what is harder?",
         options: [
-          { correct: true, text: "A central orchestrator that records each case's progress" },
           {
             correct: false,
-            text: "Services reacting to each other's events, with no record of progress",
-            wrongIdea: "The flow is easy to follow when it lives in every service.",
+            text: "Adding a service that reacts to every paid order",
+            wrongIdea: "A new listener means a change to the service it listens to.",
           },
           {
             correct: false,
-            text: "One database transaction across the six services",
-            wrongIdea: "A database transaction can span several services.",
+            text: "Taking orders while one of the later services is down",
+            wrongIdea: "Every service must be up when an event is sent.",
+          },
+          {
+            correct: true,
+            text: "Finding out how far a given customer's order has got",
           },
           {
             correct: false,
-            text: "Each service rolls back its own work when it hears of a failure",
-            wrongIdea: "A compensating action is the same as a rollback.",
+            text: "Releasing a new version of one service on its own",
+            wrongIdea: "Services that share events must be released together.",
           },
         ],
       },
@@ -2236,23 +2200,26 @@ export default {
         id: "account-closed-event",
         subskill: "orchestration",
         question:
-          "When an account is closed, five teams each need to react, and none depends on another. Which fits best?",
+          "When an account is closed, several services hear one account-closed event and each does its own clean-up. Billing must now send its final bill only after the usage service has finished counting. Nothing else has an order. What is the smallest change that is sound?",
         options: [
           {
             correct: false,
-            text: "An orchestrator that calls the five services in a fixed order",
-            wrongIdea: "Every flow needs a central coordinator.",
+            text: "The account service sends the event to usage first, and to billing straight after.",
+            wrongIdea: "Services finish their work in the order the events are sent.",
           },
-          { correct: true, text: "Publish an account-closed event and let each service react" },
           {
-            correct: false,
-            text: "One transaction that commits in all five services together",
-            wrongIdea: "A database transaction can span several services.",
+            correct: true,
+            text: "Usage sends an event of its own when it has finished, and billing waits for that one.",
           },
           {
             correct: false,
-            text: "Keep the closing request open until all five teams have finished",
-            wrongIdea: "A long task should hold the request open until it finishes.",
+            text: "Billing still hears account-closed, and waits an hour before it sends the bill.",
+            wrongIdea: "A long enough wait is as good as knowing that the work is done.",
+          },
+          {
+            correct: false,
+            text: "All the services move under an orchestrator, which calls them one after another.",
+            wrongIdea: "Any order between two services calls for a central coordinator.",
           },
         ],
       },
@@ -2260,26 +2227,26 @@ export default {
         id: "engine-after-crash",
         subskill: "workflow-engine",
         question:
-          "A workflow's worker crashes after two of its four activities completed. What does a workflow engine do?",
+          "A workflow on a workflow engine handles one meter reading after another in a loop, and has now completed 90,000 activities. When its worker crashes, it takes longer every month to get going again, although each activity is as fast as ever. Why?",
         options: [
           {
             correct: false,
-            text: "Runs all four activities again from the start.",
-            wrongIdea: "A retried job is safe without idempotency.",
+            text: "The engine runs every finished activity again before it goes on to the next.",
+            wrongIdea: "A crash makes the engine repeat the activities that have completed.",
           },
           {
             correct: false,
-            text: "Rolls back the two completed activities and fails the workflow.",
-            wrongIdea: "A compensating action is the same as a rollback.",
+            text: "The engine copies the old worker's memory to a new one, and it has grown.",
+            wrongIdea: "The engine keeps a copy of each worker's memory.",
+          },
+          {
+            correct: false,
+            text: "The engine waits longer after each crash, and the waits have added up.",
+            wrongIdea: "Carrying on after a crash is a retry with a growing delay.",
           },
           {
             correct: true,
-            text: "Another worker replays the code; the two completed activities return their recorded results, and the third runs.",
-          },
-          {
-            correct: false,
-            text: "Waits for the same worker to come back, since only it knows the state.",
-            wrongIdea: "Progress lives in the memory of the process running it.",
+            text: "The next worker runs the code from the top, through a history that has grown.",
           },
         ],
       },
@@ -2291,22 +2258,22 @@ export default {
         options: [
           {
             correct: true,
-            text: "A replay must make the same decisions as the first run, or it will not match the recorded history.",
+            text: "A replay must take the same path as the first run, or it will not match the history.",
           },
           {
             correct: false,
-            text: "The engine runs the whole workflow inside one database transaction.",
-            wrongIdea: "A database transaction can span several services.",
+            text: "The next worker's clock may be wrong, and its timers would then fire at the wrong time.",
+            wrongIdea: "The rule is about clocks that disagree.",
           },
           {
             correct: false,
-            text: "Reading the clock is slow, and workflows must be fast.",
-            wrongIdea: "The rule is about speed.",
+            text: "The workflow runs in one database transaction, where such values are not allowed.",
+            wrongIdea: "A workflow is one long database transaction.",
           },
           {
             correct: false,
-            text: "So that activities can be retried without idempotency.",
-            wrongIdea: "A retried job is safe without idempotency.",
+            text: "An activity could then not be retried, because its inputs would be different each time.",
+            wrongIdea: "A retried activity works out its inputs again.",
           },
         ],
       },
@@ -2318,7 +2285,7 @@ export default {
           {
             id: "accept",
             label: "Accepting the request",
-            asks: "The endpoint, what it checks, what it stores and enqueues, and what it returns.",
+            asks: "The endpoint, what it checks, what it stores and enqueues and in which order, what it returns, and what a second request does while the first is running.",
             subskills: ["job-handoff"],
           },
           {
@@ -2330,7 +2297,7 @@ export default {
           {
             id: "workers",
             label: "Workers",
-            asks: "What the workers do, how many run, what they scale on, and how they are isolated.",
+            asks: "What the workers do, where they put the result, and what decides how many of them run.",
             subskills: ["workers"],
           },
           {
@@ -2342,7 +2309,7 @@ export default {
           {
             id: "user",
             label: "What the user sees",
-            asks: "How the user learns the status and the result, by polling or push.",
+            asks: "How the user learns the status, including when they have left the page, and how the result reaches them and nobody else.",
             subskills: ["job-handoff"],
           },
         ],
@@ -2365,7 +2332,7 @@ export default {
           {
             id: "idempotency",
             label: "Idempotency",
-            asks: "Why the rerun leaves no duplicate effect, step by step.",
+            asks: "Why the rerun leaves no duplicate effect, both in what the job stores and in what it sends to other systems.",
             subskills: ["job-failure"],
           },
           {
@@ -2388,7 +2355,7 @@ export default {
           {
             id: "compensations",
             label: "Compensations",
-            asks: "The compensation for each step, or why it needs none.",
+            asks: "The compensation for each step, or why it needs none, and what happens when a compensation itself fails.",
             subskills: ["sagas"],
           },
           {
@@ -2406,7 +2373,7 @@ export default {
           {
             id: "customer",
             label: "What the customer sees",
-            asks: "What the customer sees on success and on each failure.",
+            asks: "What the customer is told on success and when a step fails.",
             subskills: ["sagas"],
           },
         ],
@@ -2457,13 +2424,15 @@ export default {
       {
         id: "export-my-data",
         form: "async-job",
-        prompt: 'Design "export my data", which takes ten minutes.',
+        prompt:
+          'Design "export my data", which takes ten minutes. The file is private to the user.',
         judgeLooksFor: [
-          "A request that returns 202 with a job ID instead of waiting ten minutes.",
-          "A job row with states, written before the message is enqueued.",
-          "The export written to object storage under a name made from the job ID, with a link that expires.",
-          "Polling for the status, and an email or push when it is ready, since the user will leave.",
-          "Retries with a limit, a dead-letter queue, and a second request returning the existing job.",
+          "A request that returns at once with a job ID, such as a 202, instead of waiting ten minutes.",
+          "A job row with states, written before the message is enqueued, and a second request that returns the job already running.",
+          "The export written to a store that outlives the worker, such as object storage, and given to its owner alone, such as by a link that expires.",
+          "A way to learn the status while the page is open, such as polling, and one for a user who has left, such as an email or a push.",
+          "Workers added and removed by the work that is waiting, such as the queue's depth or the age of its oldest job.",
+          "Retries with a limit, then a dead-letter queue, and a rerun that does no harm, such as one that overwrites the same file.",
         ],
       },
       {
@@ -2472,10 +2441,10 @@ export default {
         prompt:
           "A worker dies halfway through a job. Show how the job still completes once from the user's point of view.",
         judgeLooksFor: [
-          "The missing acknowledgement, and the message becoming visible again after its hidden period.",
+          "How the loss is noticed and after how long, such as a missing acknowledgement and a message that becomes visible again after its hidden period.",
           "Another worker running the job from the start, or from saved progress.",
           "Outputs keyed on the job ID, or checks of what was already done, so the rerun has no second effect.",
-          "Side effects outside the system, such as emails or charges, guarded by an idempotency key or a sent record.",
+          "Calls to other systems, such as emails or charges, guarded by an idempotency key or a record of what was sent.",
           "A user who sees one job in progress and one result.",
         ],
       },
@@ -2483,37 +2452,40 @@ export default {
         id: "order-saga",
         form: "saga",
         prompt:
-          "Placing an order touches inventory, payment and shipping. Write the saga and its compensations.",
+          "Placing an order touches inventory, payment and shipping, each a service with its own database. Say why one transaction will not do, then write the saga and its compensations.",
         judgeLooksFor: [
           "Steps in an order that puts the irreversible step last, such as reserve stock, charge, then ship.",
           "A compensation for each step that can need one: release the stock, refund the charge.",
-          "The point that no one transaction spans the three services.",
-          "Compensations as new actions that are retried until they succeed and are safe to repeat.",
-          "A reasoned choice between an orchestrator and events.",
+          "Why one transaction will not do: it ends at the edge of one database, and there are three.",
+          "A compensation that fails is tried again until it succeeds, and repeating it does no harm.",
+          "A choice between an orchestrator and events with a reason, and progress that survives a crash of whatever runs the saga.",
+          "A customer who is told that the order went through or, when a step fails, that it did not and what happens to their money.",
         ],
       },
       {
         id: "price-tracker",
         form: "design",
         prompt:
-          "Design a price tracker that checks a million products every hour and alerts users when a price drops.",
+          "Design a price tracker that checks a million products every hour and alerts users when a price drops. Work out the checks a second, and say how you spread them without overloading the shops' sites, what happens when a check fails, how you spot a drop, and how a user gets one alert for it even if a check runs twice.",
         judgeLooksFor: [
           "The rate: a million checks an hour is about 280 a second, spread across the hour.",
-          "A scheduler that enqueues check jobs, and workers that scale on queue depth.",
-          "Retries with backoff for failed fetches, a dead-letter queue, and politeness limits per site.",
-          "Idempotent alerts, so a rerun of a check does not alert twice.",
-          "A comparison against the last stored price, and alerts sent through a separate queue.",
+          "Something that enqueues the checks, such as a scheduler, and separate workers that run them, with enough workers to keep up.",
+          "A limit on how fast each shop's site is called.",
+          "A failed check tried again after a growing wait, a limited number of times, and then put aside, such as in a dead-letter queue.",
+          "A drop found by comparing the new price with the last one stored.",
+          "One alert per user and drop, such as by recording each alert under a unique key before it is sent.",
         ],
       },
       {
         id: "job-scheduler",
         form: "design",
-        prompt: "Design a job scheduler that runs tasks at a set time, with retries.",
+        prompt:
+          "Design a job scheduler that runs tasks at a set time, with retries. Say how you find the tasks that are due, how you keep two machines from taking the same task, what happens when a task fails or a machine crashes, and what you promise about how many times a task runs.",
         judgeLooksFor: [
           "Tasks stored with their due time, and an index or time buckets to find the ones due.",
           "A dispatcher that moves due tasks onto a queue, without two dispatchers taking the same task.",
-          "Workers with retries, backoff, a limit and a dead-letter queue.",
-          "Tasks treated as at-least-once, so each must be idempotent.",
+          "A failed task tried again after a growing wait, up to a limit, and then put aside, such as in a dead-letter queue.",
+          "A promise that a due task runs at least once, so a task must be safe to run twice.",
           "Recovery when a worker or the dispatcher crashes, so no due task is lost.",
         ],
       },
@@ -2523,7 +2495,7 @@ export default {
         id: "coding-platform",
         form: "design",
         prompt:
-          "Design a coding practice platform where users submit solutions that are run against hidden tests and scored.",
+          "Design a coding practice platform where users submit solutions that are run against hidden tests and scored. Say how you run code you cannot trust, what happens when a run is lost or happens twice, and how you cope with the peak of a contest, with an estimate of how long a submission then waits.",
         judgeLooksFor: [
           "Requirements: users can read a problem, submit a solution and see its result, with numbers such as submissions at a contest peak and how soon a result must appear.",
           "Entities and API: problems with their tests, and submissions with a status, with a submit call that returns a submission ID at once and a way to get the result.",
@@ -2531,7 +2503,7 @@ export default {
           "Untrusted code run in isolation, such as a container or microVM, with limits on time and memory and no network access.",
           "The submission as numbered steps, from the request to a stored verdict that the user sees by polling or a push.",
           "A worker crash or a job delivered twice handled, such as by a retry after a timeout and a verdict stored once per submission.",
-          "A plan for a burst of submissions, such as workers added by queue length, with the wait estimated or bounded.",
+          "A plan for the peak of a contest, such as workers added by queue length, with an estimate of the wait.",
         ],
         link: {
           title: "Design a Coding Platform Like LeetCode",
@@ -2542,7 +2514,7 @@ export default {
         id: "video-platform",
         form: "design",
         prompt:
-          "Design a video platform where creators upload videos that are processed and then streamed to viewers.",
+          "Design a video platform where creators upload videos that are processed and then streamed to viewers. Say how a large upload survives a dropped connection, what processing produces and how the creator follows it, how playback copes with fast and slow connections, and what happens when a processing step fails or runs twice.",
         judgeLooksFor: [
           "Requirements: creators can upload a video and viewers can watch it, with numbers such as uploads a day, video size, views, or how soon playback starts.",
           "Entities and API: video metadata with a status, kept apart from the bytes, with endpoints to start an upload and to get what a player needs to play the video.",

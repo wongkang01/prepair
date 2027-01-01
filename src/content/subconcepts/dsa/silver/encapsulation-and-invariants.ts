@@ -40,7 +40,7 @@ export default {
       },
       {
         kind: "text",
-        text: "A property makes methods look like an attribute. Reading `b.nights` runs the method marked `@property`, and `b.nights = 3` runs the one marked `@nights.setter`, which can check the value before storing it. A property with no setter is read-only. `raise ValueError(...)` stops a method at once with an error, and nothing after it runs; DSA-S3.2 covers errors in full.",
+        text: "A property makes methods look like an attribute. Reading `b.nights` runs the method marked `@property`, and `b.nights = 3` runs the one marked `@nights.setter`, which can check the value before storing it. A property with no setter is read-only. `raise ValueError(...)` stops a method at once with an error, and nothing after it runs; the Exceptions topic covers errors in full.",
       },
       {
         kind: "code",
@@ -84,9 +84,9 @@ export default {
         statement:
           "State a representation invariant for a class and name the methods that must preserve it.",
         opening:
-          '"A car park object keeps the number of `spaces`, a count `parked`, and a list `plates` of the cars inside. State its invariant, and say which methods must keep it."',
+          '"A car park object keeps the number of `spaces`, a count `parked`, and a list `plates` of the cars inside. Its methods are `__init__`, `arrive(plate)`, `leave(plate)` and `is_full()`. State its invariant, and say what each method has to do with it."',
         level4:
-          '"The invariant is `0 <= parked <= spaces`, `parked == len(plates)`, and no plate appears twice. `__init__` must make it true, and every method that changes `parked` or `plates`, here `arrive` and `leave`, must leave it true when it returns. A method may assume it on entry, so `leave` need not check that `parked` is non-negative before it starts. The edge cases are a full car park, where `arrive` must refuse and change nothing, and a plate that is not inside, where `leave` must not touch the count. Each check is a few steps, apart from the duplicate test, which scans up to `spaces` plates; a set of plates makes that one step. Better still, I would drop `parked` and compute it as `len(plates)`, which removes one clause of the invariant altogether."',
+          '"The invariant is `0 <= parked <= spaces`, `parked == len(plates)`, and no plate appears twice. `__init__` must make it true, and every method that changes `parked` or `plates`, here `arrive` and `leave`, must leave it true when it returns. `is_full` only reads, so it cannot break it, and its answer is right only while the invariant holds. A method may assume it on entry, so `leave` need not check that `parked` is non-negative before it starts. The edge cases are a full car park, where `arrive` must refuse and change nothing, and a plate that is not inside, where `leave` must not touch the count. Each check is a few steps, apart from the duplicate test, which scans up to `spaces` plates; a set of plates makes that one step. Better still, I would drop `parked` and compute it as `len(plates)`, which removes one clause of the invariant altogether."',
         belowLevel4:
           'The player states the invariant as a type ("`parked` is an int") with no relation between attributes, or names only `__init__` as the place to keep it.',
         followUps: [
@@ -144,7 +144,7 @@ export default {
     {
       id: "first-broken-call",
       type: "trace",
-      title: "Which call breaks the shelf",
+      title: "A shelf with a count",
       subskills: ["state-invariant"],
       prompt: [
         "The invariant of `Shelf` is the condition that `ok` tests: `count` is never negative, equals the number of items, and never exceeds `capacity`.",
@@ -190,19 +190,19 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `s.count` and `s.items` after line 29?",
-          answer: "1 and `['jam']`: `take` removed the last item, tea.",
-          check: {
-            kind: "value",
-            expr: "(s.count, s.items)",
-            expected: "(1, ['jam'])",
-            at: { line: 30 },
-          },
+          question: "What is `s.count` after line 29?",
+          answer: "1: two items were put and one was taken.",
+          check: { kind: "value", expr: "s.count", expected: "1", at: { line: 30 } },
         },
         {
-          question: "Is the invariant true just before line 32 runs?",
+          question: "What is `s.items` after line 29?",
+          answer: "`['jam']`: `take` removed the last item, tea.",
+          check: { kind: "value", expr: "s.items", expected: "['jam']", at: { line: 30 } },
+        },
+        {
+          question: "Is the invariant true after line 30?",
           answer: "Yes: 2 items, a count of 2 and a capacity of 3.",
-          check: { kind: "value", expr: "ok(s)", expected: "True", at: { line: 32 } },
+          check: { kind: "value", expr: "ok(s)", expected: "True", at: { line: 31 } },
         },
         {
           question: "Which line makes the first call that breaks the invariant? Give its number.",
@@ -210,15 +210,16 @@ export default {
             "Line 32, `s.shrink(1)`. It sets the capacity to 1 while the shelf holds 2 items.",
           check: {
             kind: "value",
-            expr: "ok(s)",
-            expected: "False",
-            accept: ["'s.shrink(1)'", "'shrink(1)'", "'shrink'", "32"],
+            expr: "None if ok(s) else 32",
+            expected: "32",
+            accept: ["'s.shrink(1)'", "'shrink(1)'", "'shrink'"],
             at: { line: 32, moment: "after" },
           },
         },
         {
-          question: '`put("salt")` finds no room. What is `count` afterwards?',
-          answer: "It still adds one, so `count` becomes 3 while the shelf holds 2 items.",
+          question: "What is `s.count` after line 34?",
+          answer:
+            "3. The shelf has no room for the salt, but `put` still adds one to `count`, while the shelf holds 2 items.",
           check: { kind: "value", expr: "s.count", expected: "3" },
         },
         {
@@ -239,7 +240,7 @@ export default {
           question:
             "Assume no shelf is created with a negative capacity. Which methods must change so that no call can break the invariant, and how?",
           answer:
-            "`shrink` must refuse a capacity below the number of items, and `put` must add to `count` only when it stores the item.",
+            "`put` must add to `count` only when it stores the item. `shrink` must refuse a capacity below the number of items, or take items off until they fit.",
           check: { kind: "judged" },
         },
       ],
@@ -247,9 +248,11 @@ export default {
     {
       id: "silent-dimmer",
       type: "predict",
-      title: "A setter that ignores bad values",
+      title: "A Dimmer and its level",
       subskills: ["validating-setter", "underscore"],
-      prompt: ["Give the output without running the code."],
+      prompt: [
+        "Give the output without running the code. If the program stops with an error, give what was printed before it and the error's type.",
+      ],
       program: py`
         class Dimmer:
             def __init__(self, level):
@@ -295,7 +298,7 @@ export default {
     {
       id: "raising-price",
       type: "predict",
-      title: "A setter that raises",
+      title: "A Ticket and its price",
       subskills: ["validating-setter"],
       prompt: [
         "Give the output without running the code. If the program stops with an error, give what was printed before it and the error's type.",
@@ -339,7 +342,7 @@ export default {
     {
       id: "read-only-total",
       type: "predict",
-      title: "A read-only total over a shared list",
+      title: "An Order and its total",
       subskills: ["interface", "underscore"],
       prompt: [
         "Give the output without running the code. If the program stops with an error, give what was printed before it and the error's type.",
@@ -410,7 +413,7 @@ export default {
     {
       id: "two-phonebooks",
       type: "trace",
-      title: "One interface, two implementations",
+      title: "Two phone books",
       subskills: ["interface"],
       prompt: [
         "Trace the program by hand and answer each question.",
@@ -467,7 +470,7 @@ export default {
         {
           question: "What is the list book's `_pairs` when `run` returns?",
           answer:
-            "`[('ola', '555-03'), ('raj', '555-02')]`: the second `add` for ola replaced her pair in place.",
+            "`[('ola', '555-03'), ('raj', '555-02')]`: the second `add` for ola replaced the first pair in place.",
           check: {
             kind: "value",
             expr: "book._pairs",
@@ -501,9 +504,9 @@ export default {
         },
         {
           question:
-            "For a book of n names, how many comparisons can one `number_for` make in each class?",
+            "As the number of names n grows, how does the average work of one `number_for` call change in each class?",
           answer:
-            "Up to n in `ListBook`, which may read every pair; one dictionary lookup in `DictBook`, whatever n is.",
+            "In `ListBook` it grows in step with n, because the loop may read every pair. In `DictBook` it stays the same: one dictionary lookup, whatever n is.",
           check: { kind: "judged" },
         },
       ],
@@ -511,140 +514,187 @@ export default {
     {
       id: "thermostat",
       type: "implement",
-      title: "Thermostat.target from 5 to 30",
+      title: "Bike.gear",
       subskills: ["validating-setter"],
       prompt: [
-        "`Thermostat(target)` holds a target temperature in degrees, which must always be from 5 to 30, inclusive.",
-        "Write the `target` property. Reading `t.target` gives the target. Setting it to a value outside the range raises `ValueError` and leaves the old target in place, and `Thermostat(4)` must raise too.",
+        "`Bike(gears, gear)` is a bike that has `gears` gears and stands in gear `gear`. A gear is a whole number from 1 up to the number of gears that bike has, both included.",
+        "Write the `gear` property. Reading `b.gear` gives the gear the bike is in. Setting it to a number outside the range raises `ValueError` and leaves the bike in the gear it was in. `Bike(21, 22)` must raise too.",
         '`raise ValueError("...")` stops the method at once with an error, and nothing after it runs.',
       ],
       starter: py`
-        class Thermostat:
-            def __init__(self, target):
-                self.target = target
+        class Bike:
+            def __init__(self, gears, gear):
+                self.gears = gears
+                self.gear = gear
 
             @property
-            def target(self):
+            def gear(self):
                 pass
 
-            @target.setter
-            def target(self, value):
+            @gear.setter
+            def gear(self, value):
                 pass
       `,
       tests: [
-        { call: "Thermostat(20).target", expected: "20" },
-        { setup: "t = Thermostat(20)\nt.target = 30", call: "t.target", expected: "30" },
-        { setup: "t = Thermostat(20)\nt.target = 5", call: "t.target", expected: "5" },
-        { setup: "t = Thermostat(20)", call: 'setattr(t, "target", 31)', raises: "ValueError" },
-        { setup: "t = Thermostat(20)", call: 'setattr(t, "target", 4.5)', raises: "ValueError" },
-        { call: "Thermostat(4)", raises: "ValueError" },
+        { call: "Bike(21, 13).gear", expected: "13" },
+        { setup: "b = Bike(21, 13)\nb.gear = 21", call: "b.gear", expected: "21" },
+        { setup: "b = Bike(21, 13)\nb.gear = 1", call: "b.gear", expected: "1" },
+        { setup: "b = Bike(21, 13)", call: 'setattr(b, "gear", 22)', raises: "ValueError" },
+        { setup: "b = Bike(21, 13)", call: 'setattr(b, "gear", 0)', raises: "ValueError" },
+        { call: "Bike(21, 22)", raises: "ValueError" },
+        { setup: "b = Bike(18, 13)", call: 'setattr(b, "gear", 19)', raises: "ValueError" },
+        { setup: "b = Bike(27, 13)\nb.gear = 26", call: "b.gear", expected: "26" },
         {
-          setup: "t = Thermostat(20)\ntry:\n    t.target = 31\nexcept ValueError:\n    pass",
-          call: "t.target",
-          expected: "20",
+          setup: "b = Bike(21, 13)\ntry:\n    b.gear = 22\nexcept ValueError:\n    pass",
+          call: "b.gear",
+          expected: "13",
         },
       ],
       reference: py`
-        class Thermostat:
-            def __init__(self, target):
-                self.target = target
+        class Bike:
+            def __init__(self, gears, gear):
+                self.gears = gears
+                self.gear = gear
 
             @property
-            def target(self):
-                return self._target
+            def gear(self):
+                return self._gear
 
-            @target.setter
-            def target(self, value):
-                if value < 5 or value > 30:
-                    raise ValueError("target must be from 5 to 30")
-                self._target = value
+            @gear.setter
+            def gear(self, value):
+                if value < 1 or value > self.gears:
+                    raise ValueError("gear must be from 1 to " + str(self.gears))
+                self._gear = value
       `,
       alsoAccepted: [
         py`
-          class Thermostat:
-              def __init__(self, target):
-                  self.target = target
+          class Bike:
+              def __init__(self, gears, gear):
+                  self.gears = gears
+                  self.gear = gear
 
               @property
-              def target(self):
-                  return self._target
+              def gear(self):
+                  return self._gear
 
-              @target.setter
-              def target(self, value):
-                  if not 5 <= value <= 30:
-                      raise ValueError(str(value) + " is out of range")
-                  self._target = value
+              @gear.setter
+              def gear(self, value):
+                  if not 1 <= value <= self.gears:
+                      raise ValueError(str(value) + " is not a gear of this bike")
+                  self._gear = value
         `,
       ],
       wrong: [
         {
-          why: "Uses `<` at both ends, so the allowed limits 5 and 30 are refused.",
+          why: "Leaves out both ends of the range, so gear 1 and the top gear are refused.",
           code: py`
-            class Thermostat:
-                def __init__(self, target):
-                    self.target = target
+            class Bike:
+                def __init__(self, gears, gear):
+                    self.gears = gears
+                    self.gear = gear
 
                 @property
-                def target(self):
-                    return self._target
+                def gear(self):
+                    return self._gear
 
-                @target.setter
-                def target(self, value):
-                    if not 5 < value < 30:
-                        raise ValueError("out of range")
-                    self._target = value
+                @gear.setter
+                def gear(self, value):
+                    if not 1 < value < self.gears:
+                        raise ValueError("no such gear")
+                    self._gear = value
           `,
         },
         {
-          why: "Stores into `_target` in `__init__`, so the constructor skips the check and `Thermostat(4)` is accepted.",
+          why: "Stores into `_gear` in `__init__`, so the constructor skips the check and `Bike(21, 22)` is accepted.",
           code: py`
-            class Thermostat:
-                def __init__(self, target):
-                    self._target = target
+            class Bike:
+                def __init__(self, gears, gear):
+                    self.gears = gears
+                    self._gear = gear
 
                 @property
-                def target(self):
-                    return self._target
+                def gear(self):
+                    return self._gear
 
-                @target.setter
-                def target(self, value):
-                    if not 5 <= value <= 30:
-                        raise ValueError("out of range")
-                    self._target = value
+                @gear.setter
+                def gear(self, value):
+                    if value < 1 or value > self.gears:
+                        raise ValueError("no such gear")
+                    self._gear = value
           `,
         },
         {
-          why: "Stores the value before checking it, so a refused value replaces the old target.",
+          why: "Stores the value before checking it, so a refused value replaces the old gear.",
           code: py`
-            class Thermostat:
-                def __init__(self, target):
-                    self.target = target
+            class Bike:
+                def __init__(self, gears, gear):
+                    self.gears = gears
+                    self.gear = gear
 
                 @property
-                def target(self):
-                    return self._target
+                def gear(self):
+                    return self._gear
 
-                @target.setter
-                def target(self, value):
-                    self._target = value
-                    if not 5 <= value <= 30:
-                        raise ValueError("out of range")
+                @gear.setter
+                def gear(self, value):
+                    self._gear = value
+                    if value < 1 or value > self.gears:
+                        raise ValueError("no such gear")
           `,
         },
         {
-          why: "Clamps a bad value into the range instead of raising, so the caller never learns of the mistake.",
+          why: "Moves a bad value to the nearest gear instead of raising, so the caller never learns of the mistake.",
           code: py`
-            class Thermostat:
-                def __init__(self, target):
-                    self.target = target
+            class Bike:
+                def __init__(self, gears, gear):
+                    self.gears = gears
+                    self.gear = gear
 
                 @property
-                def target(self):
-                    return self._target
+                def gear(self):
+                    return self._gear
 
-                @target.setter
-                def target(self, value):
-                    self._target = min(30, max(5, value))
+                @gear.setter
+                def gear(self, value):
+                    self._gear = min(self.gears, max(1, value))
+          `,
+        },
+        {
+          why: "Checks the top of the range only, so gear 0 is accepted.",
+          code: py`
+            class Bike:
+                def __init__(self, gears, gear):
+                    self.gears = gears
+                    self.gear = gear
+
+                @property
+                def gear(self):
+                    return self._gear
+
+                @gear.setter
+                def gear(self, value):
+                    if value > self.gears:
+                        raise ValueError("no such gear")
+                    self._gear = value
+          `,
+        },
+        {
+          why: "Uses 21 as the top gear for every bike, so an 18-gear bike can be set to gear 19.",
+          code: py`
+            class Bike:
+                def __init__(self, gears, gear):
+                    self.gears = gears
+                    self.gear = gear
+
+                @property
+                def gear(self):
+                    return self._gear
+
+                @gear.setter
+                def gear(self, value):
+                    if value < 1 or value > 21:
+                        raise ValueError("no such gear")
+                    self._gear = value
           `,
         },
       ],

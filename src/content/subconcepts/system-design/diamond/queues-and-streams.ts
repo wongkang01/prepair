@@ -190,7 +190,7 @@ export default {
     subskills: [
       {
         id: "decouple",
-        title: "Accept, then do",
+        title: "Work behind a queue",
         statement: "Use a queue to separate accepting work from doing it.",
         opening:
           '"A tax app\'s submit button calls a government gateway that can take 55 seconds to answer. What do you change?"',
@@ -244,6 +244,12 @@ export default {
           "\"The partition key is the game ID. Every move of one game hashes to the same partition, and a partition is read in order by one consumer in the group, so a game's moves are applied in order, while different games spread over all the partitions. To scale, I add consumers to the group, and the partitions are shared out among them. The partition count is the ceiling: with 24 partitions, a 25th consumer sits idle, so I pick the count for the peak I expect. Order across games is not kept, and the design does not need it. The edge case is a hot key: a game streamed to millions might get far more events, but moves are rare per game, so the game ID spreads well here. A random key is the alternative I reject: even load, but one game's moves land in different partitions and can be applied out of order.\"",
         belowLevel4:
           "The player picks a key that splits one entity across partitions, or adds consumers beyond the partition count and expects more throughput.",
+        followUps: [
+          {
+            when: "The player adds consumers without naming a limit.",
+            ask: '"The moves are in 24 partitions, and you now run 36 consumers in the group. How many of them do any work, and why?"',
+          },
+        ],
       },
       {
         id: "backpressure",
@@ -267,86 +273,80 @@ export default {
       subskills: ["ack-retry-dlq", "at-least-once"],
       prompt: [
         "A photo printing shop queues one message per order. When a worker receives a message, the queue hides it for 30 s. If the worker acknowledges it within that time, the queue deletes it; otherwise it becomes visible again. Each order takes a worker 20 s.",
-        "Follow message `order 5521`, the only message in the queue. For each event, say whether the message is visible afterwards, its receive count, and the state.",
+        "Follow message `order 5521`, the only message in the queue. For each event, say whether the message is visible afterwards, its receive count, and what happens to it next, with the time where you can work one out.",
       ],
       table: {
         promptLabel: "Event",
         columns: [
           { id: "visible", label: "Visible afterwards", marking: "choice", options: ["Yes", "No"] },
           { id: "count", label: "Receive count", marking: "exact" },
-          { id: "state", label: "State", marking: "judged" },
+          { id: "next", label: "What happens to it next", marking: "judged" },
         ],
         rows: [
           {
             prompt: "At 0 s the shop's API sends the message.",
-            cells: { visible: "Yes", count: "0", state: "It waits for a worker." },
+            cells: { visible: "Yes", count: "0", next: "The next worker to ask receives it." },
             calc: { count: "0" },
           },
           {
             prompt: "At 2 s worker A receives it.",
-            cells: { visible: "No", count: "1", state: "Hidden until 32 s while A works." },
-            calc: { count: "0 + 1", state: "2 + 30" },
-          },
-          {
-            prompt: "At 14 s worker A crashes, halfway through the order.",
             cells: {
               visible: "No",
               count: "1",
-              state: "Nothing tells the queue. The message stays hidden until 32 s.",
+              next: "It becomes visible again at 32 s, unless A acknowledges it first.",
             },
-            calc: { count: "0 + 1", state: "2 + 30" },
+            calc: { count: "0 + 1", next: "2 + 30" },
+          },
+          {
+            prompt: "At 14 s worker A crashes, halfway through the order.",
+            cells: { visible: "No", count: "1", next: "It becomes visible again at 32 s." },
+            calc: { count: "0 + 1", next: "2 + 30" },
           },
           {
             prompt: "At 20 s worker B asks for a message.",
             cells: {
               visible: "No",
               count: "1",
-              state: "B gets nothing, because the only message is still hidden.",
+              next: "B gets nothing. The message becomes visible again at 32 s.",
             },
+            calc: { count: "0 + 1", next: "2 + 30" },
+          },
+          {
+            prompt: "At 32.5 s no worker has asked again yet.",
+            cells: { visible: "Yes", count: "1", next: "The next worker to ask receives it." },
             calc: { count: "0 + 1" },
           },
           {
-            prompt: "At 32 s the hiding period ends.",
-            cells: {
-              visible: "Yes",
-              count: "1",
-              state: "The message is visible again, exactly as A received it.",
-            },
-            calc: { count: "0 + 1" },
-          },
-          {
-            prompt: "At 33 s worker B receives it.",
+            prompt: "At 33 s worker B asks again.",
             cells: {
               visible: "No",
               count: "2",
-              state:
-                "Hidden until 63 s. B starts the order from the beginning, so the half A did is done again.",
+              next: "B has received it. It becomes visible again at 63 s, unless B acknowledges it first.",
             },
-            calc: { count: "1 + 1", state: "33 + 30" },
+            calc: { count: "1 + 1", next: "2 + 30 + 1 + 30" },
           },
           {
-            prompt: "At 53 s worker B finishes and acknowledges.",
-            cells: {
-              visible: "No",
-              count: "2",
-              state:
-                "The queue deletes the message. The order was worked on twice, so the work must be safe to repeat.",
-            },
+            prompt: "At 53 s worker B finishes the order and acknowledges the message.",
+            cells: { visible: "No", count: "2", next: "Nothing: the queue has deleted it." },
             calc: { count: "1 + 1" },
           },
           {
             prompt:
-              "Suppose instead that B's order takes 40 s, so it is still working at 63 s. What happens at 63 s?",
+              "Suppose instead that B's order takes 40 s, so B is still working when its hiding period ends.",
             cells: {
               visible: "Yes",
               count: "2",
-              state:
-                "The hiding period ends while B is still working, so another worker can take the same order at the same time. The hiding period must be longer than the slowest job.",
+              next: "Another worker can receive it and work on the same order at the same time as B.",
             },
             calc: { count: "1 + 1" },
           },
         ],
       },
+      markingNotes: [
+        "A crashed worker tells the queue nothing. The message comes back because no acknowledgement arrived in time.",
+        "Worker B does the whole order again, including the half A had finished, so an order must be safe to work on twice.",
+        "The hiding period has to be longer than the slowest job, or a message comes back while a healthy worker is still on it.",
+      ],
     },
     {
       id: "duplicate-effects",
@@ -355,13 +355,13 @@ export default {
       subskills: ["at-least-once"],
       prompt: [
         "A fitness app queues one message when a user finishes a workout. The message carries the workout's ID and end time. Before it arrives, the user has 120 points and 3 free workouts left.",
-        "Each consumer below receives the same message twice. Say whether the second delivery does harm, what the state is afterwards, and how to make the consumer safe.",
+        "Each consumer below receives the same message twice. Say whether the second delivery does harm, what the state is after both deliveries, and how to make the consumer safe. Where it is safe already, write that no fix is needed.",
       ],
       table: {
         promptLabel: "Consumer",
         columns: [
           { id: "harm", label: "Harmful", marking: "choice", options: ["Yes", "No"] },
-          { id: "after", label: "Afterwards", marking: "judged" },
+          { id: "after", label: "After both deliveries", marking: "judged" },
           { id: "fix", label: "Fix", marking: "judged" },
         ],
         rows: [
@@ -369,17 +369,17 @@ export default {
             prompt: "Adds 50 points with `points = points + 50`.",
             cells: {
               harm: "Yes",
-              after: "220 points instead of 170.",
+              after: "220 points.",
               fix: "Record the message ID in a processed table in the same transaction as the update, and skip IDs already there.",
             },
-            calc: { after: ["120 + 50 * 2", "120 + 50"] },
+            calc: { after: "120 + 50 * 2" },
           },
           {
             prompt: "Sets `last_workout_at` to the end time in the message.",
             cells: {
               harm: "No",
-              after: "The same value, written twice.",
-              fix: "None needed: setting a value is idempotent.",
+              after: "The end time from the message.",
+              fix: "None needed.",
             },
           },
           {
@@ -391,11 +391,10 @@ export default {
             },
           },
           {
-            prompt:
-              "Inserts a row into `workouts` keyed by the workout ID from the message, skipping it on a conflict.",
+            prompt: "Deletes the row in `drafts` that has the workout ID from the message.",
             cells: {
               harm: "No",
-              after: "One row.",
+              after: "The draft is gone.",
               fix: "None needed.",
             },
           },
@@ -404,28 +403,33 @@ export default {
             cells: {
               harm: "Yes",
               after: "Two notifications.",
-              fix: "Record that it was sent, keyed by message ID, and check before sending, or pass the ID as a deduplication key if the push service takes one. A rare duplicate may still slip through a crash between the send and the record.",
+              fix: "Record each message ID once its notification is sent, and check before sending, or pass the ID as a deduplication key if the push service takes one.",
             },
           },
           {
             prompt: "Decrements `free_workouts_left` by 1.",
             cells: {
               harm: "Yes",
-              after: "1 free workout left instead of 2.",
+              after: "1 free workout left.",
               fix: "The same processed-message check as for the points.",
             },
-            calc: { after: ["3 - 2", "3 - 1"] },
+            calc: { after: "3 - 2" },
           },
           {
             prompt: "Draws a summary picture and writes it to `summaries/{workoutId}.png`.",
             cells: {
               harm: "No",
-              after: "The same object, overwritten with the same picture.",
-              fix: "None needed: the key comes from the message.",
+              after: "One picture, overwritten with the same picture.",
+              fix: "None needed.",
             },
           },
         ],
       },
+      markingNotes: [
+        "Any change that makes the second delivery do nothing is right, such as one row of points per workout ID in place of a running total.",
+        "Setting a value, deleting a row and writing to a name taken from the message all leave the same state, however often they run.",
+        "A notification can still go out twice if the worker crashes between sending it and recording it. That rare duplicate is usually accepted.",
+      ],
     },
     {
       id: "move-slow-step",
@@ -434,85 +438,82 @@ export default {
       subskills: ["decouple", "at-least-once", "ack-retry-dlq"],
       prompt: [
         "A conference site's registration request does four things in turn: validate the form (20 ms), insert the registration (10 ms), make a PDF badge (3,000 ms), and email the badge (1,500 ms). Writing a message to a queue takes 5 ms.",
-        "Move the slow work behind a queue. Fill in each setting, with a reason.",
+        "Move the slow work behind a queue. For each part of the design, say what you would do and why.",
       ],
       answer: {
-        promptLabel: "Setting",
+        promptLabel: "Part of the design",
         columns: [
-          { id: "value", label: "Value", marking: "judged" },
+          { id: "value", label: "What you would do", marking: "judged" },
           { id: "why", label: "Why", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "What stays in the request",
+            prompt: "The steps that stay in the request, in order",
             cells: {
-              value:
-                "Validate, insert the registration with badge status pending, then write the message.",
+              value: "Validate the form, insert the registration, then write the message.",
               why: "The registration must be saved before the user is told it worked. The badge can follow.",
             },
           },
           {
-            prompt: "Response time",
+            prompt: "The response time, before and after",
             cells: {
-              value: "35 ms instead of 4,530 ms.",
-              why: "The 4.5 s of badge work no longer sits in the request.",
+              value: "4,530 ms before, 35 ms after.",
+              why: "The PDF and the email no longer run inside the request.",
             },
-            calc: {
-              value: ["20 + 10 + 5", "20 + 10 + 3_000 + 1_500"],
-              why: "(3_000 + 1_500) / 1_000",
+            calc: { value: ["20 + 10 + 3_000 + 1_500", "20 + 10 + 5"] },
+          },
+          {
+            prompt: "The status code of the response, and what its body says",
+            cells: {
+              value: "201 or 202, with the registration and a note that its badge is on its way.",
+              why: "The registration exists, which 201 says. Its badge is still to be made, which 202 says.",
             },
           },
           {
-            prompt: "Response",
-            cells: {
-              value: "201 with the registration, showing the badge as on its way.",
-              why: "The registration exists now; only the badge is pending.",
-            },
-          },
-          {
-            prompt: "Message",
+            prompt: "What the message carries",
             cells: {
               value: "The registration ID.",
-              why: "Small, and the worker reads the current details from the database, so the message never carries stale data.",
+              why: "It is small, and the worker reads the current details from the database instead of an old copy.",
             },
           },
           {
-            prompt: "Worker",
+            prompt: "The worker's steps, in order, up to its acknowledgement",
+            cells: {
+              value: "Make the PDF, store it, email it, mark the badge as sent, then acknowledge.",
+              why: "It acknowledges only once the work is done and saved, so a crash means a retry, not a lost badge.",
+            },
+          },
+          {
+            prompt: "A guard against a second delivery of the message",
             cells: {
               value:
-                "Makes the PDF, stores it under `badges/{registrationId}.pdf`, emails it if the badge status is not yet sent, sets the status to sent, then acknowledges.",
-              why: "It acknowledges only once the work is saved, so a crash means a retry, not a lost badge.",
+                "Store the PDF under a name made from the registration ID, and email only a badge that is not yet marked as sent.",
+              why: "Delivery is at least once: a worker can finish the work and crash before its acknowledgement.",
             },
           },
           {
-            prompt: "Duplicates",
-            cells: {
-              value: "The fixed PDF key and the status check make a second delivery harmless.",
-              why: "Delivery is at least once.",
-            },
-          },
-          {
-            prompt: "Failures",
+            prompt: "A badge that fails every time",
             cells: {
               value:
-                "Retry with backoff up to 5 deliveries, then the dead-letter queue and an alert.",
-              why: "A broken badge must not cycle for ever, and the registration stays valid while a person looks.",
+                "After a set number of deliveries, such as 5, move its message to a dead-letter queue for a person to look at.",
+              why: "Otherwise it is retried for ever, and takes workers from the badges that can be made.",
             },
           },
           {
-            prompt: "What the user sees",
+            prompt: "An hour in which the email service is down",
             cells: {
-              value: "A confirmation at once, then the badge by email shortly after.",
-              why: "The page says the badge is on its way, and the account page shows its status.",
+              value: "Keep taking registrations, and send the waiting badges once it is back.",
+              why: "The queue holds the work, so a failure behind it does not fail the request.",
             },
           },
         ],
       },
       markingNotes: [
-        "Putting the insert behind the queue is marked down for subskill 1: the user would be told about a registration that might never be saved.",
-        "A message that carries the whole form is accepted, with a note that the worker may act on stale data.",
-        "A worker that acknowledges before emailing fails subskill 3.",
-        "A worker with no duplicate guard fails subskill 2.",
+        "The insert stays in the request. Behind the queue, the user would be told about a registration that might never be saved.",
+        "201 and 202 are both right, each with the reason that fits it.",
+        "A message that carries the whole form also works, though the worker may then act on old details.",
+        "Acknowledging before the email goes out loses the badge if the worker crashes in between.",
+        "Any small limit on deliveries is right.",
       ],
     },
     {
@@ -556,9 +557,9 @@ export default {
             prompt: "How many seconds after the presale until the backlog is gone?",
             cells: {
               answer: "600",
-              how: "It shrinks by 200 a second: 300 taken, 100 still arriving. That is 10 minutes.",
+              how: "The backlog shrinks by 200 a second: 300 taken, 100 still arriving.",
             },
-            calc: { answer: "120_000 / (300 - 100)", how: ["300 - 100", "600 / 60"] },
+            calc: { answer: "120_000 / (300 - 100)", how: ["300 - 100", "5 * 60"] },
           },
           {
             prompt: "How many workers would keep up with the presale?",
@@ -568,14 +569,14 @@ export default {
           {
             prompt:
               "If the queue could hold at most 100,000 messages, after how many seconds of the presale would it be full?",
-            cells: {
-              answer: "500",
-              how: "100,000 at 200 a second. From then on the producers must be told to slow down, or orders are refused.",
-            },
+            cells: { answer: "500", how: "100,000 messages at 200 a second." },
             calc: { answer: "100_000 / 200", how: "500 - 5 * 60" },
           },
         ],
       },
+      markingNotes: [
+        "Once a queue with a limit is full, the producers have to slow down or orders have to be refused.",
+      ],
     },
     {
       id: "partition-order",
@@ -584,8 +585,8 @@ export default {
       subskills: ["partitions"],
       prompt: [
         "A courier writes tracking events to a stream with 4 partitions, numbered 0 to 3. The producer picks the partition with `parcel number % 4`, the remainder after dividing by 4. Each partition starts empty, so its first event gets offset 0.",
-        "The consumer group `tracking` has two consumers: C1 reads partitions 0 and 1, and C2 reads partitions 2 and 3.",
-        "The events arrive in the order of the rows. For each, give its partition, its offset, the consumer that reads it, and a note.",
+        "The consumer group `tracking` has two consumers: C1 reads partitions 0 and 1, and C2 reads partitions 2 and 3. Each works at its own pace.",
+        "The events arrive in the order of the rows. For each, give its partition, its offset and the consumer that reads it. Then say whether it is sure to be processed after the earlier events of the same parcel.",
       ],
       table: {
         promptLabel: "Event",
@@ -593,90 +594,63 @@ export default {
           { id: "partition", label: "Partition", marking: "exact" },
           { id: "offset", label: "Offset", marking: "exact" },
           { id: "consumer", label: "Read by", marking: "choice", options: ["C1", "C2"] },
-          { id: "note", label: "Note", marking: "judged" },
+          {
+            id: "order",
+            label: "Order with the parcel's earlier events",
+            marking: "choice",
+            options: ["Kept", "Not kept", "No earlier event"],
+          },
         ],
         rows: [
           {
             prompt: "Parcel 41 scanned at the depot",
-            cells: {
-              partition: "1",
-              offset: "0",
-              consumer: "C1",
-              note: "The first event in partition 1.",
-            },
-            calc: { partition: "41 % 4", offset: "0", note: "41 % 4" },
+            cells: { partition: "1", offset: "0", consumer: "C1", order: "No earlier event" },
+            calc: { partition: "41 % 4", offset: "0" },
           },
           {
             prompt: "Parcel 58 scanned at the depot",
-            cells: {
-              partition: "2",
-              offset: "0",
-              consumer: "C2",
-              note: "A different parcel, in a different partition.",
-            },
+            cells: { partition: "2", offset: "0", consumer: "C2", order: "No earlier event" },
             calc: { partition: "58 % 4", offset: "0" },
           },
           {
             prompt: "Parcel 41 loaded on a van",
-            cells: {
-              partition: "1",
-              offset: "1",
-              consumer: "C1",
-              note: "Behind parcel 41's scan in the same partition, so C1 reads it second.",
-            },
+            cells: { partition: "1", offset: "1", consumer: "C1", order: "Kept" },
             calc: { partition: "41 % 4", offset: "0 + 1" },
           },
           {
             prompt: "Parcel 63 scanned at the depot",
-            cells: {
-              partition: "3",
-              offset: "0",
-              consumer: "C2",
-              note: "C2 now has two partitions with events.",
-            },
+            cells: { partition: "3", offset: "0", consumer: "C2", order: "No earlier event" },
             calc: { partition: "63 % 4", offset: "0" },
           },
           {
             prompt: "Parcel 58 loaded on a van",
-            cells: {
-              partition: "2",
-              offset: "1",
-              consumer: "C2",
-              note: "In order after parcel 58's scan.",
-            },
+            cells: { partition: "2", offset: "1", consumer: "C2", order: "Kept" },
             calc: { partition: "58 % 4", offset: "0 + 1" },
           },
           {
             prompt: "Parcel 41 delivered",
-            cells: {
-              partition: "1",
-              offset: "2",
-              consumer: "C1",
-              note: "All three of parcel 41's events are in partition 1, in the order they were written.",
-            },
+            cells: { partition: "1", offset: "2", consumer: "C1", order: "Kept" },
             calc: { partition: "41 % 4", offset: "1 + 1" },
           },
           {
             prompt:
               "Parcel 41 loaded on a van, if the producer had instead sent the events to partitions in turn, 0, 1, 2, 3, starting with the first event",
-            cells: {
-              partition: "2",
-              offset: "0",
-              consumer: "C2",
-              note: "Parcel 41's scan went to partition 0 and C1. C2 can process the loading before C1 processes the scan.",
-            },
-            calc: { partition: "(3 - 1) % 4", offset: "0", note: "(1 - 1) % 4" },
+            cells: { partition: "2", offset: "0", consumer: "C2", order: "Not kept" },
+            calc: { partition: "(3 - 1) % 4", offset: "0" },
           },
         ],
       },
+      markingNotes: [
+        "In the last row parcel 41's scan is in partition 0, read by C1, and its loading is in partition 2, read by C2, so C2 may process the loading first.",
+      ],
     },
     {
       id: "stream-behaviour",
       type: "predict",
-      title: "What a queue forgets and a stream keeps",
+      title: "A job queue and an order-event stream",
       subskills: ["queue-vs-stream", "partitions"],
       prompt: [
-        "A shop has a job queue and an order-event stream. The stream keeps events for 7 days, and within a consumer group each partition is read by exactly one consumer.",
+        "A shop has a job queue and an order-event stream. The stream keeps events for 7 days, and a consumer group shares out the partitions as evenly as it can.",
         "Answer each question, and say why.",
       ],
       table: {
@@ -708,8 +682,8 @@ export default {
             prompt:
               "A new consumer group starts today from the earliest offset of the stream. What does it read?",
             cells: {
-              answer: "Every event from the last 7 days, in order within each partition.",
-              why: "Reading does not delete events; retention does.",
+              answer: "Every event from the last 7 days.",
+              why: "Reading an event does not delete it. The end of its retention does.",
             },
           },
           {
@@ -721,7 +695,7 @@ export default {
               "Group search has read up to and including offset 1,200 of a partition whose newest event has offset 1,499. How many events is it behind?",
             cells: {
               answer: "299.",
-              why: "Offsets 1,201 to 1,499 are unread. This lag is what to watch.",
+              why: "Offsets 1,201 to 1,499 are unread.",
             },
             calc: { answer: "1_499 - 1_200", why: ["1_200 + 1", "1_499"] },
           },
@@ -745,6 +719,9 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "The number of unread events is the group's lag, and a lag that keeps growing means the group cannot keep up.",
+      ],
     },
     {
       id: "poison-message",
@@ -752,9 +729,9 @@ export default {
       title: "A corrupt invoice in the queue",
       subskills: ["ack-retry-dlq"],
       prompt: [
-        "An accounts app queues one message per invoice. The queue does not promise order, so any visible message can go to any free worker. A delivered message is hidden for 20 s. A worker that fails does not acknowledge. After a message's third failed delivery, the queue moves it to the dead-letter queue instead of making it visible again.",
-        "`invoice 9` is corrupt and fails at once on every attempt. `invoice 10`, queued just behind it, is fine and takes 3 s.",
-        "For each event, say where the message is afterwards, how many times it has been delivered, and the state.",
+        "An accounts app queues one message per invoice. The queue does not promise order, so any visible message can go to any free worker. A delivered message is hidden for 20 s, and a worker that fails does not acknowledge. When the hiding period of a message's third delivery ends without an acknowledgement, the queue moves the message to its dead-letter queue instead of making it visible.",
+        "`invoice 9` is corrupt: a worker takes it the moment it is visible, and fails at once every time. `invoice 10`, queued just behind it, is fine and takes 3 s.",
+        "For each event, say where the message it names is afterwards, how many times that message has been delivered, and why it is there.",
       ],
       table: {
         promptLabel: "Event",
@@ -766,7 +743,7 @@ export default {
             options: ["Visible", "Hidden", "Dead-letter queue", "Deleted"],
           },
           { id: "deliveries", label: "Deliveries", marking: "exact" },
-          { id: "state", label: "State", marking: "judged" },
+          { id: "why", label: "Why it is there", marking: "judged" },
         ],
         rows: [
           {
@@ -774,41 +751,43 @@ export default {
             cells: {
               where: "Hidden",
               deliveries: "1",
-              state: "Hidden until 20 s, unacknowledged.",
+              why: "It was delivered and not acknowledged, and its 20 s are not up.",
             },
-            calc: { deliveries: "1", state: "0 + 20" },
+            calc: { deliveries: "1" },
           },
           {
-            prompt: "At 1 s a worker receives `invoice 10` and acknowledges it at 4 s.",
+            prompt: "At 1 s a worker receives `invoice 10`, and at 4 s it acknowledges it.",
             cells: {
               where: "Deleted",
               deliveries: "1",
-              state:
-                "Done. In this queue, which does not promise order, a failing message ahead does not hold up the rest. A queue that keeps strict order would block here.",
+              why: "The worker acknowledged it.",
             },
             calc: { deliveries: "1" },
           },
           {
             prompt: "At 20 s a worker receives `invoice 9` and fails.",
-            cells: { where: "Hidden", deliveries: "2", state: "Hidden until 40 s." },
-            calc: { deliveries: "1 + 1", state: "20 + 20" },
+            cells: {
+              where: "Hidden",
+              deliveries: "2",
+              why: "The second delivery, not acknowledged, hides it for another 20 s.",
+            },
+            calc: { deliveries: "1 + 1" },
           },
           {
             prompt: "At 40 s a worker receives `invoice 9` and fails.",
             cells: {
               where: "Hidden",
               deliveries: "3",
-              state: "Hidden until 60 s. That was the third failure.",
+              why: "The third delivery hides it too, and it stays hidden until its 20 s are up.",
             },
-            calc: { deliveries: "2 + 1", state: "40 + 20" },
+            calc: { deliveries: "2 + 1" },
           },
           {
-            prompt: "At 60 s the hiding period ends.",
+            prompt: "At 60 s the hiding period of `invoice 9` ends.",
             cells: {
               where: "Dead-letter queue",
               deliveries: "3",
-              state:
-                "Moved aside. Workers stop spending time on it, and an alert asks a person to look.",
+              why: "Its third delivery, the last one allowed, ended without an acknowledgement.",
             },
             calc: { deliveries: "2 + 1" },
           },
@@ -818,12 +797,16 @@ export default {
             cells: {
               where: "Hidden",
               deliveries: "10",
-              state: "One every 20 s, at 0, 20 and so on up to 180, and it never stops on its own.",
+              why: "It is delivered every 20 s, and the delivery at 180 s hides it until 200 s.",
             },
-            calc: { deliveries: "200 // 20", state: ["0", "20", "180"] },
+            calc: { deliveries: "200 // 20", why: ["20", "180", "180 + 20"] },
           },
         ],
       },
+      markingNotes: [
+        "`invoice 10` is finished while `invoice 9` is still failing, because this queue does not promise order. A queue that keeps strict order would hold `invoice 10` back.",
+        "Once `invoice 9` is moved aside, no worker spends time on it, and a person can look at it.",
+      ],
     },
     {
       id: "choose-keys",
@@ -862,7 +845,7 @@ export default {
             cells: {
               key: "None, or a random key",
               order: "Nothing, and nothing needs to be.",
-              risk: "Keying by page would make the home page's partition hot for no gain.",
+              risk: "One page's views land in every partition, so its count has to be added up across the consumers.",
             },
           },
           {
@@ -884,8 +867,9 @@ export default {
         ],
       },
       markingNotes: [
-        "A key that splits one ordered entity across partitions, such as the user ID for group chats or a random key for accounts, fails the row.",
-        "For page views, keying by page is accepted if the player names the hot home page as the risk.",
+        "A key that splits one ordered thing across partitions, such as the user ID for group chats, lets its events be applied out of order.",
+        "Any real risk of the chosen key is right, and so is a low risk with the reason it is low.",
+        "Keying page views by page also works, and its risk is a hot partition for the home page.",
       ],
     },
   ],
@@ -1322,26 +1306,26 @@ export default {
         id: "preview-behind-queue",
         subskill: "decouple",
         question:
-          "An upload request also makes a video preview, which takes 4 seconds. The preview moves behind a queue. What changes for the user?",
+          "An upload request stores a clip, which takes 0.3 seconds, and then makes its preview, which takes 4 seconds. The team moves the preview behind a queue. What does a user notice?",
         options: [
           {
-            correct: true,
-            text: "The upload answers at once, and the preview appears a few seconds later",
-          },
-          {
             correct: false,
-            text: "The preview itself is now made in well under a second",
+            text: "The response takes about 0.3 seconds, and the preview appears sooner than before",
             wrongIdea: "A queue makes the work itself faster.",
           },
           {
             correct: false,
-            text: "The preview is now guaranteed to be made exactly once",
-            wrongIdea: "A queue delivers each message exactly once.",
+            text: "The response takes about 4 seconds as before, but more uploads can run at once",
+            wrongIdea: "The request has to wait for the queued work.",
+          },
+          {
+            correct: true,
+            text: "The response takes about 0.3 seconds, and the preview appears some seconds later",
           },
           {
             correct: false,
-            text: "Nothing, because the request still waits for the worker",
-            wrongIdea: "The request has to wait for the queued work.",
+            text: "The response takes about 4 seconds until uploads come in bursts, when the queue helps",
+            wrongIdea: "A queue takes work out of the request only when traffic is heavy.",
           },
         ],
       },
@@ -1372,23 +1356,28 @@ export default {
       {
         id: "what-to-assume",
         subskill: "at-least-once",
-        question: "A queue promises at-least-once delivery. What must a consumer assume?",
+        question:
+          "A queue delivers each message at least once. For each message, a worker adds a prize to a player's balance. Which worker never adds the same prize twice and never loses one?",
         options: [
           {
             correct: false,
-            text: "Each message arrives exactly once",
-            wrongIdea: "A queue delivers each message exactly once.",
-          },
-          { correct: true, text: "It may receive the same message more than once" },
-          {
-            correct: false,
-            text: "It can read any old message again later, as from a log",
-            wrongIdea: "A queue and a stream are the same thing.",
+            text: "It acknowledges the message, then adds the prize to the balance",
+            wrongIdea: "Acknowledging first makes a repeat impossible and costs nothing.",
           },
           {
             correct: false,
-            text: "Messages that arrive twice are always ones that failed the first time",
-            wrongIdea: "A duplicate means the first attempt failed.",
+            text: "It adds the prize, then records the message ID in a second transaction, and skips recorded IDs",
+            wrongIdea:
+              "Recording the ID is enough, even if a crash can fall between the two writes.",
+          },
+          {
+            correct: false,
+            text: "It adds the prize and keeps the message ID in its memory, and skips the IDs it remembers",
+            wrongIdea: "A repeat always comes back to the same running worker.",
+          },
+          {
+            correct: true,
+            text: "It adds the prize and records the message ID in one transaction, and skips recorded IDs",
           },
         ],
       },
@@ -1396,98 +1385,99 @@ export default {
         id: "referral-credit",
         subskill: "at-least-once",
         question:
-          "A consumer adds £5 credit for each referral message, with `credit = credit + 5`. A customer had £70, and one referral message was delivered three times. What is the credit now, and what should it be?",
+          "For a referral message, a worker adds £5 to a customer's credit and then acknowledges. The credit starts at £70. The first worker to get the message crashes before adding. The second adds, then crashes before acknowledging. The third finishes normally. What is the credit now?",
         options: [
-          { correct: true, text: "£85, where it should be £75" },
           {
             correct: false,
-            text: "£75, because the queue drops the extra copies",
-            wrongIdea: "A queue delivers each message exactly once.",
+            text: "£70",
+            wrongIdea: "A message whose first delivery fails is dropped.",
           },
+          { correct: false, text: "£75", wrongIdea: "Work that was never acknowledged is undone." },
+          { correct: true, text: "£80" },
           {
             correct: false,
-            text: "£80, where it should be £75",
-            wrongIdea: "A message is redelivered at most once.",
-          },
-          {
-            correct: false,
-            text: "£75, because only a stream delivers a message more than once",
-            wrongIdea: "A queue and a stream are the same thing.",
+            text: "£85",
+            wrongIdea: "Every delivery does its work, even one that crashed before it.",
           },
         ],
       },
       {
         id: "when-to-ack",
         subskill: "ack-retry-dlq",
-        question: "When should a worker acknowledge a message?",
+        question:
+          "A worker resizes an image in memory, uploads the result to storage, and then updates the image's row in the database. When should it acknowledge the message?",
         options: [
           {
             correct: false,
-            text: "As soon as it receives it, so no other worker takes it",
-            wrongIdea: "Acknowledging early is safe.",
-          },
-          { correct: true, text: "After the work is done and its result is saved" },
-          {
-            correct: false,
-            text: "Never, because the queue deletes each message once it is delivered",
-            wrongIdea: "A queue delivers each message exactly once.",
+            text: "On receipt, so that no other worker takes the same message",
+            wrongIdea:
+              "Acknowledging early is safe, because it only tells other workers to keep away.",
           },
           {
+            correct: true,
+            text: "After the row update, so that a crash at any step brings the message back",
+          },
+          {
             correct: false,
-            text: "Before and after the work, so the queue can time it",
-            wrongIdea: "An acknowledgement is a progress report.",
+            text: "After the resize, so that a slow upload does not use up the hiding time",
+            wrongIdea:
+              "Work counts as done once it is computed, even if the result is only in memory.",
+          },
+          {
+            correct: false,
+            text: "After the upload, so that a crash does not make it upload the image twice",
+            wrongIdea: "Avoiding repeated work matters more than finishing the last step.",
           },
         ],
       },
       {
         id: "dead-letter-purpose",
         subskill: "ack-retry-dlq",
-        question: "What is a dead-letter queue for?",
+        question:
+          "A team finds 65 messages in its dead-letter queue. What happened to each of them?",
         options: [
           {
+            correct: false,
+            text: "It was a second copy of a message that had already been worked on",
+            wrongIdea: "A dead-letter queue catches duplicates.",
+          },
+          {
+            correct: false,
+            text: "It was acknowledged by a worker that then failed to save the result",
+            wrongIdea: "The queue can tell when acknowledged work went wrong.",
+          },
+          {
             correct: true,
-            text: "Holding messages that failed a set number of times, so they stop using workers and can be inspected",
+            text: "It was delivered as often as allowed and was never acknowledged",
           },
           {
             correct: false,
-            text: "Processing failed messages faster on a separate set of workers",
-            wrongIdea: "A queue makes the work itself faster.",
-          },
-          {
-            correct: false,
-            text: "Keeping every message so that other teams can replay them",
-            wrongIdea: "A queue and a stream are the same thing.",
-          },
-          {
-            correct: false,
-            text: "Catching duplicates so that each message is processed exactly once",
-            wrongIdea: "A queue delivers each message exactly once.",
+            text: "It was set aside after one failure, to be retried at a slower pace",
+            wrongIdea: "A dead-letter queue is a slow lane for retries.",
           },
         ],
       },
       {
         id: "stream-difference",
         subskill: "queue-vs-stream",
-        question: "What does a stream do that a queue does not?",
+        question:
+          "A shop moves its order events from a queue to a stream with several consumer groups. A consumer reads an event and finishes with it. What happens to the event?",
         options: [
           {
             correct: false,
-            text: "Nothing: they are two names for the same thing",
-            wrongIdea: "A queue and a stream are the same thing.",
+            text: "It is deleted once every consumer group has read it",
+            wrongIdea: "A stream deletes an event when its last reader is done, as a queue does.",
           },
+          { correct: true, text: "It stays for the retention period, whoever has read it" },
           {
-            correct: true,
-            text: "Keeps events after they are read, so several groups can each read all of them",
+            correct: false,
+            text: "It is hidden from the other groups until it is acknowledged",
+            wrongIdea: "A stream hides a delivered event from everyone else, as a queue does.",
           },
           {
             correct: false,
-            text: "Delivers each event exactly once to a single consumer",
-            wrongIdea: "A queue delivers each message exactly once.",
-          },
-          {
-            correct: false,
-            text: "Makes each consumer's work faster",
-            wrongIdea: "A queue makes the work itself faster.",
+            text: "It moves to the next partition, where the next group reads it",
+            wrongIdea: "Each consumer group has a partition of its own.",
           },
         ],
       },
@@ -1495,23 +1485,23 @@ export default {
         id: "three-teams-replay",
         subskill: "queue-vs-stream",
         question:
-          'Three teams each need every "refund issued" event, and one of them wants to replay last week. Which fits?',
+          'A shop writes each "refund issued" event to three queues, one for each team that needs it. The finance team finds a bug in its worker, and wants to process last week\'s events again. What stops it?',
         options: [
           {
             correct: false,
-            text: "One queue that all three teams' workers read from",
-            wrongIdea: "A queue and a stream are the same thing.",
-          },
-          { correct: true, text: "A stream, with one consumer group per team" },
-          {
-            correct: false,
-            text: "Three queues, with each event written to all three",
-            wrongIdea: "Copying each event to a queue per team also allows a replay.",
+            text: "The other two teams' workers have already taken those events",
+            wrongIdea: "Teams with a queue each still compete for the same messages.",
           },
           {
             correct: false,
-            text: "A cache that holds the latest refund",
-            wrongIdea: "A cache can stand in for an event history.",
+            text: "The worker's position has moved past them and cannot go back",
+            wrongIdea: "A queue keeps old messages and tracks how far each reader has got.",
+          },
+          { correct: true, text: "The worker acknowledged them, so its queue no longer has them" },
+          {
+            correct: false,
+            text: "The bug sent them to the dead-letter queue, which is not read",
+            wrongIdea: "A dead-letter queue collects whatever a worker handled badly.",
           },
         ],
       },
@@ -1519,47 +1509,48 @@ export default {
         id: "idle-consumers",
         subskill: "partitions",
         question:
-          "A stream gives each partition to exactly one consumer of a group. It has 37 partitions, and one group has 42 consumers. How many of them receive nothing?",
+          "A consumer group of 42 consumers reads a stream with 37 partitions, and it is falling behind. The team adds 11 consumers to the group. How many consumers now receive events?",
         options: [
           {
             correct: false,
-            text: "0, because any consumer can take any event, as from a queue",
-            wrongIdea: "A queue and a stream are the same thing.",
-          },
-          { correct: true, text: "5" },
-          {
-            correct: false,
-            text: "37",
-            wrongIdea: "Counts the partitions instead of the spare consumers.",
+            text: "53",
+            wrongIdea: "Every added consumer takes a share of the events, as from a queue.",
           },
           {
             correct: false,
-            text: "0, because the partitions split into smaller pieces to fit",
-            wrongIdea: "Partitions divide themselves among extra consumers.",
+            text: "48",
+            wrongIdea: "Each added consumer gets a new partition of its own.",
           },
+          {
+            correct: false,
+            text: "42",
+            wrongIdea: "All the consumers were busy before, and the new ones wait as spares.",
+          },
+          { correct: true, text: "37" },
         ],
       },
       {
         id: "account-key",
         subskill: "partitions",
         question:
-          "Each loyalty card's point changes must be applied in order. Which partition key fits?",
+          "Each loyalty card's point changes must be applied in order, and cards are used in many shops. Which partition key fits?",
         options: [
-          { correct: true, text: "The card number" },
           {
             correct: false,
-            text: "A random key, for an even spread",
-            wrongIdea: "Spreading load matters more than keeping related events together.",
+            text: "The card number and the change ID",
+            wrongIdea: "Any key that contains the card number keeps that card's changes together.",
+          },
+          { correct: true, text: "The number on the card" },
+          {
+            correct: false,
+            text: "The shop the card was used in",
+            wrongIdea:
+              "A card's changes reach the stream in order, whichever partitions they land in.",
           },
           {
             correct: false,
-            text: "The type of change, such as earn or spend",
-            wrongIdea: "Any field makes a good key.",
-          },
-          {
-            correct: false,
-            text: "The time of the change, since time keeps order across partitions",
-            wrongIdea: "Order holds across partitions.",
+            text: "The time the card was used",
+            wrongIdea: "Ordering by time holds across partitions.",
           },
         ],
       },
@@ -1584,32 +1575,6 @@ export default {
             correct: false,
             text: "936,000",
             wrongIdea: "Counts every message sent, not the difference.",
-          },
-        ],
-      },
-      {
-        id: "hours-behind",
-        subskill: "backpressure",
-        question: "Producers outrun consumers for hours and nothing changes. What happens?",
-        options: [
-          {
-            correct: false,
-            text: "The queue speeds the workers up until they catch up",
-            wrongIdea: "A queue makes the work itself faster.",
-          },
-          {
-            correct: true,
-            text: "The backlog keeps growing, each new message waits longer, and in the end the queue's limit or retention is hit",
-          },
-          {
-            correct: false,
-            text: "The producers slow down on their own",
-            wrongIdea: "Backpressure happens without anyone building it.",
-          },
-          {
-            correct: false,
-            text: "Nothing, because a queue holds any backlog for ever",
-            wrongIdea: "A queue has no limit.",
           },
         ],
       },
@@ -1674,7 +1639,7 @@ export default {
           {
             id: "limit",
             label: "If it keeps failing",
-            asks: "What happens if every delivery fails.",
+            asks: "What should happen to the message if every delivery fails.",
             subskills: ["ack-retry-dlq"],
           },
         ],
@@ -1691,7 +1656,7 @@ export default {
           {
             id: "reason",
             label: "Reason",
-            asks: "The words in the need that decided it.",
+            asks: "For each, the words in the need that decided it, and what would go wrong with the other choice.",
             subskills: ["queue-vs-stream"],
           },
           {
@@ -1708,7 +1673,7 @@ export default {
           {
             id: "key",
             label: "Key",
-            asks: "The partition key.",
+            asks: "The partition key, and what is wrong with each key the question suggests.",
             subskills: ["partitions"],
           },
           {
@@ -1726,7 +1691,7 @@ export default {
           {
             id: "risk",
             label: "Risk",
-            asks: "Where the key could make one partition hot, and what you would do.",
+            asks: "Whether your key could make one partition hot, and why.",
             subskills: ["partitions"],
           },
         ],
@@ -1737,48 +1702,54 @@ export default {
         id: "thumbnails",
         form: "async-step",
         prompt:
-          "Move thumbnail generation out of the upload request and describe what the user sees.",
+          "A photo app's upload request stores the photo, then makes three sizes of thumbnail, which takes 6 seconds, and only then answers. The user's album opens as soon as the upload returns. Move the thumbnails out of the upload request, and describe what the user sees right after the upload, once the thumbnails exist, and when one photo's thumbnails can never be made.",
         judgeLooksFor: [
           "The upload request stores the photo and its row, writes a message, and answers at once.",
-          "A message with the photo ID, and a worker that writes thumbnails under fixed keys.",
-          "Acknowledgement only after the thumbnails are saved, with retries and a dead-letter queue.",
-          "Why a repeated delivery is harmless.",
-          "A placeholder in the app until the thumbnail exists, then the real one by polling or a push.",
+          "A message with the photo ID.",
+          "A worker that makes and stores the thumbnails, and acknowledges only after they are saved.",
+          "Retries up to a limit and then a dead-letter queue, with a repeat made harmless, such as by writing each size under a fixed name.",
+          "A placeholder or the full photo in the album at first, then the thumbnail, which the app learns about by polling or a push.",
+          "For a photo whose thumbnails never work, something lasting in their place, such as the photo scaled down or a plain icon, with the upload still safe.",
         ],
       },
       {
         id: "worker-crash",
         form: "failure-trace",
-        prompt: "A worker crashes halfway through a message. Trace what happens to the message.",
+        prompt:
+          "A travel app queues one message per trip. For each message a worker books the flight with one call to an airline, books the hotel with a second call, marks the trip as booked, and acknowledges. The job takes 45 s, and the queue hides a delivered message for 90 s. A worker receives a message at 0 s and crashes at 25 s, after the flight and before the hotel. A second worker is free the whole time. Trace what happens to the message.",
         judgeLooksFor: [
-          "The message hidden on delivery and not acknowledged by the crashed worker.",
-          "The message visible again when the visibility timeout ends, with a higher delivery count.",
-          "A second worker doing the whole job again.",
-          "The half-done work repeated, so the job must be idempotent.",
-          "A dead-letter queue if the message keeps failing.",
+          "The message stays hidden after the crash, and is visible again at 90 s because nobody acknowledged it.",
+          "The second worker receives it at about 90 s, which makes the delivery count 2, and acknowledges at about 135 s, when the queue deletes it.",
+          "The flight call runs twice, because the second worker starts the job from the beginning.",
+          "What makes the second flight call harmless, such as an idempotency key made from the trip ID, or a record of each finished step that is checked first.",
+          "If every delivery fails, a limit on deliveries and then a dead-letter queue.",
         ],
       },
       {
         id: "emails-and-activity-log",
         form: "queue-or-stream",
         prompt:
-          "Choose a queue or a stream for sending emails and for an activity log read by three teams.",
+          "An app has two needs. Each receipt email must be sent by any one free worker, and the number of workers changes through the day. Each entry in an activity log must reach three teams, security, analytics and support, and each team reads at its own pace. Choose a queue or a stream for each need.",
         judgeLooksFor: [
-          "A queue for emails: each one sent once by any worker, with retries and a dead-letter queue.",
-          "A stream for the activity log: kept for a retention period, and read by all three teams.",
-          "One consumer group per team, each with its own offsets.",
-          "Replay as the reason a queue does not fit the log.",
+          "A queue for the emails, because any one worker sends each email.",
+          "A stream for the activity log, because three teams each read every entry at their own pace.",
+          "What goes wrong with a stream for the emails, such as the partition count limiting how many workers can help.",
+          "What goes wrong with a queue for the log, such as each entry reaching one team only, or a copy of every entry for each team.",
+          "One pool of workers on the queue, and one consumer group per team on the stream.",
         ],
       },
       {
         id: "ride-events",
         form: "partition-key",
         prompt:
-          "Choose the partition key for ride events so that the events of each ride stay in order.",
+          "A taxi app writes an event when a ride is requested, accepted, started and finished, and a ride can pass from one driver to another before it starts. One engineer suggests the driver ID as the partition key, and another suggests the city. Choose the partition key for ride events so that the events of each ride stay in order.",
         judgeLooksFor: [
-          "The ride ID as the key, so each ride's events share a partition.",
-          "Order kept within a ride, and not needed across rides.",
-          "Consumers added to a group up to the partition count.",
+          "The ride ID as the key, so that each ride's events share a partition.",
+          "The driver ID splits a ride: it has no driver when it is requested, and it can change driver.",
+          "The city keeps each ride together but puts a busy city's rides in one partition.",
+          "Order kept within a ride, and not needed between rides.",
+          "Consumers added to one group, up to the partition count.",
+          "Little risk of a hot partition, because one ride has only a few events.",
         ],
       },
     ],

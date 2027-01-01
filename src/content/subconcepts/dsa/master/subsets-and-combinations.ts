@@ -149,9 +149,9 @@ export default {
         statement:
           "Estimate the size of the output, and explain the exponential or factorial bound.",
         opening:
-          '"A door lock takes a four-digit code with no digit used twice. Before you write any code to list them all: how many codes are there, and what does that tell you about the running time?"',
+          '"A postal van must call at n villages, each exactly once, and you are asked to print every possible order. Before you write any code: how many orders are there for 7 villages, and how does the running time grow with n?"',
         level4:
-          '"10 choices for the first digit, then 9, 8 and 7: 5,040 codes, because order matters. If it did not, it would be 10 choose 4, which is 210. In general, all subsets of n elements: 2 to the n, since each element is in or out. All arrangements: n factorial. Combinations of size k: n choose k. Each answer takes O(n) to copy, so subsets cost O(n times 2 to the n) and arrangements O(n times n factorial). No method that lists every answer can take less time than writing them out, so exponential time is expected here. The extra space, apart from the output, is the path and the stack, O(n). For n = 20, subsets are about a million and fine; arrangements are about 2 times 10 to the 18 and are not."',
+          '"7 choices for the first village, then 6, then 5 and so on: 7 factorial, which is 5,040. For n villages it is n factorial, because every order is a different answer. Each order takes O(n) to write out, so the time is O(n times n factorial), and no method that prints them all can take less, so factorial time is expected here. Ten villages are a few million orders and fine; twenty are about 2 times 10 to the 18 and are not. If order did not matter I would be listing subsets, 2 to the n of them."',
         belowLevel4:
           "The player gives a polynomial bound, or cannot say why listing every answer cannot be faster.",
       },
@@ -179,7 +179,7 @@ export default {
                 nonlocal calls
                 calls += 1
                 if len(path) == size:
-                    out.append(path[:])
+                    out.append("+".join(path))
                     return
                 for i in range(start, len(people)):
                     path.append(people[i])
@@ -196,16 +196,21 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `path` each time line 9 runs, in order?",
-          answer:
-            '`[]`, `["ann"]`, `["ann", "bo"]`, `["ann", "cy"]`, `["ann", "di"]`, `["bo"]`, `["bo", "cy"]`, `["bo", "di"]`, `["cy"]`, `["cy", "di"]`, `["di"]`.',
+          question:
+            "Line 9 runs once at each node of the tree, and the first time `path` is empty. What is `path` the fourth time?",
+          answer: "`['ann', 'cy']`, after the empty path, `['ann']` and `['ann', 'bo']`.",
           check: {
             kind: "value",
             expr: "path",
-            expected:
-              '[[], ["ann"], ["ann", "bo"], ["ann", "cy"], ["ann", "di"], ["bo"], ["bo", "cy"], ["bo", "di"], ["cy"], ["cy", "di"], ["di"]]',
-            at: { line: 9, hit: "all" },
+            expected: '["ann", "cy"]',
+            at: { line: 9, hit: 4 },
           },
+        },
+        {
+          question: "What is `path` the ninth time line 9 runs?",
+          answer:
+            "`['cy']`. The fifth was `['ann', 'di']`, the last group with ann. Then came `['bo']`, `['bo', 'cy']` and `['bo', 'di']`.",
+          check: { kind: "value", expr: "path", expected: '["cy"]', at: { line: 9, hit: 9 } },
         },
         {
           question: 'How many calls to `backtrack` are active when `path` is `["bo", "di"]`?',
@@ -229,19 +234,23 @@ export default {
         },
         {
           question: "What is printed?",
-          answer:
-            "`[['ann', 'bo'], ['ann', 'cy'], ['ann', 'di'], ['bo', 'cy'], ['bo', 'di'], ['cy', 'di']]`, then `6 11`.",
+          answer: "`['ann+bo', 'ann+cy', 'ann+di', 'bo+cy', 'bo+di', 'cy+di']`, then `6 11`.",
           check: {
             kind: "stdout",
-            expected:
-              "[['ann', 'bo'], ['ann', 'cy'], ['ann', 'di'], ['bo', 'cy'], ['bo', 'di'], ['cy', 'di']]\n6 11\n",
+            expected: "['ann+bo', 'ann+cy', 'ann+di', 'bo+cy', 'bo+di', 'cy+di']\n6 11\n",
           },
         },
         {
           question:
-            "In the tree this search walks, what does a node stand for, what does an edge stand for, and which leaf is not an answer?",
+            "In the tree this search walks, what does a node stand for, and what does an edge stand for?",
           answer:
-            'A node is the group chosen so far. An edge adds one person who comes later in the list than the last one chosen. `["di"]` is a leaf but not an answer: nobody comes after di, so the group can never reach two.',
+            "A node is the group chosen so far. An edge adds one person who comes later in the list than the last one chosen.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "Which leaf of the tree is not an answer, and why is it a leaf?",
+          answer:
+            "`['di']`. Nobody comes after di, so there is no one left to add and the group can never reach two.",
           check: { kind: "judged" },
         },
       ],
@@ -283,26 +292,23 @@ export default {
       `,
       checkpoints: [
         {
-          question:
-            "What are `used` and `path` just after `used.remove(x)` runs for the first time?",
-          answer: '`used` is `{"kai"}` and `path` is `["kai"]`.',
+          question: "What is `used` just after `used.remove(x)` runs for the first time?",
+          answer: "`{'kai'}`: lu has just been taken out again.",
           check: {
             kind: "value",
-            expr: "(sorted(used), path)",
-            expected: '(["kai"], ["kai"])',
-            accept: ["({'kai'}, ['kai'])"],
+            expr: "used",
+            expected: '{"kai"}',
             at: { line: 17, moment: "after", hit: 1 },
           },
         },
         {
-          question: 'When `path` is `["lu"]`, which runners does the loop skip on line 12?',
-          answer: "Only `lu`.",
+          question: "At the same moment, what is `path`?",
+          answer: "`['kai']`, in step with `used`.",
           check: {
             kind: "value",
-            expr: "x",
-            expected: '["lu"]',
-            accept: ["'lu'"],
-            at: { line: 12, when: 'path == ["lu"]', hit: "all" },
+            expr: "path",
+            expected: '["kai"]',
+            at: { line: 17, moment: "after", hit: 1 },
           },
         },
         {
@@ -327,9 +333,9 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "What would go wrong if `used.remove(x)` were deleted?",
+          question: "If `used.remove(x)` were deleted, what would be printed, and why?",
           answer:
-            "A runner used in one branch would stay used, so after kai-lu no sibling could take lu or mo again, and only `kai-lu` would be recorded.",
+            "`['kai-lu', 'kai-mo']`. A runner would stay used once chosen. Under kai, lu and then mo are each taken once, and by then all three are used, so no podium can start with lu or mo.",
           check: { kind: "judged" },
         },
       ],
@@ -337,9 +343,12 @@ export default {
     {
       id: "path-without-copy",
       type: "predict",
-      title: "Recording the path itself",
+      title: "Groups of two from u, v and w",
       subskills: ["choose-unchoose"],
-      prompt: ["Give the output without running the code."],
+      prompt: [
+        "`committees(people, size)` is meant to list every group of exactly `size` people, each group once.",
+        "Give the output without running the code.",
+      ],
       program: py`
         def committees(people, size):
             out = []
@@ -377,45 +386,43 @@ export default {
     {
       id: "marks-left-behind",
       type: "predict",
-      title: "A spelling count that never unmarks",
+      title: "Routes on two small boards",
       subskills: ["grid-marking"],
       prompt: [
-        "`count_spellings(grid, word)` should count the paths that spell `word` by stepping between side-by-side cells, using each cell at most once per path. The unmark line has been left out.",
+        "`count_routes(rows, cols)` is meant to count the routes from the top-left square of a board to the bottom-right one, stepping up, down, left or right and never entering a square twice on one route.",
         "Give the output without running the code.",
       ],
       program: py`
-        def count_spellings(grid, word):
-            rows, cols = len(grid), len(grid[0])
-            on_path = set()
+        def count_routes(rows, cols):
+            board = [["."] * cols for _ in range(rows)]
 
-            def walk(r, c, i):
-                if grid[r][c] != word[i] or (r, c) in on_path:
+            def walk(r, c):
+                if not (0 <= r < rows and 0 <= c < cols) or board[r][c] == "#":
                     return 0
-                if i == len(word) - 1:
+                if (r, c) == (rows - 1, cols - 1):
                     return 1
-                on_path.add((r, c))
-                total = 0
-                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-                    if 0 <= nr < rows and 0 <= nc < cols:
-                        total += walk(nr, nc, i + 1)
+                board[r][c] = "#"
+                total = walk(r + 1, c) + walk(r - 1, c) + walk(r, c + 1) + walk(r, c - 1)
                 return total
 
-            return sum(walk(r, c, 0) for r in range(rows) for c in range(cols))
+            return walk(0, 0)
 
 
-        print(count_spellings(["NON", "ONO"], "NON"))
+        print(count_routes(2, 2), count_routes(2, 3))
       `,
-      expected: { kind: "prints", stdout: "4\n" },
+      expected: { kind: "prints", stdout: "2 2\n" },
       explanation: [
-        "Every cell a path passes through before the last letter stays in `on_path` for good, so each later search finds fewer usable cells.",
-        "With `on_path.remove((r, c))` before `return total`, the program prints 10: every N can start a path, and each one has two or three O neighbours.",
+        'A square stays `"#"` after the call that marked it has ended, so a later route cannot use it.',
+        "On the 2 by 2 board the two routes share only the start and the end, so 2 is right.",
+        "On the 2 by 3 board the search goes down first and finds two routes, one of them through (0, 1). That square is still marked when the start tries going right, so the two routes that begin that way are lost. The right count is 4.",
       ],
       followUps: [
         {
-          question: "Change line 15 so that the count is right.",
-          line: 15,
-          replacement: "on_path.remove((r, c))\nreturn total",
-          expected: { kind: "prints", stdout: "10\n" },
+          question:
+            "Change line 11, using several lines if you need them, so that the count is right for every board.",
+          line: 11,
+          replacement: 'board[r][c] = "."\nreturn total',
+          expected: { kind: "prints", stdout: "2 4\n" },
         },
       ],
     },
@@ -471,11 +478,11 @@ export default {
     {
       id: "pick-sum",
       type: "implement",
-      title: "The choose loop in pick_sum",
+      title: "The loop body of pick_sum",
       subskills: ["choose-unchoose", "start-index-and-used"],
       prompt: [
         "`pick_sum(prices, target)` takes distinct positive prices and returns every group of different prices that adds up to exactly `target`. Each group appears once; the order of the groups, and of the prices inside a group, does not matter.",
-        "Everything is written except the body of the loop. Replace `pass` with choose, explore and un-choose.",
+        "Everything is written except the body of the loop, which goes in place of `pass`.",
       ],
       starter: py`
         def pick_sum(prices, target):
@@ -484,7 +491,7 @@ export default {
 
             def backtrack(start, total):
                 if total == target:
-                    out.append(path[:])
+                    out.append(sorted(path))
                     return
                 for i in range(start, len(prices)):
                     pass
@@ -511,7 +518,7 @@ export default {
 
             def backtrack(start, total):
                 if total == target:
-                    out.append(path[:])
+                    out.append(sorted(path))
                     return
                 for i in range(start, len(prices)):
                     if total + prices[i] > target:
@@ -531,7 +538,7 @@ export default {
 
               def backtrack(start, total):
                   if total == target:
-                      out.append(path[:])
+                      out.append(sorted(path))
                       return
                   for i in range(start, len(prices)):
                       path.append(prices[i])
@@ -552,7 +559,7 @@ export default {
 
                 def backtrack(start, total):
                     if total == target:
-                        out.append(path[:])
+                        out.append(sorted(path))
                         return
                     for i in range(start, len(prices)):
                         if total + prices[i] > target:
@@ -574,7 +581,7 @@ export default {
 
                 def backtrack(start, total):
                     if total == target:
-                        out.append(path[:])
+                        out.append(sorted(path))
                         return
                     for i in range(len(prices)):
                         if prices[i] in path or total + prices[i] > target:
@@ -596,7 +603,7 @@ export default {
 
                 def backtrack(start, total):
                     if total == target:
-                        out.append(path[:])
+                        out.append(sorted(path))
                         return
                     for i in range(start, len(prices)):
                         if total + prices[i] > target:
@@ -613,11 +620,11 @@ export default {
     {
       id: "no-double-b",
       type: "implement",
-      title: "no_double_b(n) with pruning",
+      title: "no_double_b(n)",
       subskills: ["pruning"],
       prompt: [
         'Write `no_double_b(n)`, which returns a list of every string of length n made of the letters "a" and "b" in which no two "b"s are next to each other, in any order.',
-        "Cut a branch as soon as it breaks the rule, instead of building every string and filtering at the end.",
+        "One hidden test has n = 24, which takes too long if you build every string of the two letters and filter at the end.",
       ],
       starter: py`
         def no_double_b(n):
@@ -628,6 +635,7 @@ export default {
         { call: "sorted(no_double_b(3))", expected: '["aaa", "aab", "aba", "baa", "bab"]' },
         { call: "sorted(no_double_b(0))", expected: '[""]' },
         { call: "len(no_double_b(12))", expected: "377" },
+        { call: "len(no_double_b(24))", expected: "121393" },
       ],
       reference: py`
         def no_double_b(n):
@@ -666,6 +674,27 @@ export default {
         `,
       ],
       wrong: [
+        {
+          why: "Builds all 2 to the n strings and filters at the end, so n = 24 means almost 17 million of them.",
+          code: py`
+            def no_double_b(n):
+                out = []
+                path = []
+
+                def backtrack():
+                    if len(path) == n:
+                        if "bb" not in "".join(path):
+                            out.append("".join(path))
+                        return
+                    for ch in "ab":
+                        path.append(ch)
+                        backtrack()
+                        path.pop()
+
+                backtrack()
+                return out
+          `,
+        },
         {
           why: "Prunes on the first letter instead of the last one, so it removes valid strings and keeps invalid ones.",
           code: py`
@@ -714,58 +743,71 @@ export default {
     {
       id: "what-pruning-saves",
       type: "trace",
-      title: "Calls with and without the cut",
+      title: "Three spins with a limit",
       subskills: ["pruning", "output-size"],
       prompt: [
-        "`strings(n, prune)` lists the strings of a and b with no two b side by side. With `prune` False it builds every string and filters at the end; with `prune` True it cuts a branch as soon as it breaks the rule.",
+        "A spinner shows 1, 2 or 3. `spins(n, limit, prune)` lists every sequence of `n` spins whose total is at most `limit`. With `prune` False it builds every sequence and filters at the end; with `prune` True it also skips a spin that would take the total over the limit.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:algorithm",
       program: py`
-        def strings(n, prune):
+        def spins(n, limit, prune):
             out = []
             path = []
 
-            def grow():
+            def grow(total):
                 if len(path) == n:
-                    if "bb" not in "".join(path):
-                        out.append("".join(path))
+                    if total <= limit:
+                        out.append("-".join(path))
                     return
-                for ch in "ab":
-                    if prune and ch == "b" and path and path[-1] == "b":
+                for d in (1, 2, 3):
+                    if prune and total + d > limit:
                         continue
-                    path.append(ch)
-                    grow()
+                    path.append(str(d))
+                    grow(total + d)
                     path.pop()
 
-            grow()
+            grow(0)
             return out
 
 
-        print(len(strings(4, False)), len(strings(4, True)))
+        print(len(spins(3, 5, False)), len(spins(3, 5, True)))
       `,
       checkpoints: [
         {
           question: "What is printed?",
-          answer: "`8 8`: the cut changes the work, not the answer.",
-          check: { kind: "stdout", expected: "8 8\n" },
-        },
-        {
-          question: "How many calls to `grow` does the search without the cut make?",
-          answer: "31: 1 + 2 + 4 + 8 + 16, every string of length 0 to 4.",
-          check: { kind: "runs", line: 6, when: "not prune", expected: 31 },
-        },
-        {
-          question: "How many calls does the search with the cut make?",
           answer:
-            "19: 1 + 2 + 3 + 5 + 8, one for each string of length 0 to 4 that has no bb in it.",
-          check: { kind: "runs", line: 6, when: "prune", expected: 19 },
+            "`10 10`: 1, 1, 1 and the three orders each of 1, 1, 2 and 1, 1, 3 and 1, 2, 2. The cut changes the work, not the answer.",
+          check: { kind: "stdout", expected: "10 10\n" },
+        },
+        {
+          question: "How many calls to `grow` does the search with `prune` False make?",
+          answer: "40: 1 + 3 + 9 + 27, every sequence of 0 to 3 spins.",
+          check: { kind: "runs", line: 6, when: "not prune", expected: 40 },
+        },
+        {
+          question: "How many calls to `grow` does the search with `prune` True make?",
+          answer:
+            "22: 1 + 3 + 8 + 10. Of the nine pairs only 3, 3 is over 5, and only the ten answers are reached at full length.",
+          check: { kind: "runs", line: 6, when: "prune", expected: 22 },
         },
         {
           question:
-            "How do the two call counts grow with n, and what is the time of each search, counting the output?",
+            "With `prune` True the search still visits some pairs of spins that no third spin can complete. Which test would skip those too?",
           answer:
-            "Without the cut the calls are 2 to the (n + 1) minus 1, so O(n times 2 to the n). With the cut each level has as many calls as there are valid strings of that length, which grow like the Fibonacci numbers, about 1.6 to the n, so the work is O(n times the number of answers).",
+            "One that leaves room for the spins still to come, each at least 1: skip `d` when `total + d + (n - len(path) - 1)` is over the limit. Here that drops 2, 3 and 3, 2.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "With `prune` False, how does the number of calls grow with n, and why?",
+          answer:
+            "About 3 to the n. Every sequence can go on in three ways, so there are three times as many calls at each length as at the one before.",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "Could any cut bring the number of calls below the number of sequences listed? Say why.",
+          answer: "No. Each sequence listed is recorded in a call of its own.",
           check: { kind: "judged" },
         },
       ],
@@ -820,8 +862,8 @@ export default {
           },
         },
         {
-          question: "What is `on_path` once every search has finished?",
-          answer: "Empty: every cell added on entry is removed on exit.",
+          question: "How many cells are in `on_path` once every search has finished?",
+          answer: "0: every cell added on entry is removed on exit.",
           check: {
             kind: "value",
             expr: "len(on_path)",

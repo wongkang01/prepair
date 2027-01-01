@@ -163,13 +163,18 @@ export default {
           },
         },
         {
-          question: "When `i` is 5, which index leaves the window, and which value is taken away?",
-          answer: "Index 2, the value 2.",
+          question: "When `i` is 4, which index leaves the window?",
+          answer: "Index 1, which is `i - k`. The window then covers indices 2 to 4.",
+          check: { kind: "value", expr: "i - k", expected: "1", at: { line: 7, when: "i == 4" } },
+        },
+        {
+          question: "On that same turn, which value does line 7 take away from `total`?",
+          answer: "8, the value at index 1.",
           check: {
             kind: "value",
-            expr: "(i - k, visits[i - k])",
-            expected: "(2, 2)",
-            at: { line: 7, when: "i == 5" },
+            expr: "visits[i - k]",
+            expected: "8",
+            at: { line: 7, when: "i == 4" },
           },
         },
         {
@@ -218,7 +223,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 3 to the common off-by-one `range(len(s) - k)`. What is printed?",
+          question: "Line 3 becomes `for start in range(len(s) - k):`. What is printed now?",
           line: 3,
           replacement: "for start in range(len(s) - k):",
           expected: { kind: "prints", stdout: "4\n0\n0\n" },
@@ -320,7 +325,7 @@ export default {
     {
       id: "wrong-leaver",
       type: "predict",
-      title: "Removing the wrong value",
+      title: "window_totals on five numbers",
       subskills: ["indices"],
       prompt: [
         "`window_totals(nums, k)` is meant to return the total of every window of k values, in order.",
@@ -332,8 +337,8 @@ export default {
             for i in range(k):
                 total += nums[i]
             out = [total]
-            for i in range(k, len(nums)):
-                total += nums[i] - nums[i - k + 1]
+            for start in range(1, len(nums) - k + 1):
+                total += nums[start + k - 1] - nums[start]
                 out.append(total)
             return out
 
@@ -341,14 +346,14 @@ export default {
       `,
       expected: { kind: "prints", stdout: "[6, 9, 7, 13]\n" },
       explanation: [
-        "The first total, 6, is right. From then on line 7 takes away `nums[i - k + 1]`, which is still inside the new window, instead of `nums[i - k]`, which has just left.",
-        "At `i` = 2 it computes 6 + 4 - 1 instead of 6 + 4 - 5, and every later total builds on the error.",
+        "The first total, 6, is right. From then on line 7 takes away `nums[start]`, the first value inside the new window, instead of the one just before it, which has left.",
+        "When `start` is 1 it computes 6 + 4 - 1 instead of 6 + 4 - 5, and every later total builds on the error.",
       ],
       followUps: [
         {
-          question: "Change line 7 so that the totals are right.",
+          question: "Change one line so that every total is right.",
           line: 7,
-          replacement: "total += nums[i] - nums[i - k]",
+          replacement: "total += nums[start + k - 1] - nums[start - 1]",
           expected: { kind: "prints", stdout: "[6, 5, 6, 10]\n" },
         },
       ],
@@ -386,26 +391,28 @@ export default {
       `,
       checkpoints: [
         {
-          question:
-            "What are `counts` and `dupes` when the first full window is checked on line 15?",
-          answer: '`{"ada": 2, "bo": 1}` and 1: the window holds two songs by ada.',
+          question: "What is `counts` when the first full window is checked on line 15?",
+          answer: '`{"ada": 2, "bo": 1}`: the window holds two songs by ada.',
           check: {
             kind: "value",
-            expr: "(counts, dupes)",
-            expected: '({"ada": 2, "bo": 1}, 1)',
+            expr: "counts",
+            expected: '{"ada": 2, "bo": 1}',
             at: { line: 15, when: "i == 2" },
           },
         },
         {
-          question:
-            "When `i` is 4, which artist leaves, and does line 10 run? Give the artist, then yes or no.",
-          answer:
-            "bo, the song at index 1. Its count falls from 1 to 0, so line 10 does not run and `dupes` stays 0.",
+          question: "When `i` is 4, which artist leaves the window?",
+          format: "An artist",
+          answer: "bo, whose song is at index 1.",
+          check: { kind: "value", expr: "old", expected: '"bo"', at: { line: 9, when: "i == 4" } },
+        },
+        {
+          question: "Does line 10 run while `i` is 4?",
+          answer: "No: the count of bo falls from 1 to 0, so `dupes` stays as it was.",
           check: {
             kind: "value",
-            expr: "(old, counts[old] >= 1)",
-            expected: '("bo", False)',
-            accept: ["('bo', 0)"],
+            expr: "counts[old] >= 1",
+            expected: "False",
             at: { line: 9, when: "i == 4" },
           },
         },
@@ -450,7 +457,7 @@ export default {
       title: "A set as the window state",
       subskills: ["window-state"],
       prompt: [
-        "This version keeps the window as a set and counts the windows of k songs with no repeated artist. `discard` removes a value from a set if it is there.",
+        "`fresh_set(artists, k)` is meant to count the windows of k songs in a row that have no repeated artist. `discard` removes a value from a set if it is there.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -509,13 +516,13 @@ export default {
             return out
 
         data = [6, 1, 9, 4, 4, 7, 2, 8, 3, 5]
-        print(recompute(data, 4) == slide(data, 4))
+        print(max(recompute(data, 4)), min(slide(data, 4)))
       `,
       checkpoints: [
         {
           question: "What is printed?",
-          answer: "`True`",
-          check: { kind: "stdout", expected: "True\n" },
+          answer: "`24 17`: the window totals are 20, 18, 24, 17, 21, 20 and 18.",
+          check: { kind: "stdout", expected: "24 17\n" },
         },
         {
           question: "How many times does line 6 run?",
@@ -535,13 +542,20 @@ export default {
         },
         {
           question:
-            "Give the work of each function for n values and a window of k, in Big-O, and say when the gap is largest.",
+            "For n values and a window of k, give the time of `recompute` and of `slide` in Big-O.",
           answer:
-            "`recompute` does k additions for each of n - k + 1 windows, O(n k). `slide` does k, then one step per window, O(n). The gap is largest when k is about n / 2, where `recompute` is O(n squared).",
+            "`recompute` is O(n k): k additions for each of n - k + 1 windows. `slide` is O(n): k additions, then one step per window.",
           check: { kind: "judged" },
         },
         {
-          question: "For which values of k do the two functions do about the same work?",
+          question:
+            "n stays the same and only k changes. At about which k, as a fraction of n, does line 6 run most often, and why?",
+          answer:
+            "At about n / 2. Line 6 runs (n - k + 1) times k, and that product is largest when its two factors are about equal.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "For which values of k do the two functions do about the same work, and why?",
           answer:
             "When k is 1, each window is one value, and when k is close to n, there are only a few windows to compute.",
           check: { kind: "judged" },
@@ -574,17 +588,12 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `keep` and the first value of `window`?",
-          answer: "4, and 5 + 2 + 7 + 1 = 15.",
-          check: {
-            kind: "value",
-            expr: "(keep, window)",
-            expected: "(4, 15)",
-            at: { line: 5 },
-          },
+          question: "What is `window` once line 4 has run?",
+          answer: "15: `keep` is 4, and 5 + 2 + 7 + 1 is 15.",
+          check: { kind: "value", expr: "window", expected: "15", at: { line: 5 } },
         },
         {
-          question: "What is `window` after each slide?",
+          question: "What is `window` after each slide, in order?",
           answer: "13, 19 and 18.",
           check: {
             kind: "value",
@@ -609,15 +618,14 @@ export default {
           check: { kind: "stdout", expected: "19\n" },
         },
         {
-          question: "Which tracks does the returned answer cut from the ends?",
-          answer:
-            "The first track, 5, and the last two, 8 and 6. The middle stretch kept is 2, 7, 1 and 3.",
+          question: "Which tracks, by length, does the returned answer cut, and from which end?",
+          answer: "The first track, 5, from the start, and the last two, 8 and 6, from the end.",
           check: { kind: "judged" },
         },
         {
-          question: "Line 7 is changed to take away `mix[i - k]`. What goes wrong?",
+          question: "Line 7 is changed to take away `mix[i - k]`. What goes wrong, and why?",
           answer:
-            "It removes a value that is still inside the window, so every window after the first has the wrong total, as with any leaving index that is not the window length behind the entering one.",
+            "`mix[i - k]` is still inside the window: the value that leaves sits `keep` places behind the one that enters, and here `keep` is 4 and k is 3. So the totals after the first window are wrong.",
           check: { kind: "judged" },
         },
       ],

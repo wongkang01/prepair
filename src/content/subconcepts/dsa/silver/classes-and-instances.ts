@@ -91,7 +91,7 @@ export default {
         title: "__init__ and self",
         statement: "Write `__init__`, explain `self`, and create several instances.",
         opening:
-          '"A parking meter starts with a number of minutes. Walk me through what happens, line by line, when someone writes `m = Meter(25)`."',
+          '"The class `Meter` has one method: `def __init__(self, minutes): self.minutes = minutes`. Walk me through what happens, step by step, when someone writes `m = Meter(25)`."',
         level4:
           '"Python makes a new, empty Meter object, then calls `__init__` with that object as `self` and 25 as `minutes`. The line `self.minutes = minutes` stores 25 on that one object; without `self.` it would be a local name that is gone when `__init__` returns. `__init__` itself returns None, and the call hands back the new object, which `m` is bound to. A second `Meter(40)` runs the same body on a different object, so the two keep separate minutes: each instance is one object with its own attribute table, and the body of `__init__` runs once per instance. The bug I test for is per-meter state put in the class body, because then every meter shares one value; two meters and one change to the first show it at once."',
         belowLevel4:
@@ -250,6 +250,7 @@ export default {
           question:
             "When line 13 reads `self.fare` on `ana`'s first tap, is `fare` found on `ana` itself or on the class?",
           answer: "On the class `TravelCard`. No card has a `fare` attribute of its own.",
+          format: "ana, or the class",
           check: {
             kind: "value",
             expr: "'fare' in vars(self)",
@@ -269,6 +270,7 @@ export default {
         {
           question:
             "What is the call stack when line 15 runs for `ben`, outermost first? Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer:
             "The module, then `let_through` (with `self` as the gate), then `tap` (with `self` as `ben`).",
           check: {
@@ -279,21 +281,10 @@ export default {
           },
         },
         {
-          question: "Which method runs for `ana == ben`, and which card is `self` in it?",
-          answer:
-            "`TravelCard.__eq__`, with `ana`, the left operand, as `self` and `ben` as `other`.",
-          check: {
-            kind: "value",
-            expr: "(self.owner, other.owner)",
-            expected: "('ana', 'ben')",
-            accept: [
-              "('__eq__', 'ana')",
-              "('TravelCard.__eq__', 'ana')",
-              "('__eq__()', 'ana')",
-              "('TravelCard.__eq__()', 'ana')",
-            ],
-            at: { line: 23 },
-          },
+          question: "Which card is `self` inside `__eq__` for `ana == ben`?",
+          answer: "`ana`, the left operand. `ben` is `other`.",
+          format: "The owner's name",
+          check: { kind: "value", expr: "self.owner", expected: "'ana'", at: { line: 23 } },
         },
         {
           question: "How many times does line 20 run?",
@@ -302,13 +293,9 @@ export default {
           check: { kind: "runs", line: 20, expected: 2 },
         },
         {
-          question: "What are `gate.opened`, `ana.trips` and `ben.trips` at the end?",
-          answer: "3, 2 and 1. Only `ben`'s first tap was refused.",
-          check: {
-            kind: "value",
-            expr: "(gate.opened, ana.trips, ben.trips)",
-            expected: "(3, 2, 1)",
-          },
+          question: "What is `gate.opened` at the end?",
+          answer: "`3`: of the four taps, only `ben`'s first was refused.",
+          check: { kind: "value", expr: "gate.opened", expected: "3" },
         },
         {
           question: "What is printed?",
@@ -359,7 +346,7 @@ export default {
     {
       id: "shared-songs",
       type: "trace",
-      title: "A list in the class body",
+      title: "Two kinds of playlist",
       subskills: ["class-vs-instance", "init-and-self"],
       prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:multi-class",
@@ -374,7 +361,7 @@ export default {
                 self.songs.append(song)
 
 
-        class FixedPlaylist:
+        class Mixtape:
             def __init__(self, name):
                 self.name = name
                 self.songs = []
@@ -387,8 +374,8 @@ export default {
         b = Playlist("sleep")
         a.add("drums")
         b.add("rain")
-        c = FixedPlaylist("work")
-        d = FixedPlaylist("road")
+        c = Mixtape("work")
+        d = Mixtape("road")
         c.add("piano")
         b.songs = ["waves"]
         b.add("wind")
@@ -414,14 +401,9 @@ export default {
           check: { kind: "value", expr: "a.songs is b.songs", expected: "True", at: { line: 24 } },
         },
         {
-          question: "What are `c.songs` and `d.songs` after line 26?",
-          answer: "`['piano']` and `[]`. `__init__` made a new list for each instance.",
-          check: {
-            kind: "value",
-            expr: "(c.songs, d.songs)",
-            expected: "(['piano'], [])",
-            at: { line: 27 },
-          },
+          question: "What is `d.songs` after line 26?",
+          answer: "`[]`. `__init__` made a new list for each instance, so `c`'s song is not in it.",
+          check: { kind: "value", expr: "d.songs", expected: "[]", at: { line: 27 } },
         },
         {
           question: "Line 27 assigns to `b.songs`. What is `Playlist.songs` after it?",
@@ -444,7 +426,8 @@ export default {
           },
         },
         {
-          question: "How many separate list objects hold songs at the end?",
+          question:
+            "At the end, how many different list objects can be reached as `songs` from `a`, `b`, `c`, `d` and `Playlist`? Count empty lists too.",
           answer: "4: the class's list, which `a` still finds, `b`'s own list, `c`'s and `d`'s.",
           check: {
             kind: "value",
@@ -457,7 +440,7 @@ export default {
     {
       id: "robot-steps",
       type: "trace",
-      title: "Robot.step(r2, 5) and a bound method",
+      title: "Two robots take steps",
       subskills: ["method-call"],
       prompt: [
         "Trace the program by hand and answer each question.",
@@ -492,29 +475,31 @@ export default {
       `,
       checkpoints: [
         {
-          question: "During line 19, what are `self` and `n` inside `step`?",
-          answer: "`self` is `r2` and `n` is 5. `Robot.step(r2, 5)` passes the instance by hand.",
+          question: "During line 19, which robot is `self` inside `step`?",
+          answer: "`r2`. `Robot.step(r2, 5)` passes the instance by hand.",
+          format: "The robot's name",
           check: {
             kind: "value",
-            expr: "(self.name, n)",
-            expected: "('r2', 5)",
+            expr: "self.name",
+            expected: "'r2'",
             at: { line: 8, when: "n == 5" },
           },
         },
         {
-          question: "Still during line 19, which object is `self` inside `note`?",
+          question: "During line 19, which robot is `self` inside `note`?",
           answer: "`r2`. `self.note(...)` in `step` passes on the same `self`.",
+          format: "The robot's name",
           check: {
             kind: "value",
-            expr: "self is r2",
-            expected: "True",
-            accept: ["'r2'"],
+            expr: "self.name",
+            expected: "'r2'",
             at: { line: 13, when: "text == 'step 5'" },
           },
         },
         {
           question:
             "What is the call stack the first time line 13 runs, outermost first? Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer: "The module, then `step`, then `note`.",
           check: {
             kind: "value",
@@ -547,7 +532,7 @@ export default {
     {
       id: "forgot-self",
       type: "predict",
-      title: "A method with no self",
+      title: "A lamp with a toggle",
       subskills: ["method-call", "init-and-self"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -979,21 +964,16 @@ export default {
           check: { kind: "runs", line: 7, when: "'fastest' in call_stack()", expected: 3 },
         },
         {
-          question:
-            "In the first comparison `min` makes, which runner is `self` and which is `other`?",
-          answer:
-            "`self` is lou and `other` is kai: `min` asks whether the new item is less than the best so far.",
-          check: {
-            kind: "value",
-            expr: "(self.name, other.name)",
-            expected: "('lou', 'kai')",
-            at: { line: 7, hit: 1 },
-          },
+          question: "In the first comparison `min` makes, which runner is `other`?",
+          answer: "kai: `min` asks whether the new item, lou, is less than the best so far.",
+          format: "The runner's name",
+          check: { kind: "value", expr: "other.name", expected: "'kai'", at: { line: 7, hit: 1 } },
         },
         {
-          question: "lou and ned both ran 51 seconds. Which runner does `fastest` return?",
+          question: "Which runner does `fastest` return?",
           answer:
             "lou. `ned < lou` is `51 < 51`, which is False, so the first of the tied runners stays the best.",
+          format: "The runner's name",
           check: { kind: "value", expr: "best.name", expected: "'lou'" },
         },
         {
@@ -1001,11 +981,11 @@ export default {
             "`Runner` has no `__gt__`. Which runner is `self` in `__lt__` when line 21 runs?",
           answer:
             "quin. Python finds no `__gt__` for `pat > quin`, so it asks the right operand instead: `quin < pat`.",
+          format: "The runner's name",
           check: {
             kind: "value",
-            expr: "(self.name, other.name)",
-            expected: "('quin', 'pat')",
-            accept: ["'quin'"],
+            expr: "self.name",
+            expected: "'quin'",
             at: { line: 7, when: "self.name == 'quin'" },
           },
         },
@@ -1016,7 +996,8 @@ export default {
           check: { kind: "stdout", expected: "lou\n[lou, ned, max, kai]\nTrue\n" },
         },
         {
-          question: "What would `print(field[0] <= field[1])` do if it were added at the end?",
+          question:
+            "What would `print(field[0] <= field[1])` do if it were added at the end, and why?",
           answer:
             "Raise TypeError. There is no `__le__`, and the reflected method for `<=` is `__ge__`, which is missing too.",
           check: { kind: "judged" },
@@ -1032,7 +1013,7 @@ export default {
     {
       id: "tile-in-a-set",
       type: "predict",
-      title: "A set of tiles with __eq__",
+      title: "Two tiles in a set",
       subskills: ["eq-and-hash"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -1069,7 +1050,7 @@ export default {
     {
       id: "moved-seat",
       type: "trace",
-      title: "Changing a seat after it is in the set",
+      title: "Seats booked in a set",
       subskills: ["eq-and-hash"],
       prompt: [
         "Trace the program by hand and answer each question.",
@@ -1100,9 +1081,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Is `probe in booked` True on line 15, although `probe` was never added?",
-          answer: "Yes. `probe` hashes like the first seat and `__eq__` says they are equal.",
-          check: { kind: "value", expr: "probe in booked", expected: "True", at: { line: 15 } },
+          question: "What is printed?",
+          answer: "`True 2`, then `False False False`, then `3`.",
+          check: { kind: "stdout", expected: "True 2\nFalse False False\n3\n" },
         },
         {
           question: "How many times does `__hash__` run in the whole program?",
@@ -1111,37 +1092,21 @@ export default {
           check: { kind: "runs", line: 10, expected: 7 },
         },
         {
-          question: "What does line 19 print?",
-          answer: "`False False False`.",
-          check: {
-            kind: "value",
-            expr: "(Seat(8, 2) in booked, Seat(8, 1) in booked, s in booked)",
-            expected: "(False, False, False)",
-            accept: ["'False False False'"],
-            at: { line: 20 },
-          },
-        },
-        {
-          question: "Why is `s in booked` False, when `s` is in the set?",
+          question: "What does `s in booked` give on line 19, and why?",
           answer:
-            "`s` now hashes as row 8, seat 2, so the set looks in the place for that hash. `s` sits in the place for its old hash, row 8, seat 1.",
+            "False. `s` now hashes as row 8, seat 2, so the set looks in the place for that hash. `s` sits in the place for its old hash, row 8, seat 1.",
           check: { kind: "judged" },
         },
         {
-          question: "Why is `Seat(8, 1) in booked` False too?",
+          question: "What does `Seat(8, 1) in booked` give on line 19, and why?",
           answer:
-            "The set looks in the right place and finds `s`, but `__eq__` compares the current fields, 2 against 1, and says no.",
+            "False. The set looks in the right place and finds `s`, but `__eq__` compares the current fields, 2 against 1, and says no.",
           check: { kind: "judged" },
         },
         {
-          question: "What is printed?",
-          answer: "`True 2`, then `False False False`, then `3`.",
-          check: { kind: "stdout", expected: "True 2\nFalse False False\n3\n" },
-        },
-        {
-          question: "What rule would have kept this from happening?",
-          answer:
-            "Hash only fields that never change while the object is in a set or is a dictionary key, and compare the same fields in `__eq__`.",
+          question:
+            "Which fields is it safe for `__hash__` to use, in an object that will go in a set?",
+          answer: "Only fields that never change while the object is in the set.",
           check: { kind: "judged" },
         },
       ],

@@ -188,7 +188,7 @@ export default {
     {
       id: "off-by-one-query",
       type: "predict",
-      title: "A range query that ends one cell short",
+      title: "between on [6, 2, 9, 4, 1]",
       subskills: ["range-query"],
       prompt: [
         "`between(prefix, i, j)` is meant to return the sum of `nums[i]` to `nums[j]`, both included.",
@@ -202,7 +202,6 @@ export default {
             return prefix
 
         def between(prefix, i, j):
-            # meant: nums[i] + ... + nums[j]
             return prefix[j] - prefix[i]
 
         prefix = build([6, 2, 9, 4, 1])
@@ -217,8 +216,8 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 9 so that all three answers are right.",
-          line: 9,
+          question: "Change one line so that all three answers are right.",
+          line: 8,
           replacement: "return prefix[j + 1] - prefix[i]",
           expected: { kind: "prints", stdout: "15\n22\n9\n" },
         },
@@ -378,16 +377,16 @@ export default {
       title: "Four questions, two ways",
       subskills: ["trade-off"],
       prompt: [
-        "Both functions answer the same range questions. Each question is a pair `(lo, hi)`, both ends included.",
+        "Both functions answer the same range questions. Each question is a pair `(start, end)`: the sum of the values from index `start` up to `end`, without the value at `end`.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:single-function",
       program: py`
         def slow_answers(nums, queries):
             out = []
-            for lo, hi in queries:
+            for start, end in queries:
                 total = 0
-                for k in range(lo, hi + 1):
+                for k in range(start, end):
                     total += nums[k]
                 out.append(total)
             return out
@@ -396,19 +395,18 @@ export default {
             prefix = [0]
             for x in nums:
                 prefix.append(prefix[-1] + x)
-            return [prefix[hi + 1] - prefix[lo] for lo, hi in queries]
+            return [prefix[end] - prefix[start] for start, end in queries]
 
         nums = [2, 7, 1, 8, 2, 8, 1, 8]
-        queries = [(0, 7), (2, 5), (1, 6), (0, 7)]
-        fast = fast_answers(nums, queries)
-        print(fast)
-        print(slow_answers(nums, queries) == fast)
+        queries = [(0, 8), (2, 6), (1, 7), (0, 8)]
+        print(fast_answers(nums, queries))
+        slow_answers(nums, queries)
       `,
       checkpoints: [
         {
           question: "What is printed?",
-          answer: "`[37, 19, 27, 37]`, then `True`.",
-          check: { kind: "stdout", expected: "[37, 19, 27, 37]\nTrue\n" },
+          answer: "`[37, 19, 27, 37]`",
+          check: { kind: "stdout", expected: "[37, 19, 27, 37]\n" },
         },
         {
           question: "How many times does line 6 run in `slow_answers`?",
@@ -424,7 +422,7 @@ export default {
           question:
             "For n values and q questions that each cover most of the list, give the time of each function in Big-O.",
           answer:
-            "`slow_answers` is O(n times q), because each question walks its range. `fast_answers` is O(n + q): one pass to build, then one subtraction per question.",
+            "`slow_answers` is O(n q): each question walks its range. `fast_answers` is O(n + q): one pass to build, then one subtraction per question.",
           check: { kind: "judged" },
         },
         {
@@ -445,7 +443,7 @@ export default {
     {
       id: "balance-point",
       type: "predict",
-      title: "A balance point that counts the middle twice",
+      title: "balance_point on two lists",
       subskills: ["right-sum"],
       prompt: [
         "`balance_point(weights)` is meant to return the first index where the weights to its left add up to the same as the weights to its right, with the weight at the index in neither side, or -1 if there is none.",
@@ -472,7 +470,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 5 so that the function does what it is meant to.",
+          question: "Change one line so that the function does what it is meant to.",
           line: 5,
           replacement: "right = total - left - w",
           expected: { kind: "prints", stdout: "2\n-1\n" },
@@ -504,12 +502,12 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `total` and `prefix` when line 6 is reached?",
-          answer: "`total` is 28 and `prefix` is `[0, 5, 17, 25, 28]`.",
+          question: "What is `prefix` when line 6 is reached?",
+          answer: "`[0, 5, 17, 25, 28]`",
           check: {
             kind: "value",
-            expr: "(total, prefix)",
-            expected: "(28, [0, 5, 17, 25, 28])",
+            expr: "prefix",
+            expected: "[0, 5, 17, 25, 28]",
             at: { line: 6 },
           },
         },

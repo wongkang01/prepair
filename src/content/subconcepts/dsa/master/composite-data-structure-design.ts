@@ -179,15 +179,23 @@ export default {
         },
         {
           question:
-            "List the three operations with the cost each has here, and the cost a busy raffle needs.",
+            "What does each of the three methods cost with n people in the raffle, and why?",
           answer:
-            "`enter` is O(n) for the repeat check, `withdraw` is O(n) to find the name and O(n) more for `pop(i)` to shift the names after it, and `draw` is O(1). All three should be O(1) on average.",
+            "`enter` is O(n), because it compares the name with everyone already in. `withdraw` is O(n), to find the name and again for `pop(i)` to shift the names after it. `draw` is O(1), because a list reads any index directly.",
           check: { kind: "judged" },
         },
         {
-          question: "Which second structure fixes both slow operations, and what must it hold?",
+          question:
+            "You redesign the class for a raffle with a million people, who enter and withdraw all day. What target cost do you write beside each method before you choose a structure?",
           answer:
-            "A dictionary from each name to its index in the list. It answers the repeat check and finds a name in O(1); removal then swaps the last name into the hole and pops the end.",
+            "O(1) for all three, on average, so that no call depends on how many people are in.",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "Suppose `names` became a set, with each method rewritten to suit. Which methods would get faster, which would get slower, and why?",
+          answer:
+            "`enter` and `withdraw` would be O(1) on average, because a set finds and removes a name without a scan. `draw` would be O(n): a set has no positions, so the names must be copied or walked to reach number `k`.",
           check: { kind: "judged" },
         },
       ],
@@ -198,7 +206,7 @@ export default {
       title: "Raffle.withdraw(name)",
       subskills: ["consistent", "combine"],
       prompt: [
-        "`Raffle` keeps the entrants in the list `names`, so `draw` can index it, and the dictionary `where` maps each name to its index in `names`.",
+        "`Raffle` keeps the entrants in the list `names`, and `where` maps each name to its index in `names`.",
         "Write `withdraw(name)`. It removes `name` and returns `True`, or returns `False` if `name` has not entered. It must run in O(1) on average, so it may not use `list.remove` or `list.index`, and it must leave `where` and `names` in step: the same names, and each name's index right.",
       ],
       starter: py`
@@ -681,45 +689,65 @@ export default {
           },
         },
         {
-          question:
-            'After the second `touch("docs")`, which tab is just after `head`, and which is just before `tail`?',
-          answer: "`docs` after `head` and `mail` before `tail`.",
+          question: 'After the second `touch("docs")`, which tab is just after `head`?',
+          format: "A tab",
+          answer: "`docs`: touching a tab moves it to the front, even when it is already open.",
           check: {
             kind: "value",
-            expr: "(tabs.head.next.key, tabs.tail.prev.key)",
-            expected: '("docs", "mail")',
+            expr: "tabs.head.next.key",
+            expected: '"docs"',
             at: { line: 53, moment: "after", when: 'key == "docs"', hit: 2 },
           },
         },
         {
-          question:
-            'When `close("mail")` unlinks its node, what are `node.prev.key` and `node.next.key`?',
-          answer:
-            "`maps` and `None`. The node after `mail` is the tail sentinel, so the same two lines unlink it with no special case.",
+          question: 'After the second `touch("docs")`, which tab is just before `tail`?',
+          format: "A tab",
+          answer: "`mail`, the tab touched longest ago.",
           check: {
             kind: "value",
-            expr: "(node.prev.key, node.next.key)",
-            expected: '("maps", None)',
+            expr: "tabs.tail.prev.key",
+            expected: '"mail"',
+            at: { line: 53, moment: "after", when: 'key == "docs"', hit: 2 },
+          },
+        },
+        {
+          question: 'When `close("mail")` unlinks its node, what is `node.prev.key`?',
+          answer: "`maps`, the tab touched just after `mail` and not since.",
+          check: {
+            kind: "value",
+            expr: "node.prev.key",
+            expected: '"maps"',
+            at: { line: 17, when: 'node.key == "mail"' },
+          },
+        },
+        {
+          question: "At the same moment, what is `node.next.key`?",
+          answer:
+            "`None`: the node after `mail` is the tail sentinel, so the same two lines unlink it with no special case.",
+          check: {
+            kind: "value",
+            expr: "node.next.key",
+            expected: "None",
             at: { line: 17, when: 'node.key == "mail"' },
           },
         },
         {
           question: "How many times does `_push_front` run?",
-          answer:
-            "`_push_front` 5 times, once per `touch`. `_unlink` twice: for the second `docs` and for `close`.",
+          answer: "5, once per `touch`, whether the tab is new or already open.",
           check: { kind: "runs", line: 21, expected: 5 },
         },
         {
-          question: "Without the two sentinels, which lines would need an `if`, and why?",
+          question:
+            "Suppose there were no sentinels: `head` and `tail` are the first and last real nodes, or `None` when no tab is open. Which lines would then need an `if`, and why?",
           answer:
-            "Lines 17 and 18, because the first node has no `prev` and the last has no `next`, and line 23, because an empty list has no first node. `head` and `tail` would also have to be reset when the first or last tab changes.",
+            "Lines 17 and 18, because the first node has no `prev` and the last has no `next`. Line 23, because an empty list has no first node. Line 40, because an empty list has no last node.",
           check: { kind: "judged" },
         },
         {
           question:
-            "Python has `collections.OrderedDict`. How would it replace this class, and when would you still write the list out?",
+            "How would you write `touch` and `close` with a `collections.OrderedDict`, and when would you still write the linked list out?",
           answer:
-            "Keep tabs as keys of an `OrderedDict`: `touch` stores the tab if it is new and then calls `move_to_end(key, last=False)`, and `close` is `del`. Both are O(1). Write it out when the interviewer asks for the mechanism, or when each node must carry more than a key.",
+            "`touch` stores the tab if it is new, then calls `move_to_end(key, last=False)`; `close` is `del`. Keeping the newest tab at the other end works too. Write the list out when the interviewer asks for the mechanism, or when a node must carry more than a key.",
           check: { kind: "judged" },
         },
       ],
@@ -769,9 +797,12 @@ export default {
     {
       id: "no-sentinels",
       type: "predict",
-      title: "Unlinking with no sentinels",
+      title: "Unlinking b, then a",
       subskills: ["dll"],
-      prompt: ["Give the output without running the code."],
+      prompt: [
+        "Three nodes are linked in a row, and `unlink` takes one out.",
+        "Give the output without running the code.",
+      ],
       program: py`
         class Node:
             def __init__(self, key):
@@ -796,12 +827,12 @@ export default {
       explanation: [
         "Unlinking `b`, which has a node on both sides, works.",
         "`a` is the first node, so `a.prev` is `None`, and line 9 tries to set `None.next`: `AttributeError`.",
-        "With a dummy head before `a`, every real node has a `prev`, and the same two lines work for every node.",
+        "With the `if` of the second question, `unlink(a)` works, but it leaves `c.prev` as `None`, so the last line raises instead.",
+        "With a dummy node before `a` and another after `c`, every real node has a neighbour on both sides, and the same two lines unlink any of them.",
       ],
       followUps: [
         {
-          question:
-            "Line 9 is guarded so it runs only when `node.prev` is not `None`. What happens now?",
+          question: "Look at the changed program, with an `if` around line 9. What happens now?",
           line: 9,
           replacement: "if node.prev is not None:\n    node.prev.next = node.next",
           expected: { kind: "raises", exception: "AttributeError", stdout: "c a\n" },
@@ -811,10 +842,10 @@ export default {
     {
       id: "forgot-unlink",
       type: "predict",
-      title: "close that forgets the list",
+      title: "Three tabs opened, one closed",
       subskills: ["consistent"],
       prompt: [
-        "This `close` removes the tab from the dictionary but leaves its node in the list. Every tab here is touched once, so `touch` only ever opens new tabs.",
+        "A browser keeps its open tabs in a dictionary and in a linked list, newest first. Every tab here is touched once, so this `touch` only has to open new tabs.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -864,7 +895,7 @@ export default {
       followUps: [
         {
           question:
-            "Look at the changed program, where line 25 also unlinks the node in `close`. What happens now?",
+            "Change line 25, using several lines if you need them, so that the program prints `shop 2` and then ends the same way as before.",
           line: 25,
           replacement:
             "node = self.where.pop(key)\nnode.prev.next = node.next\nnode.next.prev = node.prev",
@@ -951,16 +982,16 @@ export default {
           check: { kind: "runs", line: 24, when: "n == 8", expected: 24 },
         },
         {
-          question: "Give the cost of one touch in each version, for n open tabs.",
+          question: "What does one touch cost in each version with n tabs open, and why?",
           answer:
             "The list is O(n): up to n comparisons to find the tab, and `pop(i)` and `insert(0, ...)` shift up to n items. The linked version is O(1) on average: one dictionary lookup, at most one insert, and six pointer assignments.",
           check: { kind: "judged" },
         },
         {
           question:
-            "Someone says the linked version is not really O(1), because `self.where.get` has to search. Answer them.",
+            "Someone says the linked version is not really O(1), because `self.where.get` has to search. Answer them, and name one case where a dictionary does take longer.",
           answer:
-            "A dictionary hashes the key and looks in one slot, O(1) on average. It can degrade when many keys collide, and a resize costs O(n) once but averages out to O(1) per insert. Nothing in `touch` loops over the tabs.",
+            "A dictionary hashes the key and goes to one slot, so on average the number of tabs does not matter. It takes longer when many keys collide, or on the insert that makes it resize: that one copies every entry, but averages out to O(1) per insert.",
           check: { kind: "judged" },
         },
       ],

@@ -256,7 +256,7 @@ export default {
       prompt: [
         "A support desk lists tickets newest first, 3 to a page. Tickets are named by letter. At the start the list is H, G, F, E, D, C, B, A, with H the newest.",
         "Rows 1 to 3 run in order and use offsets. Rows 4 to 6 start again from the same eight tickets and use a cursor: `before=X` returns the tickets older than ticket X.",
-        "For each request, give the tickets returned and whether the reader sees a repeat or misses a ticket.",
+        "For each request, give the tickets returned, say whether the reader sees a repeat or misses a ticket, and say why. A ticket created after the reader's first page does not count as missed.",
       ],
       table: {
         promptLabel: "Request",
@@ -294,9 +294,9 @@ export default {
           {
             prompt: "Starting again: `GET /tickets?limit=3`",
             cells: {
-              returned: "H, G, F, with a cursor naming F",
+              returned: "H, G, F",
               problem: "None",
-              why: "The first page, and a cursor for where it ended.",
+              why: "The first three. Nothing has changed yet.",
             },
           },
           {
@@ -348,7 +348,7 @@ export default {
             prompt: "Page 400, with an offset",
             cells: {
               rows: "20,000",
-              why: "It steps past 19,950 rows to return 50, and the cost grows with every page.",
+              why: "It steps past 19,950 rows to return 50.",
             },
             calc: { rows: "399 * 50 + 50", why: "399 * 50" },
           },
@@ -383,13 +383,13 @@ export default {
       subskills: ["pagination", "errors-and-versions"],
       prompt: [
         "A shop's order history is listed newest first with cursor pagination: `GET /orders?limit=20`, and then the same with the cursor of the page before.",
-        "Write what the server returns in each case.",
+        "For each case, give the status the client gets, and write the body the server returns with its fields. In the second case, write the client's request instead of a body.",
       ],
       answer: {
         promptLabel: "Case",
         columns: [
           { id: "status", label: "Status", marking: "exact" },
-          { id: "returns", label: "What it returns", marking: "judged" },
+          { id: "returns", label: "Body, or the request", marking: "judged" },
         ],
         rows: [
           {
@@ -397,21 +397,22 @@ export default {
             cells: {
               status: "200",
               returns:
-                '`{"items": [...], "next_cursor": "b3JkZXI..."}`: the orders, newest first, and an opaque cursor for the next page',
+                '`{"items": [...], "next_cursor": "b3JkZXI..."}`: the orders, and a cursor for the next page',
             },
           },
           {
-            prompt: "The next page: say what the client sends to get it",
+            prompt: "The client's request for the page after that one",
             cells: {
               status: "200",
-              returns: "It sends the same query with `cursor=` set to `next_cursor`, unchanged.",
+              returns:
+                "`GET /orders?limit=20&cursor=b3JkZXI...`: the same query, with the cursor from the page before",
             },
           },
           {
             prompt: "The last page",
             cells: {
               status: "200",
-              returns: '`"next_cursor": null`, so the client knows to stop.',
+              returns: '`{"items": [...], "next_cursor": null}`, which tells the client to stop',
             },
           },
           {
@@ -426,25 +427,25 @@ export default {
             cells: {
               status: "400",
               returns:
-                "The API's usual error shape, with a code such as `invalid_cursor`, so the client starts from the first page.",
+                "The API's usual error shape, saying that the cursor is not valid, with a code such as `invalid_cursor`",
             },
             accept: { status: ["422"] },
           },
           {
-            prompt: "`limit=5000`",
+            prompt: "`limit=5000`, which is more orders than the server can send in one response",
             cells: {
               status: "200",
-              returns: "A page at the server's maximum, such as 100, rather than 5,000 rows.",
+              returns: "A page at the server's maximum, such as 100 orders, with a `next_cursor`",
             },
             accept: { status: ["400", "422"] },
           },
         ],
       },
       markingNotes: [
-        "An `offset` field instead of a cursor fails the first three rows.",
-        "A cursor that exposes raw database values is accepted, but the player should say that an opaque one lets the server change what it holds.",
-        "404 for the empty list fails that row.",
-        "400 or 422 with an error for `limit=5000` is accepted when the player says the client is told the maximum.",
+        "An `offset` or a page number is not a cursor, so the first three rows are wrong with one.",
+        "The field names are yours to choose, and the cursor may be opaque or hold plain values.",
+        "404 is wrong for a customer with no orders: the list exists, and it is empty.",
+        "For `limit=5000`, 400 or 422 is as good an answer when the error gives the largest limit allowed.",
       ],
     },
     {
@@ -453,9 +454,9 @@ export default {
       title: "Repeated requests with idempotency keys",
       subskills: ["idempotency-keys"],
       prompt: [
-        "A takeaway app places orders with `POST /orders`, which charges the customer's card. Each request carries an `Idempotency-Key` header.",
+        "A takeaway app places orders with `POST /orders`, which charges the customer's card and answers 201 Created for a new order. Each request carries an `Idempotency-Key` header.",
         "The server keeps each key for 24 hours, per caller, with the request body and the response it sent. A repeated key with the same body gets the stored response. A repeated key with a different body gets 422. A repeated key whose first request is still running gets 409.",
-        "All rows come from one customer, in order. Give the status the app gets for the last request in each row, the number of charges so far once the row is over, and why.",
+        "All rows come from one customer, in order. Give the status the app gets for the last request in each row, the number of charges so far once every request in the row has finished, and why.",
       ],
       table: {
         promptLabel: "Request",
@@ -594,13 +595,14 @@ export default {
       title: "One error shape for an invoicing API",
       subskills: ["errors-and-versions", "rate-limits"],
       prompt: [
-        "Today each handler of an invoicing API reports errors its own way. Write one error shape, then give the status and the body for each case below in that shape.",
+        "Today each handler of an invoicing API reports errors its own way. Design one error shape that serves both the client's code and the person who reads the error.",
+        "For each case, give the status and write the body in that shape, with any header that helps the client.",
       ],
       answer: {
         promptLabel: "Case",
         columns: [
           { id: "status", label: "Status", marking: "exact" },
-          { id: "body", label: "Body", marking: "judged" },
+          { id: "body", label: "Body, and any header", marking: "judged" },
         ],
         rows: [
           {
@@ -622,29 +624,29 @@ export default {
             prompt: "The caller has used up its request allowance",
             cells: {
               status: "429",
-              body: "Code `rate_limited` in the same envelope, with a `Retry-After` header saying how long to wait.",
+              body: "The same shape with the code `rate_limited`, and a `Retry-After` header saying how long to wait",
             },
           },
           {
             prompt: "The token has expired",
             cells: {
               status: "401",
-              body: "Code `token_expired`, so the client knows to refresh the token and try again.",
+              body: "The same shape with a code such as `token_expired`",
             },
           },
           {
-            prompt: "A bug throws an exception",
+            prompt: "A bug throws an exception. Say also what the body must leave out",
             cells: {
               status: "500",
-              body: "Code `internal` and a request ID for support. No stack trace or database message.",
+              body: "The same shape with a code such as `internal`. It leaves out the stack trace and any database message.",
             },
           },
         ],
       },
       markingNotes: [
-        "The same envelope in every row is the point. A different shape in any row fails the shape.",
-        "Clients must be able to branch on `code`; a message string alone fails the body column.",
-        "Any 200 with an error in the body fails that row.",
+        "What counts is one shape in every row, holding a code that a program can branch on and a message that a person can read. The names are yours.",
+        "A request ID is a useful extra, and no answer needs one.",
+        "The `WWW-Authenticate` header on the 401 is right too.",
       ],
     },
     {
@@ -654,7 +656,8 @@ export default {
       subskills: ["authn-authz", "per-request-permission"],
       prompt: [
         "A photo app puts every request through two checks in order. Authentication verifies the token's signature and expiry and takes the caller from inside it. Authorisation loads the album and allows its owner anything, and allows anyone the owner shared it with to read it.",
-        "Album 5 belongs to rosa and is shared with tom for reading. Follow each request through the checks.",
+        "Album 5 belongs to rosa and is shared with tom for reading. A request that passes both checks gets 200. The API does not hide from a caller that an album exists.",
+        "Follow each request through the checks, and give the status it gets.",
       ],
       table: {
         promptLabel: "Request",
@@ -665,7 +668,6 @@ export default {
             marking: "choice",
             options: ["Passes", "Fails"],
           },
-          { id: "caller", label: "Caller", marking: "judged" },
           {
             id: "authz",
             label: "Authorisation",
@@ -676,14 +678,14 @@ export default {
         ],
         rows: [
           {
-            prompt: "rosa's valid token: `GET /albums/5`",
-            cells: { authn: "Passes", caller: "rosa", authz: "Passes", status: "200" },
+            prompt:
+              'rosa\'s valid token: `PATCH /albums/5` with body `{"userId": "tom", "title": "Lakes"}`',
+            cells: { authn: "Passes", authz: "Passes", status: "200" },
           },
           {
             prompt: "No `Authorization` header: `GET /albums/5`",
             cells: {
               authn: "Fails",
-              caller: "Unknown",
               authz: "Not reached",
               status: "401",
             },
@@ -692,7 +694,6 @@ export default {
             prompt: "tom's valid token: `GET /albums/5`",
             cells: {
               authn: "Passes",
-              caller: "tom",
               authz: "Passes",
               status: "200",
             },
@@ -701,7 +702,6 @@ export default {
             prompt: "tom's valid token: `DELETE /albums/5`",
             cells: {
               authn: "Passes",
-              caller: "tom",
               authz: "Fails",
               status: "403",
             },
@@ -710,7 +710,6 @@ export default {
             prompt: "tom's token, with its payload edited to say rosa: `DELETE /albums/5`",
             cells: {
               authn: "Fails",
-              caller: "Unknown. The signature no longer matches.",
               authz: "Not reached",
               status: "401",
             },
@@ -720,7 +719,6 @@ export default {
               'tom\'s valid token: `PATCH /albums/5` with body `{"userId": "rosa", "title": "Spain"}`',
             cells: {
               authn: "Passes",
-              caller: "tom. The `userId` in the body is ignored.",
               authz: "Fails",
               status: "403",
             },
@@ -729,7 +727,6 @@ export default {
             prompt: "rosa's token, which expired an hour ago: `GET /albums/5`",
             cells: {
               authn: "Fails",
-              caller: "Unknown",
               authz: "Not reached",
               status: "401",
             },
@@ -740,17 +737,21 @@ export default {
     {
       id: "check-every-request",
       type: "predict",
-      title: "Holes in a law firm's API",
+      title: "A law firm's case files",
       subskills: ["per-request-permission", "authn-authz"],
       prompt: [
         "A law firm's case-file API verifies a token on every request. Each row describes how one endpoint decides what the caller may do.",
-        "Say whether it is safe, and if not, how a caller gets round it and what the fix is.",
+        "Say whether it is safe. If it is not, say how a caller gets round it and what the fix is. If it is, say why.",
       ],
       table: {
         promptLabel: "Endpoint",
         columns: [
           { id: "safe", label: "Safe", marking: "choice", options: ["Yes", "No"] },
-          { id: "fix", label: "The way round it, and the fix", marking: "judged" },
+          {
+            id: "fix",
+            label: "The way round it and the fix, or why it is safe",
+            marking: "judged",
+          },
         ],
         rows: [
           {
@@ -808,7 +809,7 @@ export default {
       subskills: ["rate-limits"],
       prompt: [
         "A photo API allows each user 5 requests in each 10-second window. Windows start at 0 s, 10 s, 20 s and so on, and each user's count starts again at 0 at the start of a window. Refused requests do not count.",
-        "A refused request gets 429 with a `Retry-After` header giving the whole seconds until the next window starts.",
+        "A refused request gets a `Retry-After` header giving the whole seconds until the next window starts.",
         "Rows run in order. Give the status, ade's count in the current window once the row is over, and the `Retry-After` value.",
       ],
       table: {
@@ -886,18 +887,22 @@ export default {
             prompt: "A buggy app retries a failed call in a tight loop",
             cells: {
               suffers: "The service's capacity, which the loop eats while nothing succeeds.",
-              key: "The user or device. The 429 and `Retry-After` tell a correct client to back off.",
+              key: "The user or the device",
             },
           },
           {
             prompt: "A free-tier user runs the costly image filter all day",
             cells: {
               suffers: "The company's bill, and fairness between paying and free users.",
-              key: "The user, with a lower limit on the free tier",
+              key: "The user",
             },
           },
         ],
       },
+      markingNotes: [
+        "For the password bot, the account or the IP address alone is enough.",
+        "Anyone who is really hurt is a right answer, such as the other users, or the company that pays the bill.",
+      ],
     },
   ],
 
@@ -1347,7 +1352,7 @@ export default {
         options: [
           {
             correct: false,
-            text: "The server, which sends it back in the response",
+            text: "The server, which sends it back in the response to the first attempt",
             wrongIdea: "The server generates the idempotency key.",
           },
           {
@@ -1356,12 +1361,13 @@ export default {
           },
           {
             correct: false,
-            text: "The database, as the new row's primary key",
-            wrongIdea: "The server generates the idempotency key.",
+            text: "The database, which uses the primary key of the row it inserts",
+            wrongIdea:
+              "The new row's ID can do the job, although the client only learns it from the response.",
           },
           {
             correct: false,
-            text: "The client, afresh for each attempt",
+            text: "The client, which makes a fresh one for every attempt it sends",
             wrongIdea: "A key names an attempt rather than an operation.",
           },
         ],
@@ -1370,75 +1376,53 @@ export default {
         id: "known-key",
         subskill: "idempotency-keys",
         question:
-          "A retry carries the same key and body as a create that already succeeded. What should the server do?",
+          "A payroll API stores each idempotency key it sees but not the response, and refuses any key it has seen before. A payment goes through, its response is lost, and the app retries with the same key. What happens?",
         options: [
           {
             correct: false,
-            text: "Do the work again, because the key only labels the request",
-            wrongIdea: "Storing the key without the result is enough.",
+            text: "The payment is made twice, because the key holds no link to the first one",
+            wrongIdea: "A stored key stops a repeat only if it points at the row that was created.",
+          },
+          {
+            correct: false,
+            text: "The app is refused, which proves to it that the payment was made",
+            wrongIdea: "A key that has been seen must belong to an attempt that succeeded.",
           },
           {
             correct: true,
-            text: "Return the response it stored for the first request, without doing the work again",
+            text: "The app is refused, and still cannot tell how the payment ended",
           },
           {
             correct: false,
-            text: "Issue a fresh key in the response and create a new record",
-            wrongIdea: "The server generates the idempotency key.",
-          },
-          {
-            correct: false,
-            text: "Return 500, because the key is a duplicate",
-            wrongIdea: "A repeat is a server failure.",
+            text: "The app is refused, and cannot pay that person again until the key expires",
+            wrongIdea: "A key belongs to the person being paid rather than to one operation.",
           },
         ],
       },
       {
         id: "breaking-change",
         subskill: "errors-and-versions",
-        question: "Which change breaks clients already in use?",
+        question:
+          "A train times API has apps in the field that update slowly and ignore fields they do not know. Which change can ship without a new version?",
         options: [
           {
             correct: false,
-            text: "Adding an optional field to a response",
-            wrongIdea: "Any change to a response breaks its clients.",
-          },
-          { correct: true, text: "Renaming a field that clients read" },
-          {
-            correct: false,
-            text: "Adding a new endpoint",
-            wrongIdea: "Any change to an API breaks its clients.",
+            text: "Send `delay` in seconds instead of minutes, still as a whole number",
+            wrongIdea: "A change is compatible as long as the field names and types stay the same.",
           },
           {
             correct: false,
-            text: "Making a required request field optional",
-            wrongIdea: "Relaxing a rule breaks the clients that followed it.",
+            text: "Send `arrival` as null for a cancelled train, instead of the planned time",
+            wrongIdea: "Widening what a field can hold does not affect the clients that read it.",
           },
-        ],
-      },
-      {
-        id: "one-shape",
-        subskill: "errors-and-versions",
-        question: "Why return every error in one shape?",
-        options: [
           {
             correct: true,
-            text: "Clients can handle any error with one piece of code that reads a stable error code",
+            text: "Accept a full timestamp in the `from` parameter, as well as a date",
           },
           {
             correct: false,
-            text: "So that every error can be sent with status 200",
-            wrongIdea: "The body can replace the status code.",
-          },
-          {
-            correct: false,
-            text: "So that clients can match on the message text",
-            wrongIdea: "Messages are a stable contract.",
-          },
-          {
-            correct: false,
-            text: "So that stack traces are always included for debugging",
-            wrongIdea: "Internal details belong in an error response.",
+            text: "Refuse a `from` date in the past, instead of returning an empty list",
+            wrongIdea: "A stricter rule on a request affects only clients written after it.",
           },
         ],
       },
@@ -1446,46 +1430,55 @@ export default {
         id: "valid-token-other-invoice",
         subskill: "authn-authz",
         question:
-          "A user with a valid token asks to delete another user's invoice. Which statement is right?",
+          "An API's log shows two refusals: 401 for Ana's request and 403 for Ben's. What can the team conclude?",
         options: [
           {
             correct: false,
-            text: "The token is valid, so the delete goes ahead",
-            wrongIdea: "Being authenticated means being authorised.",
-          },
-          { correct: true, text: "Authenticated but not authorised, so 403" },
-          {
-            correct: false,
-            text: "It goes ahead if the body's `ownerId` matches the invoice",
-            wrongIdea: "An ID in the request proves who is calling.",
+            text: "Ana's token was good, but Ana may not do this. Ben's was missing or not valid.",
+            wrongIdea: "401 means a known caller is not allowed, and 403 an unknown one.",
           },
           {
             correct: false,
-            text: "401, because the user is not allowed",
-            wrongIdea: "401 means not allowed.",
+            text: "Both tokens were good, but neither Ana nor Ben may do what they asked for.",
+            wrongIdea: "Both codes say that a known caller is not allowed.",
+          },
+          {
+            correct: false,
+            text: "Neither token was good: one was missing, and the other had expired.",
+            wrongIdea: "Every refusal comes from the check on the token.",
+          },
+          {
+            correct: true,
+            text: "Ana's token was missing or not valid. Ben's was good, but Ben may not do this.",
           },
         ],
       },
       {
         id: "identity-source",
         subskill: "authn-authz",
-        question: "Where should the server take the caller's identity from?",
+        question:
+          "A gym app lists bookings. One request carries a token the server signed for user 31, a header `X-User-Id: 57`, and the query `?user=57`. Whom should the server treat as the caller?",
         options: [
           {
             correct: false,
-            text: "A `userId` field in the request body",
-            wrongIdea: "An ID in the request proves who is calling.",
+            text: "User 57, because the app sets that header itself after the login",
+            wrongIdea:
+              "A value the app sets can be trusted, although anyone can send requests without the app.",
+          },
+          {
+            correct: true,
+            text: "User 31, because the server can tell whether the token was changed",
           },
           {
             correct: false,
-            text: "An `X-User-Id` header that the app sets",
-            wrongIdea: "An ID in the request proves who is calling.",
+            text: "User 57, because the header and the query confirm each other",
+            wrongIdea:
+              "An ID in the request proves who is calling, and two of them prove it better.",
           },
-          { correct: true, text: "The verified token" },
           {
             correct: false,
-            text: "Any token at all, since having one shows the user may proceed",
-            wrongIdea: "Being authenticated means being authorised.",
+            text: "Neither, because the caller is unknown when the values differ",
+            wrongIdea: "Every ID in a request counts towards who the caller is.",
           },
         ],
       },
@@ -1493,76 +1486,76 @@ export default {
         id: "payslip-hole",
         subskill: "per-request-permission",
         question:
-          "`GET /payslips/{id}` checks that the token is valid, then returns the payslip. What is missing?",
+          "`GET /projects/{projectId}/files/{fileId}` checks that the caller is a member of the project in the path, then loads the file by `fileId` alone. Which files can a member of project 74 read?",
         options: [
           {
             correct: false,
-            text: "Nothing: a valid token is enough",
-            wrongIdea: "Being authenticated means being authorised.",
-          },
-          { correct: true, text: "A check that this payslip belongs to the caller" },
-          {
-            correct: false,
-            text: "An `employeeId` query parameter, to prove who is asking",
-            wrongIdea: "An ID in the request proves who is calling.",
+            text: "Only project 74's, because the path ties each file to its project",
+            wrongIdea: "The IDs in one path are known to belong together.",
           },
           {
             correct: false,
-            text: "Longer, random payslip IDs, which replace the check",
-            wrongIdea: "Hard-to-guess IDs are a permission check.",
+            text: "Any project's, by putting that project's ID in the path",
+            wrongIdea: "A membership check passes for every project once it has passed for one.",
           },
+          {
+            correct: false,
+            text: "Only the files in project 74 that they uploaded themselves",
+            wrongIdea: "A check on the project also checks who owns each file in it.",
+          },
+          { correct: true, text: "Any project's, by putting that file's ID after project 74's" },
         ],
       },
       {
         id: "check-again",
         subskill: "per-request-permission",
         question:
-          "Permission was checked when a user opened an edit page. They press Save twenty minutes later. What should the server do?",
+          "An owner removes an editor from a shared document while the editor has it open. The editor then presses Save, and their token is good for another hour. What should decide whether the save goes through?",
         options: [
           {
-            correct: true,
-            text: "Check permission again on the save request, against the record being saved",
-          },
-          {
             correct: false,
-            text: "Nothing more: the user was authenticated when the page opened",
+            text: "Whether the token is still valid, since it was issued to an editor",
             wrongIdea: "Being authenticated means being authorised.",
           },
           {
+            correct: true,
+            text: "The document's list of editors, as it stands when the save arrives",
+          },
+          {
             correct: false,
-            text: "Trust the earlier check, because only allowed users saw the page",
+            text: "The document's list of editors, as it stood when the page was opened",
             wrongIdea: "A check made on an earlier request covers later ones.",
           },
           {
             correct: false,
-            text: "Accept the save if the form includes the editor's user ID",
-            wrongIdea: "An ID in the request proves who is calling.",
+            text: "Whether the token names an editor role, since its signature protects that",
+            wrongIdea: "A role written in a token stays true for as long as the token does.",
           },
         ],
       },
       {
         id: "limited-client-sees",
         subskill: "rate-limits",
-        question: "What does a client receive when it is rate limited?",
+        question: "A parcel API answers one courier's app with 429. What does that tell the app?",
         options: [
           {
             correct: false,
-            text: "500 Internal Server Error",
-            wrongIdea: "A limit is a server failure.",
+            text: "The API is overloaded, and is turning every caller away for now",
+            wrongIdea: "429 and 503 mean the same thing.",
           },
           {
             correct: false,
-            text: "403 Forbidden, for the rest of the day",
-            wrongIdea: "A limit is a permission decision.",
+            text: "This caller's key has been switched off until somebody restores it",
+            wrongIdea: "A limit is a permission decision, which a person has to lift.",
+          },
+          {
+            correct: false,
+            text: "The request has joined a queue, and will run once the rush is over",
+            wrongIdea: "Requests over the limit are held back and run later.",
           },
           {
             correct: true,
-            text: "429 Too Many Requests, with a header saying when to try again",
-          },
-          {
-            correct: false,
-            text: "200 with an empty body",
-            wrongIdea: "A refusal can be hidden inside a success.",
+            text: "This caller has used up its allowance, and may send again later",
           },
         ],
       },
@@ -1593,26 +1586,28 @@ export default {
       {
         id: "limit-protects",
         subskill: "rate-limits",
-        question: "What does a rate limit mainly protect?",
+        question:
+          "A ticket API allows each user 15 requests a second. When a sale opens, 90,000 users each press Buy once, and the API falls over. Why did the limit not prevent it?",
         options: [
           {
             correct: true,
-            text: "The service's capacity, and fairness between callers",
+            text: "It stops one user from taking too much, and no user took too much",
           },
           {
             correct: false,
-            text: "The secrecy of the data being sent",
-            wrongIdea: "A limit is an encryption control.",
+            text: "It was set too high: 3 requests a second would have held the load down",
+            wrongIdea: "A lower limit for each user also caps what all of them send together.",
           },
           {
             correct: false,
-            text: "Proof of who is calling",
-            wrongIdea: "A limit identifies the caller.",
+            text: "Each server kept a count of its own, so users got past the limit",
+            wrongIdea: "A limit that did not help must have been counted wrongly.",
           },
           {
             correct: false,
-            text: "A create call against being run twice",
-            wrongIdea: "A limit makes retries safe.",
+            text: "It starts to refuse a user only in the second after they exceed it",
+            wrongIdea:
+              "A limit acts on the next window rather than on the request that exceeds it.",
           },
         ],
       },
@@ -1630,7 +1625,7 @@ export default {
           {
             id: "stored",
             label: "What the server stores",
-            asks: "What the server keeps to make this work, and for how long.",
+            asks: "What the server keeps to make this work and for how long, or why it keeps nothing.",
             subskills: ["idempotency-keys", "pagination"],
           },
           {
@@ -1659,7 +1654,7 @@ export default {
           {
             id: "identity",
             label: "Identity",
-            asks: "Where the server learns who is calling.",
+            asks: "Where the server learns who is calling, and the status when it cannot.",
             subskills: ["authn-authz"],
           },
           {
@@ -1698,49 +1693,54 @@ export default {
       {
         id: "live-feed",
         form: "pattern",
-        prompt: "Add pagination to a feed that receives new posts all the time.",
+        prompt:
+          "Add pagination to a feed that receives new posts all the time. Say how the server finds where the next page starts, and how the client knows that it has reached the end.",
         judgeLooksFor: [
-          "Cursor pagination, with the reason: new posts would shift offsets and repeat items.",
-          "A cursor that holds the sort key of the last item, with an ID to break ties.",
-          "A response with the items and a next cursor, null on the last page.",
-          "Two real edge cases handled, such as new posts at the top, a deleted item, or equal sort keys.",
+          "Cursor pagination, and the failure it avoids: new posts shift the offsets, so a reader sees items again.",
+          "A cursor that says where the last page ended, such as the time and the ID of its last post.",
+          "A response with the items and the next cursor, and a clear sign of the end, such as a null cursor.",
+          "What the server keeps, such as an index on the sort key, or why it keeps nothing for each reader.",
+          "Two real edge cases handled, such as two posts with the same time, a deleted post, or posts added at the top.",
         ],
       },
       {
         id: "payment-retry",
         form: "pattern",
-        prompt: "Make a payment creation call safe to retry.",
+        prompt:
+          "Make a payment creation call safe to retry, even when the retry arrives before the first attempt has finished.",
         judgeLooksFor: [
           "A key generated by the client once per payment and sent on every attempt.",
-          "The server stores the key, scoped to the caller, with the response, and replays it for a repeat.",
-          "The key claimed as in progress before charging, so two attempts at once cannot both charge.",
-          "Two real edge cases handled, such as a changed body with the same key, or two attempts at once.",
-          "Keys expire after a stated time, such as a day.",
+          "The server stores the key with the response it gave, and answers a repeat with that response.",
+          "The key is claimed as in progress before the charge, so two attempts at once cannot both charge.",
+          "Keys are kept for a stated time, such as a day.",
+          "The failure without it: the response is lost, the call is sent again, and the customer pays twice.",
+          "Two real edge cases handled, such as a changed body with the same key, or a retry after the key has expired.",
         ],
       },
       {
         id: "notes-permissions",
         form: "permissions",
         prompt:
-          "For five endpoints of a notes app, state who may call each and where the check runs.",
+          "A notes app has five endpoints: `GET /notes` lists notes, `POST /notes` creates one, and `GET`, `PATCH` and `DELETE /notes/{id}` read, edit and delete one. Each note has one owner, who can share it with other users for reading. There are no administrators. For each endpoint, state who may call it and where the check runs. For the list, say also which notes it returns.",
         judgeLooksFor: [
-          "Five concrete endpoints, such as listing, reading, creating, editing and deleting notes.",
-          "The caller from the verified token for each, with 401 when it is missing or invalid.",
-          "Reads and writes checked against the note's owner or its sharing list, on each request, with 403 or 404.",
-          "The list endpoint filtered by the caller, not by a parameter.",
-          "Says where the check runs, on the server and against the stored note.",
+          "List and create: any caller with a valid token. The list returns only notes that this caller may read, such as their own and those shared with them.",
+          "Read: the note's owner, and the users it is shared with.",
+          "Edit and delete: the owner alone.",
+          "403 or 404 for a known caller who may not touch the note.",
+          "The caller comes from the verified token, with 401 when it is missing or not valid.",
+          "The check runs on the server, on each request, against the stored note.",
         ],
       },
       {
         id: "delete-user-id",
         form: "critique",
         prompt:
-          "Explain what is wrong with a delete call that takes the user ID as a query parameter.",
+          "An app removes a saved address with `DELETE /addresses/{id}?userId=83`. The server deletes the address if it belongs to the user in the query. Explain what is wrong with this call.",
         judgeLooksFor: [
           "The user ID is written by the client, so it proves nothing about who is calling.",
-          "Any caller can change it and delete another user's data.",
-          "The identity must come from the verified token.",
-          "The fix takes the user from the token, or checks the caller against the resource named in the path.",
+          "A concrete request in which one user puts another user's ID in the query and deletes that user's address.",
+          "The endpoint without `userId`, with the caller taken from the verified token.",
+          "A check that the address in the path belongs to that caller.",
         ],
       },
     ],

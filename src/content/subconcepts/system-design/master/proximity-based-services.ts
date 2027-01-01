@@ -183,38 +183,39 @@ export default {
       subskills: ["spatial-indexes"],
       prompt: [
         "A cafe finder covers a 4 km by 4 km city. x is km east of the west edge and y is km north of the south edge. A toy geohash splits the map into four 2 km quadrants, then each quadrant into four 1 km cells, and each level adds a letter: a for the south-west part, b for north-west, c for south-east and d for north-east. So the point (0.5, 3.5) has code bb.",
-        "The index is the cafes sorted by code, so one cell, or one whole quadrant, is one prefix scan. The service reads the user's cell and the eight cells around it, then keeps cafes within 0.6 km by straight-line distance.",
-        "The user is at (1.8, 1.7). The cafes are Anvil (1.4, 1.3), Birch (1.1, 1.05), Copper (2.2, 1.9), Dune (1.9, 2.4), Ember (2.2, 2.05), Fern (0.5, 0.5), Glow (0.7, 1.8), Harbour (1.5, 0.4), Ivy (2.6, 0.8), Juniper (3.5, 3.5), Kiln (0.4, 2.6) and Larch (2.8, 1.2).",
-        "Follow the query step by step.",
+        "The index is the cafes sorted by code, so one cell, or one whole quadrant, is one prefix scan. The service reads the user's cell and the eight cells around it, then keeps cafes within 0.6 km by straight-line distance. The user is at (1.8, 1.7).",
+        "```text\ncafe      x     y       cafe      x     y\nAnvil    1.4   1.3      Glow     0.7   1.8\nBirch    1.1   1.05     Harbour  1.5   0.4\nCopper   2.2   1.9      Ivy      2.6   0.8\nDune     1.9   2.4      Juniper  3.5   3.5\nEmber    2.2   2.05     Kiln     0.4   2.6\nFern     0.5   0.5      Larch    2.8   1.2\n```",
+        "Answer each question with a code, a number or the names of cafes, and show how you got it.",
       ],
       table: {
-        promptLabel: "Step",
+        promptLabel: "Question",
         columns: [
-          { id: "result", label: "Result", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "result", label: "Answer", marking: "exact", format: "code, number or names" },
+          { id: "why", label: "How you got it", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "The user's cell code",
+            prompt: "What is the code of the user's cell?",
             cells: {
               result: "ad",
-              why: "x and y are both under 2, so quadrant a. Inside it, both are at least 1, so the north-east cell, d.",
+              why: "x and y are both under 2, so quadrant a. Inside it both are at least 1, so the north-east cell, d.",
             },
           },
           {
             prompt:
-              "Prefix scans for the 3 by 3 block, reading a whole quadrant as one scan where the block covers it",
+              "How many prefix scans read the 3 by 3 block, when a quadrant that lies wholly in the block is one scan?",
             cells: {
               result: "6",
-              why: "The block is aa, ab, ac, ad, ba, bc, ca, cb and da. The first four are all of quadrant a, so one scan of prefix a; the other five need one scan each.",
+              why: "The block holds all of quadrant a, which is one scan, and the cells ba, bc, ca, cb and da, one scan each.",
             },
             calc: { result: "1 + 5" },
+            accept: { result: ["a, ba, bc, ca, cb, da"] },
           },
           {
-            prompt: "Scan of prefix a: cafes kept",
+            prompt: "Which cafes does the scan of prefix a keep?",
             cells: {
               result: "Anvil",
-              why: "It reads Fern, Glow, Harbour, Anvil and Birch. Anvil is 0.57 km away. Birch is in the user's own cell but 0.96 km away, so it is dropped.",
+              why: "Anvil is 0.57 km away. The next nearest it reads is Birch, at 0.96 km.",
             },
             calc: {
               why: [
@@ -224,7 +225,7 @@ export default {
             },
           },
           {
-            prompt: "Scans of ba and bc: cafes kept",
+            prompt: "Which cafes do the scans of ba and bc keep?",
             cells: {
               result: "None",
               why: "Kiln is 1.66 km away and Dune 0.71 km.",
@@ -237,7 +238,7 @@ export default {
             },
           },
           {
-            prompt: "Scans of ca and cb: cafes kept",
+            prompt: "Which cafes do the scans of ca and cb keep?",
             cells: {
               result: "Copper",
               why: "Copper is 0.45 km away. Ivy is 1.2 km and Larch 1.12 km.",
@@ -251,20 +252,20 @@ export default {
             },
           },
           {
-            prompt: "Scan of da: cafes kept",
+            prompt: "Which cafes does the scan of da keep?",
             cells: { result: "Ember", why: "Ember is 0.53 km away." },
             calc: { why: "round(((1.8 - 2.2) ** 2 + (1.7 - 2.05) ** 2) ** 0.5, 2)" },
           },
           {
-            prompt: "Cafes read in total",
+            prompt: "How many cafes do all the scans read, kept or not?",
             cells: {
               result: "11",
-              why: "Every cafe but Juniper is read, to return three.",
+              why: "Every cafe but Juniper, which is in dd.",
             },
             calc: { result: "5 + 1 + 1 + 1 + 2 + 1" },
           },
           {
-            prompt: "The nearest cafe",
+            prompt: "Which cafe is the nearest?",
             cells: { result: "Copper", why: "0.45 km, against 0.53 for Ember and 0.57 for Anvil." },
             calc: {
               why: [
@@ -275,28 +276,23 @@ export default {
             },
           },
           {
-            prompt: "Cafes kept if the service had scanned only the user's cell",
+            prompt: "Which cafes would it keep if it read only the user's own cell?",
             cells: {
               result: "Anvil",
-              why: "It would miss Copper, the nearest, and Ember. Both sit just across an edge of ad, in cells whose codes start with other letters.",
+              why: "The cell holds Anvil and Birch, and Birch is too far. Copper and Ember are in other cells.",
             },
           },
           {
-            prompt: "Cells the 0.6 km circle actually touches",
+            prompt: "How many cells does the 0.6 km circle touch, the user's own included?",
             cells: {
               result: "4",
-              why: "ad, bc, cb and da. The circle reaches 0.3 km past the north edge and 0.4 km past the east edge, and the north-east corner is 0.36 km away, so the diagonal cell counts too. Reading only these four cuts the cafes read from 11 to 6.",
+              why: "ad, bc, cb and da. The circle passes the north edge and the east edge, and the corner between them is 0.36 km away.",
             },
             calc: {
               result: "1 + 3",
-              why: [
-                "1.7 + 0.6 - 2",
-                "1.8 + 0.6 - 2",
-                "round(((2 - 1.8) ** 2 + (2 - 1.7) ** 2) ** 0.5, 2)",
-                "5 + 1 + 1 + 1 + 2 + 1",
-                "2 + 1 + 2 + 1",
-              ],
+              why: "round(((2 - 1.8) ** 2 + (2 - 1.7) ** 2) ** 0.5, 2)",
             },
+            accept: { result: ["ad, bc, cb, da"] },
           },
         ],
       },
@@ -308,13 +304,13 @@ export default {
       subskills: ["spatial-indexes"],
       prompt: [
         "A 4 km by 4 km map has x east from the west edge and y north from the south edge. A toy geohash splits it into four 2 km quadrants and then 1 km cells, adding a for south-west, b for north-west, c for south-east and d for north-east. The radius is 0.3 km unless the row says otherwise.",
-        "For each point, give how many cells besides its own the circle reaches, name them, and say why.",
+        "For each point, count the cells besides its own that the circle reaches. Then name them, and give the distances that decide it.",
       ],
       table: {
         promptLabel: "Point",
         columns: [
           { id: "count", label: "Other cells", marking: "exact" },
-          { id: "which", label: "Which, and why", marking: "judged" },
+          { id: "which", label: "Which, and the distances that decide it", marking: "judged" },
         ],
         rows: [
           {
@@ -330,7 +326,7 @@ export default {
             cells: {
               count: "1",
               which:
-                "bd only. The point is 0.1 km from the east edge of bb and 0.5 km from the others.",
+                "bd only. The point is 0.1 km from the east edge of bb, and at least 0.5 km from the others.",
             },
             calc: { count: "1", which: ["round(1 - 0.9, 2)", "3.5 - 3"] },
           },
@@ -339,11 +335,15 @@ export default {
             cells: {
               count: "3",
               which:
-                "ad to the west, da to the north, and bc at the north-west corner, which is 0.18 km away. The point is in cb, and none of the three shares its first letter.",
+                "ad, 0.1 km to the west, da, 0.15 km to the north, and bc at the north-west corner, 0.18 km away.",
             },
             calc: {
               count: "1 + 1 + 1",
-              which: "round(((2.1 - 2) ** 2 + (2 - 1.85) ** 2) ** 0.5, 2)",
+              which: [
+                "round(2.1 - 2, 2)",
+                "round(2 - 1.85, 2)",
+                "round(((2.1 - 2) ** 2 + (2 - 1.85) ** 2) ** 0.5, 2)",
+              ],
             },
           },
           {
@@ -351,7 +351,7 @@ export default {
             cells: {
               count: "2",
               which:
-                "ab to the west and bc to the north, each 0.25 km away. The north-west corner is 0.35 km away, beyond the radius, so ba is not needed.",
+                "ab to the west and bc to the north, each 0.25 km away. The north-west corner is 0.35 km away, beyond the radius.",
             },
             calc: {
               count: "1 + 1",
@@ -367,26 +367,20 @@ export default {
             cells: {
               count: "4",
               which:
-                "bc, cb, db and dc, the four sharing an edge. Each corner is 0.71 km away, so the diagonals stay out.",
+                "bc, cb, db and dc, across edges 0.5 km away. Each corner is 0.71 km away, so the diagonals stay out.",
             },
-            calc: { count: "4", which: "round((0.5 ** 2 + 0.5 ** 2) ** 0.5, 2)" },
+            calc: { count: "4", which: ["2.5 - 2", "round((0.5 ** 2 + 0.5 ** 2) ** 0.5, 2)"] },
           },
           {
             prompt: "(1.9, 1.5) with a radius of 1.4 km",
             cells: {
               count: "11",
               which:
-                "The circle spans x 0.5 to 3.3 and y 0.1 to 2.9, so it touches all 12 cells of the three lower rows. It reaches two columns east of ad, so the 3 by 3 block misses cc, cd and dc. A radius bigger than a cell needs the next level up, or more rings.",
+                "Every cell of the three lower rows except ad. The circle spans x 0.5 to 3.3 and y 0.1 to 2.9, so it stays out of the top row.",
             },
             calc: {
               count: "3 * 4 - 1",
-              which: [
-                "round(1.9 - 1.4, 1)",
-                "1.9 + 1.4",
-                "round(1.5 - 1.4, 1)",
-                "1.5 + 1.4",
-                "3 * 4",
-              ],
+              which: ["round(1.9 - 1.4, 1)", "1.9 + 1.4", "round(1.5 - 1.4, 1)", "1.5 + 1.4"],
             },
           },
         ],
@@ -398,9 +392,10 @@ export default {
       title: "Choosing the geohash length",
       subskills: ["spatial-indexes"],
       prompt: [
-        "Real geohash cells near the equator measure about 39 km by 20 km at 4 characters, 4.9 km by 4.9 km at 5, 1.2 km by 0.61 km at 6, and 153 m by 153 m at 7.",
+        "Real geohash cells near the equator measure about:",
+        "```text\ncharacters   wide      tall\n4            39 km     20 km\n5            4.9 km    4.9 km\n6            1.2 km    0.61 km\n7            153 m     153 m\n```",
         "A service picks the longest code whose cell is at least the radius in both directions, then reads the 3 by 3 block of cells around the user.",
-        "For each radius, give the length, and the share of the block's area that lies inside the circle, which is roughly the share of rows read that can match.",
+        "For each radius, give the length. Then give the share of the block's area that lies inside the circle, as a rough percentage, with your working. It is roughly the share of rows read that can match.",
       ],
       table: {
         promptLabel: "Radius",
@@ -441,18 +436,29 @@ export default {
             prompt: "800 m",
             cells: {
               length: "5",
-              share:
-                "About 0.9 percent. Six-character cells are only 0.61 km tall, so the length drops to 5 and the block is far too big. Reading a ring of 6-character cells two deep, or the cells the circle touches, does much better.",
+              share: "About 1 percent: 2 km² of a 216 km² block.",
             },
-            calc: { share: "round(100 * 3.14159 * 0.8 ** 2 / (9 * 4.9 * 4.9), 1)" },
+            calc: {
+              share: [
+                "round(100 * 3.14159 * 0.8 ** 2 / (9 * 4.9 * 4.9))",
+                "round(3.14159 * 0.8 ** 2)",
+                "round(9 * 4.9 * 4.9)",
+              ],
+            },
           },
           {
             prompt: "100 m",
             cells: {
               length: "7",
-              share: "About 15 percent.",
+              share: "About 15 percent: 0.031 km² of a 0.21 km² block.",
             },
-            calc: { share: "round(100 * 3.14159 * 0.1 ** 2 / (9 * 0.153 ** 2))" },
+            calc: {
+              share: [
+                "round(100 * 3.14159 * 0.1 ** 2 / (9 * 0.153 ** 2))",
+                "round(3.14159 * 0.1 ** 2, 3)",
+                "round(9 * 0.153 ** 2, 2)",
+              ],
+            },
           },
         ],
       },
@@ -460,28 +466,32 @@ export default {
     {
       id: "quadtree-split",
       type: "trace",
-      title: "Six points into a quadtree",
+      title: "Seven points into a quadtree",
       subskills: ["spatial-indexes"],
       prompt: [
         "A quadtree covers an 8 km square from (0, 0) to (8, 8). A leaf holds at most two points. When a third arrives, the leaf splits into four equal quarters, its points move down into them, and a quarter that still holds three splits again. A point on a dividing line goes to the north or east side.",
-        "Insert the points in order, and give the number of leaves and the depth of the deepest leaf after each insert, where the root is depth 0.",
+        "Insert the points in order. After each insert, give the number of leaves in the tree, empty ones included, and the depth of the leaf that the new point ends up in. The root is depth 0.",
       ],
       table: {
         promptLabel: "Insert",
         columns: [
-          { id: "leaves", label: "Leaves, or nodes visited", marking: "exact" },
-          { id: "depth", label: "Deepest leaf, or depth reached", marking: "exact" },
-          { id: "what", label: "What happened", marking: "judged" },
+          { id: "leaves", label: "Leaves in the tree", marking: "exact" },
+          { id: "depth", label: "Depth of the new point's leaf", marking: "exact" },
+          {
+            id: "what",
+            label: "Which leaf split, and which quarter each of its points went to",
+            marking: "judged",
+          },
         ],
         rows: [
           {
             prompt: "P1 at (1, 1)",
-            cells: { leaves: "1", depth: "0", what: "The root is one leaf holding P1." },
+            cells: { leaves: "1", depth: "0", what: "No leaf split." },
             calc: { leaves: "1", depth: "0" },
           },
           {
             prompt: "P2 at (6, 6)",
-            cells: { leaves: "1", depth: "0", what: "The root holds two points, its limit." },
+            cells: { leaves: "1", depth: "0", what: "No leaf split." },
             calc: { leaves: "1", depth: "0" },
           },
           {
@@ -489,7 +499,7 @@ export default {
             cells: {
               leaves: "4",
               depth: "1",
-              what: "A third point splits the root into four 4 km quarters. P1 and P3 go south-west, P2 north-east, and two quarters are empty.",
+              what: "The root. P1 and P3 went south-west, and P2 north-east.",
             },
             calc: { leaves: "1 + 3", depth: "0 + 1" },
           },
@@ -498,7 +508,7 @@ export default {
             cells: {
               leaves: "7",
               depth: "2",
-              what: "The south-west quarter now holds three and splits into 2 km cells: P1 south-west, P3 north-west, P4 south-east.",
+              what: "The south-west quarter. P1 went south-west, P3 north-west and P4 south-east.",
             },
             calc: { leaves: "4 + 3", depth: "1 + 1" },
           },
@@ -507,7 +517,7 @@ export default {
             cells: {
               leaves: "7",
               depth: "2",
-              what: "It joins P1 in the 2 km cell from (0, 0) to (2, 2), which now holds two.",
+              what: "No leaf split: P5 joined P1.",
             },
             calc: { leaves: "7", depth: "2" },
           },
@@ -516,27 +526,18 @@ export default {
             cells: {
               leaves: "10",
               depth: "3",
-              what: "That cell splits into 1 km cells. P1 and P5 land together in the north-east one, because (1, 1) sits on both dividing lines. P6 goes south-west.",
+              what: "The 2 km leaf that held P1 and P5. Those two went north-east, and P6 south-west.",
             },
             calc: { leaves: "7 + 3", depth: "2 + 1" },
           },
           {
-            prompt: "Nodes visited to reach the leaf for (6.5, 6.5)",
+            prompt: "P7 at (6.5, 6.5)",
             cells: {
-              leaves: "2",
+              leaves: "10",
               depth: "1",
-              what: "The root, then the north-east quarter, which never split because only P2 is there.",
+              what: "No leaf split: P7 joined P2.",
             },
-            calc: { leaves: "1 + 1", depth: "1" },
-          },
-          {
-            prompt: "Nodes visited to reach the leaf for (1.1, 1.1)",
-            cells: {
-              leaves: "4",
-              depth: "3",
-              what: "Root, south-west quarter, south-west 2 km cell, north-east 1 km cell. The dense corner is deeper, which is the point of a quadtree: depth follows density.",
-            },
-            calc: { leaves: "1 + 3", depth: "3" },
+            calc: { leaves: "7 + 3", depth: "0 + 1" },
           },
         ],
       },
@@ -609,54 +610,53 @@ export default {
       subskills: ["where-it-runs"],
       prompt: [
         "A city is 20 km north to south and 30 km east to west, with 600,000 shops spread evenly, 1,000 to each km². A query asks for shops within 1 km of a point in the middle of the city, written as a box test on latitude and longitude followed by an exact distance check.",
-        "For each setup, give the count asked for and say why.",
+        "For each setup, give the count asked for, and describe the area that those shops lie in.",
       ],
       table: {
         promptLabel: "Setup",
         columns: [
           { id: "count", label: "Count", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "why", label: "The area they lie in", marking: "judged" },
         ],
         rows: [
           {
-            prompt:
-              "Shops that actually lie within 1 km, to the nearest whole number (using pi = 3.1416)",
-            cells: { count: "3,142", why: "The circle covers about 3.14 km²." },
+            prompt: "Shops that lie within 1 km, to the nearest whole number (using pi = 3.1416)",
+            cells: { count: "3,142", why: "A circle of about 3.14 km²." },
             calc: { count: "round(3.14159 * 1 ** 2 * 1_000)", why: "round(3.14159 * 1 ** 2, 2)" },
           },
           {
             prompt: "A B-tree index on (latitude, longitude): index entries read",
             cells: {
               count: "60,000",
-              why: "A range on the first column decides which entries are read, so the scan covers a band 2 km tall across the full 30 km width. Longitude only filters inside that band.",
+              why: "A band 2 km tall across the full 30 km width of the city.",
             },
-            calc: { count: "2 / 20 * 600_000" },
+            calc: { count: "2 / 20 * 600_000", why: "1 + 1" },
           },
           {
             prompt: "A B-tree index on longitude alone: index entries read",
             cells: {
               count: "40,000",
-              why: "Now the band is 2 km wide and runs the full 20 km north to south.",
+              why: "A band 2 km wide that runs the full 20 km from north to south.",
             },
-            calc: { count: "2 / 30 * 600_000" },
+            calc: { count: "2 / 30 * 600_000", why: "1 + 1" },
           },
           {
             prompt:
-              "The B-tree on (latitude, longitude), with the city grown to 60 km east to west at the same density",
+              "The B-tree on (latitude, longitude), with the city grown to 60 km east to west at the same density: index entries read",
             cells: {
               count: "120,000",
-              why: "The band grows with the city's width, though the answer is still about 3,142 shops.",
+              why: "A band 2 km tall across the full 60 km: it grows with the city.",
             },
-            calc: { count: "2 * 60 * 1_000", why: "round(3.14159 * 1 ** 2 * 1_000)" },
+            calc: { count: "2 * 60 * 1_000", why: "1 + 1" },
           },
           {
             prompt:
-              "An R-tree, as a database extension provides: entries in the 2 km by 2 km box around the point",
+              "An R-tree, as a database extension provides: index entries read, counting only those in the box of the box test",
             cells: {
               count: "4,000",
-              why: "The index narrows both directions at once, so it reads about the box and no more, whatever the city's size.",
+              why: "A box of 2 km by 2 km around the point.",
             },
-            calc: { count: "2 * 2 * 1_000" },
+            calc: { count: "2 * 2 * 1_000", why: "1 + 1" },
           },
         ],
       },
@@ -667,7 +667,7 @@ export default {
       title: "An index for static places and for moving ones",
       subskills: ["where-it-runs", "moving-objects"],
       prompt: [
-        "For each workload, work out the position writes per second, choose where the location query runs, and give the reason.",
+        "For each workload, work out the position writes per second, choose where the location query runs, and say why that store suits it.",
       ],
       answer: {
         promptLabel: "Workload",
@@ -688,7 +688,7 @@ export default {
             cells: {
               writes: "Close to 0.",
               store: "Database extension",
-              why: "Static places with ordinary filters: PostGIS with a GiST index keeps everything in one database and in step with every edit.",
+              why: "Places that stay put, with ordinary filters, can be answered where the rest of the data is, with no second store to keep in step.",
             },
             calc: { writes: "0" },
           },
@@ -698,7 +698,7 @@ export default {
             cells: {
               writes: "Close to 0.",
               store: "Search store",
-              why: "Text scoring and a geo filter in one query is what a search store does. It is fed from the main database, and a second of lag is fine.",
+              why: "It scores text and filters by distance in one query.",
             },
             calc: { writes: "0" },
           },
@@ -708,7 +708,7 @@ export default {
             cells: {
               writes: "15,000.",
               store: "In-memory store",
-              why: "Every report changes the index, and a position is worthless after a few seconds, so it needs fast overwrites and no durability. Silent couriers must expire.",
+              why: "Every report changes the index, and a position is worthless after a few seconds, so fast overwrites matter more than durability.",
             },
             calc: { writes: "45_000 / 3" },
           },
@@ -718,7 +718,7 @@ export default {
             cells: {
               writes: "800.",
               store: "In-memory store",
-              why: "Live positions go to memory for the nearby query, and every report is also appended in batches to durable storage for the history. At 800 a second a database extension would cope too, so it is accepted with the write rate stated.",
+              why: "The live query needs only each bus's latest position, which is overwritten every few seconds. The year of positions can go to cheaper storage in batches.",
             },
             calc: { writes: "8_000 / 10" },
             accept: { store: ["Database extension"] },
@@ -729,17 +729,15 @@ export default {
             cells: {
               writes: "About 33,333.",
               store: "In-memory store",
-              why: "A high write rate of short-lived positions. Shard the geo sets by region, and drop a phone that stops reporting.",
+              why: "A high rate of writes, each of which replaces a position that is soon out of date.",
             },
             calc: { writes: "round(2_000_000 / 60)" },
           },
         ],
       },
       markingNotes: [
-        "The write rate must be worked out, not guessed: a choice of store with no rate behind it earns half the row.",
-        "For the couriers, a database extension is marked wrong unless the player names the write rate and how silent couriers are removed.",
-        "For the buses, either answer passes if the player separates the live query from the history.",
-        "Elasticsearch for the couriers is marked wrong: each document change waits for a refresh, and 15,000 updates a second is not what a search store is for.",
+        "For the buses a database extension is right as well: it can take 800 writes a second, and it keeps the history in the same place.",
+        "A search store does not suit the couriers: a changed document is not found until the next refresh, and this rate of updates is far beyond what it is built for.",
       ],
     },
     {
@@ -748,77 +746,60 @@ export default {
       title: "A driver who stops reporting",
       subskills: ["moving-objects"],
       prompt: [
-        "Three drivers, D1, D2 and D3, each send their position every 4 s from t = 0 s. Each report runs two commands: GEOADD on the geo set `drivers`, which adds the driver or moves its point, and ZADD on the sorted set `last_seen`, with the report time as the score. A member of a set cannot expire on its own.",
+        "Three drivers, D1, D2 and D3, each send their position every 4 s from t = 0 s. Each report runs two commands: GEOADD on the geo set `drivers`, which adds the driver or moves its point, and ZADD on the sorted set `last_seen`, with the report time as the score.",
         "A cleanup job runs at t = 10, 20, 30 s and so on, and removes from both sets every driver whose last report is more than 12 s old. D2's phone dies just after its report at t = 8 s. Every driver is always within range of every query.",
-        "After each event, give the number of members of `drivers` and what the event shows.",
+        "For each event, give the number of members of `drivers` just afterwards, how old D2's last report is, and what the event does with D2.",
       ],
       table: {
         promptLabel: "Event",
         columns: [
           { id: "members", label: "Members of drivers", marking: "exact" },
-          { id: "shows", label: "What it shows", marking: "judged" },
+          { id: "age", label: "Age of D2's last report (s)", marking: "exact" },
+          { id: "shows", label: "What the event does with D2", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "t = 0 s: the first three reports",
-            cells: {
-              members: "3",
-              shows: "Three members, each with a last_seen of 0.",
-            },
-            calc: { members: "1 + 1 + 1", shows: "0" },
-          },
-          {
-            prompt: "t = 4 s: the next three reports",
-            cells: {
-              members: "3",
-              shows:
-                "GEOADD moves each existing member, so nothing is added. Each report is two writes, so the three drivers cost 1.5 commands a second.",
-            },
-            calc: { members: "3", shows: "3 * 2 / 4" },
+            prompt: "t = 4 s: each driver sends its second report",
+            cells: { members: "3", age: "0", shows: "Moves its point: D2 is already a member." },
+            calc: { members: "3", age: "4 - 4" },
           },
           {
             prompt: "t = 10 s: cleanup",
-            cells: {
-              members: "3",
-              shows: "D2 last reported 2 s ago, so nothing is removed.",
-            },
-            calc: { members: "3", shows: "10 - 8" },
+            cells: { members: "3", age: "2", shows: "Keeps it." },
+            calc: { members: "3", age: "10 - 8" },
           },
           {
             prompt: "t = 14 s: a rider asks for nearby drivers",
             cells: {
               members: "3",
-              shows:
-                "D2 is returned at its old position, 6 s stale, and could be offered a ride it will never see.",
+              age: "6",
+              shows: "Returns it at its old position, although its phone is dead.",
             },
-            calc: { members: "3", shows: "14 - 8" },
+            calc: { members: "3", age: "14 - 8" },
           },
           {
             prompt: "t = 20 s: cleanup",
             cells: {
               members: "3",
-              shows: "D2 is exactly 12 s old, not more, so it stays.",
+              age: "12",
+              shows: "Keeps it: the limit is more than 12 s.",
             },
-            calc: { members: "3", shows: "20 - 8" },
+            calc: { members: "3", age: "20 - 8" },
           },
           {
             prompt:
               "t = 25 s: a rider asks, and the query now skips any driver whose last report is more than 12 s old",
             cells: {
               members: "3",
-              shows:
-                "D2 is still a member, 17 s stale, but the query skips it. Filtering at read time caps staleness at 12 s whatever the cleanup's timing.",
+              age: "17",
+              shows: "Leaves it out of the answer, although it is still a member.",
             },
-            calc: { members: "3", shows: ["25 - 8", "12"] },
+            calc: { members: "3", age: "25 - 8" },
           },
           {
             prompt: "t = 30 s: cleanup",
-            cells: {
-              members: "2",
-              shows:
-                "D2 is 22 s old and leaves both sets. Without the read-time filter, a silent driver can stay visible for up to 22 s: the 12 s limit plus one 10 s cleanup interval.",
-            },
-            calc: { members: "3 - 1", shows: ["30 - 8", "12 + 10"] },
+            cells: { members: "2", age: "22", shows: "Removes it from both sets." },
+            calc: { members: "3 - 1", age: "30 - 8" },
           },
         ],
       },
@@ -830,47 +811,33 @@ export default {
       subskills: ["widen-search"],
       prompt: [
         "A 4 km by 4 km map has x east from the west edge and y north from the south edge, split into four 2 km quadrants and then 1 km cells, with a for south-west, b for north-west, c for south-east and d for north-east. A user at (3.4, 0.5) wants the 3 nearest bakeries. The service reads every cell the circle touches, including a cell whose edge sits right at the radius, starting at 0.5 km, and doubles the radius until at least 3 bakeries lie within it. Cells read in an earlier pass are not read again.",
-        "The bakeries are Crumb (3.6, 0.7), Loaf (2.7, 0.9), Rye (2.1, 1.9), Knead (3.8, 1.95), Scone (1.95, 0.6) and Proof (3.5, 3.2).",
-        "For each pass, count the new cells read and the bakeries within the radius, and name them in the last column.",
+        "```text\nbakery    x      y\nCrumb    3.6    0.7\nLoaf     2.7    0.9\nRye      2.1    1.9\nKnead    3.8    1.95\nScone    1.95   0.6\nProof    3.5    3.2\n```",
+        "For each pass, count the new cells read and the bakeries within the radius, and name those bakeries, nearest first.",
       ],
       table: {
         promptLabel: "Pass",
         columns: [
-          { id: "cells", label: "How many new cells are read", marking: "exact" },
-          { id: "within", label: "How many bakeries are within the radius", marking: "exact" },
-          { id: "note", label: "What happens", marking: "judged" },
+          { id: "cells", label: "New cells read", marking: "exact" },
+          { id: "within", label: "Bakeries within the radius", marking: "exact" },
+          { id: "note", label: "Which they are, nearest first", marking: "judged" },
         ],
         rows: [
           {
             prompt: "Pass 1, radius 0.5 km",
-            cells: {
-              cells: "3",
-              within: "1",
-              note: "cc, plus ca and cd, whose edges are 0.4 and 0.5 km away. Crumb (0.28 km) is within; Loaf (0.81) and Knead (1.5) are read but outside. Too few, so double.",
-            },
+            cells: { cells: "3", within: "1", note: "Crumb (0.28 km)." },
             calc: {
               cells: "1 + 1 + 1",
               within: "1",
-              note: [
-                "round(3.4 - 3, 2)",
-                "1 - 0.5",
-                "round(((3.4 - 3.6) ** 2 + (0.5 - 0.7) ** 2) ** 0.5, 2)",
-                "round(((3.4 - 2.7) ** 2 + (0.5 - 0.9) ** 2) ** 0.5, 2)",
-                "round(((3.4 - 3.8) ** 2 + (0.5 - 1.95) ** 2) ** 0.5, 1)",
-              ],
+              note: "round(((3.4 - 3.6) ** 2 + (0.5 - 0.7) ** 2) ** 0.5, 2)",
             },
           },
           {
             prompt: "Pass 2, radius 1 km",
-            cells: {
-              cells: "1",
-              within: "2",
-              note: "Only cb is new, and it holds Rye at 1.91 km. Crumb and Loaf are within 1 km. Still too few.",
-            },
+            cells: { cells: "1", within: "2", note: "Crumb, then Loaf (0.81 km)." },
             calc: {
               cells: "1",
               within: "1 + 1",
-              note: "round(((3.4 - 2.1) ** 2 + (0.5 - 1.9) ** 2) ** 0.5, 2)",
+              note: "round(((3.4 - 2.7) ** 2 + (0.5 - 0.9) ** 2) ** 0.5, 2)",
             },
           },
           {
@@ -878,33 +845,24 @@ export default {
             cells: {
               cells: "4",
               within: "5",
-              note: "ac, ad, da and dc are new, and ac holds Scone at 1.45 km. Crumb, Loaf, Scone, Knead and Rye are all within 2 km, so return the nearest three: Crumb, Loaf and Scone.",
+              note: "Crumb, Loaf, Scone (1.45 km), Knead (1.5 km) and Rye (1.91 km). The first three are the answer.",
             },
             calc: {
               cells: "8 - 3 - 1",
               within: "2 + 1 + 1 + 1",
-              note: ["round(((3.4 - 1.95) ** 2 + (0.5 - 0.6) ** 2) ** 0.5, 2)"],
-            },
-          },
-          {
-            prompt:
-              "A shortcut: after pass 2, return the 3 nearest bakeries read so far, whatever the radius",
-            cells: {
-              cells: "0",
-              within: "2",
-              note: "It returns Knead at 1.5 km as the third, but Scone, at 1.45 km, is in ac, which no pass had read yet. A result is safe only within the radius whose cells have all been read.",
-            },
-            calc: {
-              cells: "0",
-              within: "2",
               note: [
-                "round(((3.4 - 3.8) ** 2 + (0.5 - 1.95) ** 2) ** 0.5, 1)",
                 "round(((3.4 - 1.95) ** 2 + (0.5 - 0.6) ** 2) ** 0.5, 2)",
+                "round(((3.4 - 3.8) ** 2 + (0.5 - 1.95) ** 2) ** 0.5, 1)",
+                "round(((3.4 - 2.1) ** 2 + (0.5 - 1.9) ** 2) ** 0.5, 2)",
               ],
             },
           },
         ],
       },
+      markingNotes: [
+        "Pass 1 reads cc, ca and cd, pass 2 adds cb, and pass 3 adds ac, ad, da and dc.",
+        "The names alone are enough: the distances only show how the order was found.",
+      ],
     },
     {
       id: "small-enough",
@@ -913,49 +871,41 @@ export default {
       subskills: ["no-index-needed"],
       prompt: [
         "Plain Python on one core manages millions of distance checks a second. A scan checks the distance from the user to every point.",
-        "For each feature, say whether it needs a geospatial index, and give the distance checks per second that a scan would cost.",
+        "For each feature, say whether it needs a geospatial index, and work out the distance checks a second that a scan would cost, on average.",
       ],
       table: {
         promptLabel: "Feature",
         columns: [
           { id: "index", label: "Needs an index", marking: "choice", options: ["Yes", "No"] },
-          { id: "work", label: "Scan cost, and why", marking: "judged" },
+          { id: "work", label: "Checks a second for a scan", marking: "judged" },
         ],
         rows: [
           {
-            prompt: 'A bakery chain\'s "shops near you" page: 140 shops, 15 lookups a second.',
-            cells: { index: "No", work: "2,100 checks a second: nothing." },
-            calc: { work: "140 * 15" },
+            prompt:
+              "A courier firm's hourly report: how many of its 7.2 million past drop-offs were within 1 km of one depot.",
+            cells: { index: "No", work: "2,000 on average: one scan of a few seconds every hour." },
+            calc: { work: "7_200_000 / 3_600" },
           },
           {
             prompt: "A city bike app: 2,500 docks, 300 lookups a second.",
-            cells: {
-              index: "No",
-              work: "750,000 checks a second: keep the docks in memory and check them all, a fraction of one core.",
-            },
+            cells: { index: "No", work: "750,000, a fraction of what one core can do." },
             calc: { work: "2_500 * 300" },
           },
           {
             prompt:
               "A planner picks the nearest of 9 warehouses for each order, 5 orders a second.",
-            cells: { index: "No", work: "45 checks a second." },
+            cells: { index: "No", work: "45." },
             calc: { work: "9 * 5" },
           },
           {
             prompt: "A ride app: 400,000 drivers online, 5,000 lookups a second.",
-            cells: {
-              index: "Yes",
-              work: "2,000,000,000 checks a second, far beyond a scan, and the drivers move too.",
-            },
+            cells: { index: "Yes", work: "2,000,000,000, far beyond a scan." },
             calc: { work: "400_000 * 5_000" },
           },
           {
             prompt:
               'A dating app: 30 million profiles, "people within 10 km", 200 lookups a second.',
-            cells: {
-              index: "Yes",
-              work: "6,000,000,000 checks a second. Each scan alone is 30 million checks.",
-            },
+            cells: { index: "Yes", work: "6,000,000,000, far beyond a scan." },
             calc: { work: "30_000_000 * 200" },
           },
         ],
@@ -1295,23 +1245,26 @@ export default {
         id: "no-shared-prefix",
         subskill: "spatial-indexes",
         question:
-          "Two shops stand 50 m apart, yet their geohashes share no first character. What explains it?",
+          "A customer stands between two shops that are 50 m apart. The shops' geohashes differ from the first character on. The search looks for shops whose code starts with the first six characters of the customer's own, and it finds one of the two. Which change finds both?",
         options: [
           {
             correct: false,
-            text: "One of the codes is wrong, because nearby points always share a prefix.",
-            wrongIdea: "One geohash cell is enough to search.",
-          },
-          { correct: true, text: "They sit either side of a boundary between two large cells." },
-          {
-            correct: false,
-            text: "Geohash scatters points at random, like any hash function.",
-            wrongIdea: "A geohash is an ordinary hash with no locality.",
+            text: "Match on the first five characters, so that one cell holds both shops.",
+            wrongIdea: "A shorter prefix always brings two close points into one cell.",
           },
           {
             correct: false,
-            text: "The codes are too long; shortening both would make them match.",
-            wrongIdea: "One geohash cell is enough to search.",
+            text: "Sort the shops by code, and read on both ways from the customer's code.",
+            wrongIdea: "Points that are close on the map are close in geohash order.",
+          },
+          {
+            correct: false,
+            text: "Store more characters for each shop, so that the codes are more exact.",
+            wrongIdea: "Longer codes bring close points closer together.",
+          },
+          {
+            correct: true,
+            text: "Read the eight cells around the customer's as well, and check distances.",
           },
         ],
       },
@@ -1319,23 +1272,26 @@ export default {
         id: "flood-areas",
         subskill: "spatial-indexes",
         question:
-          "A council stores flood-risk areas as polygons and must find every area that overlaps a planned building plot. Which index fits?",
+          "A council stores flood-risk areas as polygons. To find the areas that overlap a building plot, it indexes the geohash of each area's centre, and reads the plot's cell and the eight around it. Which areas can it miss?",
         options: [
           {
             correct: false,
-            text: "A B-tree on the latitude and longitude of each area's centre.",
-            wrongIdea: "An ordinary index on latitude and longitude answers a radius query.",
+            text: "Tiny areas that lie wholly inside the building plot",
+            wrongIdea: "An index of points finds only shapes larger than its cells.",
           },
-          { correct: true, text: "An R-tree over the polygons' bounding boxes." },
           {
-            correct: false,
-            text: "The geohash of each area's centre, searching the plot's cell only.",
-            wrongIdea: "One geohash cell is enough to search.",
+            correct: true,
+            text: "Long areas that reach the plot from a centre far away",
           },
           {
             correct: false,
-            text: "A hash index on the area ID.",
-            wrongIdea: "An exact-key index answers a spatial query.",
+            text: "Areas with a border made of thousands of short lines",
+            wrongIdea: "A more detailed shape is harder to find by its centre.",
+          },
+          {
+            correct: false,
+            text: "Areas that overlap each other as well as the plot",
+            wrongIdea: "An index returns one shape for each place.",
           },
         ],
       },
@@ -1343,26 +1299,26 @@ export default {
         id: "band-not-circle",
         subskill: "where-it-runs",
         question:
-          "A table of 9 million addresses has a B-tree index on (lat, lng). A query for addresses within 500 m is slow. Why?",
+          "A PostgreSQL table holds 9 million addresses across a country, with a B-tree index on (lat, lng). A query for addresses within 500 m reads tens of thousands of index entries to return forty. Which change cuts the entries read the most?",
         options: [
           {
             correct: false,
-            text: "It should not be slow: the composite index covers both columns of the radius test.",
-            wrongIdea: "An ordinary index on latitude and longitude answers a radius query.",
+            text: "Add a second index on (lng, lat), and let the database combine the two.",
+            wrongIdea: "Where two long bands cross, the database reads only the crossing.",
           },
           {
             correct: true,
-            text: "The range on latitude decides what is scanned, so it reads a thin band across the whole map and filters longitude inside it.",
+            text: "Keep each point in one column, with the index type that PostGIS adds.",
           },
           {
             correct: false,
-            text: "B-trees cannot store decimal numbers.",
-            wrongIdea: "Misreads what a B-tree can hold.",
+            text: "Put lng first in the index, since the country is wider than it is tall.",
+            wrongIdea: "The order of the two columns is what makes the band long.",
           },
           {
             correct: false,
-            text: "Swapping the column order to (lng, lat) fixes it.",
-            wrongIdea: "An ordinary index on latitude and longitude answers a radius query.",
+            text: "Add the address itself to the index, so that the table is never read.",
+            wrongIdea: "The time goes on reading the table, and the index entries are free.",
           },
         ],
       },
@@ -1370,26 +1326,26 @@ export default {
         id: "text-and-distance",
         subskill: "where-it-runs",
         question:
-          'A holiday-rental site wants "cosy cabin with a hot tub" within 25 km, ranked by relevance, and no listing may be lost if the search index is damaged. Which design fits?',
+          'Guests type phrases such as "cosy cabin with a hot tub", and the listings that fit the words best, within 25 km, should come first. Two million listings are kept in PostgreSQL. Where should this search run?',
         options: [
           {
             correct: false,
-            text: "The main database, with a B-tree on latitude and longitude and a LIKE on the description.",
-            wrongIdea: "An ordinary index on latitude and longitude answers a radius query.",
+            text: "In PostgreSQL, with PostGIS for the distance and `LIKE` for the words",
+            wrongIdea: "Finding a word is the same as ranking by how well a text fits.",
+          },
+          {
+            correct: false,
+            text: "In a Redis geo set, with each listing's description in a hash beside it",
+            wrongIdea: "A store that finds points quickly can also search their text.",
           },
           {
             correct: true,
-            text: "A search store fed from the main database, combining a geo filter with text scoring.",
+            text: "In Elasticsearch, with every change to a listing copied from PostgreSQL",
           },
           {
             correct: false,
-            text: "An in-memory geo set, because every location feature belongs in memory.",
-            wrongIdea: "Every location feature needs the same geospatial store.",
-          },
-          {
-            correct: false,
-            text: "The search store as the only copy of each listing, with no main database.",
-            wrongIdea: "A search index can be the source of truth.",
+            text: "In the app, over the thousand nearest listings that PostgreSQL returns",
+            wrongIdea: "The listings that fit best are among the nearest ones.",
           },
         ],
       },
@@ -1397,26 +1353,26 @@ export default {
         id: "drivers-like-shops",
         subskill: "moving-objects",
         question:
-          "A delivery app has 250,000 riders who each report every 2 seconds. A teammate proposes a PostGIS row per rider, updated on each report. What is the main problem?",
+          "A delivery app has 250,000 riders who each report every 2 seconds. A teammate proposes one PostGIS row per rider, updated on each report and covered by a spatial index. What is the main problem?",
         options: [
           {
             correct: false,
-            text: "None: index riders the same way as the restaurants.",
-            wrongIdea: "Moving objects can be indexed like static ones.",
+            text: "An index over 250,000 rows is too large to search within a second.",
+            wrongIdea: "The number of rows is what makes this workload hard.",
+          },
+          {
+            correct: false,
+            text: "The index keeps each rider's old position until it is next rebuilt.",
+            wrongIdea: "A spatial index takes in changes only when it is rebuilt.",
+          },
+          {
+            correct: false,
+            text: "Two riders at one address would overwrite each other in the index.",
+            wrongIdea: "A spatial index holds one object for each point.",
           },
           {
             correct: true,
-            text: "125,000 index updates a second for data that is stale in seconds, and nothing removes a rider who stops reporting.",
-          },
-          {
-            correct: false,
-            text: "PostGIS cannot store points.",
-            wrongIdea: "Misreads what a database extension can hold.",
-          },
-          {
-            correct: false,
-            text: "Rebuilding the index once a night is enough, as it is for restaurants.",
-            wrongIdea: "Moving objects can be indexed like static ones.",
+            text: "The database must make 125,000 index changes a second, each one durable.",
           },
         ],
       },
@@ -1424,26 +1380,26 @@ export default {
         id: "expire-a-member",
         subskill: "moving-objects",
         question:
-          "Couriers live in one Redis geo set. How should a courier who stopped reporting leave it?",
+          "Couriers live in one Redis geo set, and every report from any courier sets the set's key to expire in 30 seconds. One courier's phone dies, and the others go on reporting. What happens to the silent courier?",
         options: [
           {
             correct: false,
-            text: "Set a TTL of 30 seconds on the geo set's key.",
+            text: "It leaves the set 30 seconds after its last report, and the others stay.",
             wrongIdea: "Each member of a set can expire on its own.",
           },
           {
+            correct: false,
+            text: "It leaves with the whole set after 30 seconds, and the others come back.",
+            wrongIdea: "A key's expiry runs on even when it is set again.",
+          },
+          {
             correct: true,
-            text: "Keep each courier's last report time in a second sorted set, skip stale couriers when querying, and remove them on a timer.",
+            text: "It stays in the set, because the other reports keep renewing the expiry.",
           },
           {
             correct: false,
-            text: "Leave them: a courier's last position stays useful, like a shop's address.",
-            wrongIdea: "Moving objects can be indexed like static ones.",
-          },
-          {
-            correct: false,
-            text: "Delete the whole geo set every minute and let couriers report again.",
-            wrongIdea: "Empties every courier to remove a few.",
+            text: "It stays until a query reads it, and Redis then drops it as out of date.",
+            wrongIdea: "Redis checks the age of each member as it is read.",
           },
         ],
       },
@@ -1451,52 +1407,53 @@ export default {
         id: "too-few-found",
         subskill: "widen-search",
         question:
-          "A user asks for the 6 nearest vets. The first search, 1 km around them, finds 2. What should the service do?",
+          "A service finds the 6 nearest vets by starting 1 km around the user and doubling the radius until it has enough. In the countryside that usually takes five passes. Which change saves passes and still returns the 6 nearest?",
         options: [
           {
-            correct: false,
-            text: "Return the 2, because the search is done.",
-            wrongIdea: "Too few results is the final answer.",
-          },
-          {
             correct: true,
-            text: "Search again with a larger radius, skipping the cells already read, until 6 lie within the radius.",
+            text: "Choose the first radius from how many vets there are in that area.",
           },
           {
             correct: false,
-            text: "Search the user's cell at a longer geohash length.",
-            wrongIdea: "One geohash cell is enough to search.",
+            text: "Search only towards the nearest town, where most of the vets will be.",
+            wrongIdea: "The nearest results all lie on one side of the user.",
           },
           {
             correct: false,
-            text: "Add the 4 nearest vets from the cells already read, whatever their distance.",
-            wrongIdea: "Anything already read is as good as anything unread.",
+            text: "Use longer geohashes, so that every pass reads much smaller cells.",
+            wrongIdea: "Smaller cells make a search reach farther.",
+          },
+          {
+            correct: false,
+            text: "Widen by 1 km on each pass, so that no pass reads more than it must.",
+            wrongIdea: "Smaller steps reach a distant vet in fewer passes.",
           },
         ],
       },
       {
         id: "safe-to-stop",
         subskill: "widen-search",
-        question: "When may a widening search for the k nearest results stop?",
+        question:
+          "A search for the 4 nearest airports has read every cell that an 80 km circle touches. The five airports in those cells are 26, 47, 71, 86 and 130 km away. May it return its nearest four now?",
         options: [
           {
             correct: false,
-            text: "As soon as k results have been read from the index.",
-            wrongIdea: "Anything already read is as good as anything unread.",
+            text: "Yes: five have been read, so the nearest four of them are known.",
+            wrongIdea: "Anything already read is nearer than anything unread.",
           },
           {
             correct: false,
-            text: "When the user's own cell holds k results.",
-            wrongIdea: "One geohash cell is enough to search.",
+            text: "Yes: every cell that the circle touches has been read to the end.",
+            wrongIdea: "A finished circle also settles what lies outside it.",
+          },
+          {
+            correct: false,
+            text: "No: one at 130 km shows that the circle was drawn too small.",
+            wrongIdea: "The farthest result tells whether a search is finished.",
           },
           {
             correct: true,
-            text: "When k results lie within a radius all of whose cells have been read.",
-          },
-          {
-            correct: false,
-            text: "After a fixed three passes, whatever was found.",
-            wrongIdea: "Too few results is the final answer.",
+            text: "No: an unread cell may hold an airport that is 83 km away.",
           },
         ],
       },
@@ -1508,18 +1465,21 @@ export default {
         options: [
           {
             correct: false,
-            text: "A geohash column with a B-tree, searching the 3 by 3 block.",
-            wrongIdea: "Every location feature needs a geospatial index.",
-          },
-          { correct: true, text: "Measure the distance to all 23 shops on each visit." },
-          {
-            correct: false,
-            text: "An in-memory geo store such as Redis.",
+            text: "Give the 23 shops a geohash column with a B-tree, and search the 3 by 3 block on each visit.",
             wrongIdea: "Every location feature needs a geospatial index.",
           },
           {
+            correct: true,
+            text: "Keep the 23 shops in a plain table, and measure the distance to every one on each visit.",
+          },
+          {
             correct: false,
-            text: "A B-tree index on (lat, lng).",
+            text: "Load the 23 shops into an in-memory geo store such as Redis, and ask it on each visit.",
+            wrongIdea: "Every location feature needs a geospatial index.",
+          },
+          {
+            correct: false,
+            text: "Index the 23 shops by (lat, lng) with a B-tree, and read the nearest from it on each visit.",
             wrongIdea: "An ordinary index on latitude and longitude answers a radius query.",
           },
         ],
@@ -1527,26 +1487,26 @@ export default {
       {
         id: "which-needs-one",
         subskill: "no-index-needed",
-        question: "Which feature needs a geospatial index?",
+        question: "Which of these needs a geospatial index?",
         options: [
           {
             correct: false,
-            text: "Showing the 12 venues of one festival on a map.",
-            wrongIdea: "Every location feature needs a geospatial index.",
+            text: "Every order sent to one postcode, out of 65 million orders",
+            wrongIdea: "Any lookup by place needs a geospatial index.",
           },
           {
             correct: false,
-            text: "Showing each user's home city on their profile.",
-            wrongIdea: "Every location feature needs a geospatial index.",
+            text: "The nearest of 1,700 cash machines, for 35 users a second",
+            wrongIdea: "Any question about distance needs a geospatial index.",
           },
           {
             correct: true,
-            text: "Finding scooters within 300 m among 70,000 that move all day.",
+            text: "The homes for sale within 6 km, out of 900,000, for 70 users a second",
           },
           {
             correct: false,
-            text: "Grouping orders by country for a monthly report.",
-            wrongIdea: "Every location feature needs a geospatial index.",
+            text: "The distance of 8,500 runners from the finish, worked out every second",
+            wrongIdea: "Anything that moves needs a geospatial index.",
           },
         ],
       },
@@ -1570,13 +1530,13 @@ export default {
           {
             id: "store",
             label: "Store",
-            asks: "Where the index lives, and why that store suits this write rate and these filters.",
+            asks: "Where the index lives, why that store suits this write rate and these filters, and how it is split if one machine is not enough.",
             subskills: ["where-it-runs"],
           },
           {
             id: "query",
             label: "Query path",
-            asks: "The cells or nodes one query reads, the exact distance check, and what happens when too few results come back.",
+            asks: "The cells or nodes one query reads, what is checked on the rows they return, and what happens when too few or too many results come back.",
             subskills: ["spatial-indexes", "widen-search"],
           },
           {
@@ -1628,43 +1588,86 @@ export default {
           },
         ],
       },
+      {
+        id: "live-route",
+        fields: [
+          {
+            id: "requirements",
+            label: "Requirements",
+            asks: 'The top functional requirements as "users can" statements, and non-functional requirements with numbers.',
+            subskills: ["no-index-needed"],
+          },
+          {
+            id: "entities",
+            label: "Core entities",
+            asks: "The things the system stores.",
+            subskills: ["where-it-runs"],
+          },
+          {
+            id: "api",
+            label: "API",
+            asks: "The endpoints and live connections, with what each carries.",
+            subskills: ["where-it-runs"],
+          },
+          {
+            id: "components",
+            label: "Components",
+            asks: "The components and the calls between them, and whether any of them needs a geospatial index, with the reason.",
+            subskills: ["no-index-needed", "where-it-runs"],
+          },
+          {
+            id: "data-flow",
+            label: "Data flow",
+            asks: "Numbered steps for a point on the route, from the runner's phone to storage and to a friend who is watching.",
+            subskills: ["moving-objects"],
+          },
+          {
+            id: "deep-dives",
+            label: "Deep dives",
+            asks: "The hard parts: the write rate, the storage it adds up to, and a phone that loses its signal.",
+            subskills: ["moving-objects"],
+          },
+        ],
+      },
     ],
     structured: [
       {
         id: "restaurants-within-2-km",
         form: "location-index",
-        prompt: 'Index five million restaurants for "within 2 km".',
+        prompt:
+          'Index five million restaurants for "within 2 km". Say why an ordinary index on latitude and longitude is not enough.',
         judgeLooksFor: [
-          "Restaurants are static, so the write rate is close to zero and the read path decides.",
-          "A database extension such as PostGIS with a GiST (R-tree) index, or a geohash column with a length whose cells are at least 2 km, with the 3 by 3 block or the cells the circle touches.",
+          "Restaurants rarely change, so writes are close to zero, next to a read rate that you state.",
+          "A sound spatial index with its size and a store that suits it, such as an R-tree from a database extension, or a geohash column with cells of at least 2 km read as a 3 by 3 block.",
           "The exact distance check after the index, because cells or boxes overfetch.",
-          "No reliance on a B-tree over latitude and longitude, with the reason.",
-          "Widening for sparse areas, and a limit on the number returned.",
+          "Why an ordinary index on latitude and longitude is not enough: it narrows one direction and reads a long band.",
+          "A wider search when too few come back, and a limit when there are too many.",
         ],
       },
       {
         id: "million-drivers",
         form: "location-index",
-        prompt: "Index a million drivers who each report a location every five seconds.",
+        prompt:
+          "Index a million drivers who each report a location every five seconds, so that a rider can find a free driver nearby. Say what is lost if a machine that holds the index fails.",
         judgeLooksFor: [
           "200,000 position writes a second, worked out.",
-          "Current positions in memory, such as Redis geo sets, sharded by region or geohash prefix, with history written separately in batches.",
-          "Expiry handled despite sets having no per-member TTL: a last-seen record, filtering at read time, and periodic pruning.",
-          "Queries that read neighbouring cells, then filter by distance and by driver status.",
-          "What is lost if a node fails, and why that is acceptable when the next report rewrites it.",
+          "Current positions in a store that takes this write rate, such as Redis geo sets in memory, split by region or by geohash prefix.",
+          "A way for a silent driver to leave the index, such as a last-seen time that queries check and a job that removes old entries.",
+          "Queries that read the neighbouring cells too, and then check the true distance and whether the driver is free.",
+          "What a failed machine loses: the latest positions of its drivers, which their next reports put back within seconds.",
         ],
       },
       {
         id: "run-tracking",
-        form: "design",
+        form: "live-route",
         prompt:
-          "Design a run-tracking app that records routes and shows a friend's run as it happens.",
+          "Design a run-tracking app that records routes and shows a friend's run as it happens. Estimate the points a second at the busiest time and the storage a year.",
         judgeLooksFor: [
-          "Route points batched on the phone and uploaded every few seconds, and stored durably as a time series per run.",
-          "A friend's live view delivered by push from the server that receives the points, not by a nearby search.",
-          "A geospatial index only where a requirement needs distance, such as runs near me, and a statement that the live view does not.",
-          "What happens when the phone loses signal: buffered points uploaded later, in order.",
-          "Rough numbers: runners at peak, points a second, and storage a year.",
+          "Route points sent from the phone, such as in a batch every few seconds, and stored durably in order for each run.",
+          "New points carried to a friend who is watching, such as by a push over an open connection.",
+          "No geospatial index for the live view, with the reason: it looks up one known run, and asks nothing about distance. An index only for a feature that does, such as runs near me.",
+          "A phone that loses its signal keeps the points and uploads them later, in order.",
+          "Rough numbers with their working: points a second at the busiest time, and storage a year.",
         ],
       },
     ],
@@ -1673,7 +1676,7 @@ export default {
         id: "dating-app",
         form: "design",
         prompt:
-          "Design a dating app in which users see profiles of people near them and swipe to like or pass, and a match forms when two people like each other.",
+          "Design a dating app in which users see people near them who fit their preferences and whom they have not swiped on before, swipe to like or pass, and match when two people like each other. Say how two likes sent at the same moment end in one match.",
         judgeLooksFor: [
           "Requirements: users can set preferences, see profiles near them, swipe, and learn of a match, with numbers such as active users, swipes a second or how fast profiles load.",
           "Entities and API: users with a location, swipes and matches, with calls to update the location, get nearby profiles by position and distance, and send a swipe.",

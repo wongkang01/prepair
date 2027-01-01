@@ -301,13 +301,13 @@ export default {
       subskills: ["fast-reads", "large-files", "read-vs-write"],
       prompt: [
         "A QR menu service: each restaurant table carries a QR code holding a short code, and scanning it opens the restaurant's current menu, a PDF.",
-        "The design: the diner's phone calls the API servers. The API looks up the code in a cache (entries kept for a day), then in the database (`codes`: code, menu key). Menu PDFs sit in an object store under a new key for each version, and phones fetch them through a CDN. Restaurants upload a new menu with a signed URL, and a handler receives the store's upload events and updates the database and the cache.",
-        "Restaurant 31's code `k7Qm` points at `menus/31-v4.pdf`. The cache is empty, and the CDN edge near the restaurant already holds version 4. Follow each step, and say what the cache does and what happens.",
+        "The design: the diner's phone calls the API servers. The API looks up the code in a cache (entries kept for a day), then in the database (`codes`: code, menu key), and answers with a redirect to the PDF's CDN address. Menu PDFs sit in an object store under a new key for each version, and the CDN fetches from there what it does not hold. Restaurants upload a new menu with a signed URL. A handler receives the store's upload events, writes the new key to the database and removes the old cache entry.",
+        "Restaurant 31's code `k7Qm` points at `menus/31-v4.pdf`. The cache is empty, and the CDN edge near the restaurant already holds version 4. For each step, say which parts the request passes through, what the cache does, and what comes of it.",
       ],
       table: {
         promptLabel: "Step",
         columns: [
-          { id: "hop", label: "Where it goes", marking: "judged" },
+          { id: "hop", label: "Parts it passes through", marking: "judged" },
           {
             id: "cache",
             label: "Cache",
@@ -339,8 +339,7 @@ export default {
             cells: {
               hop: "Phone to the CDN edge",
               cache: "Not used",
-              result:
-                "The edge holds version 4 and serves it. Neither the API nor the store is touched.",
+              result: "The edge holds version 4 and serves it.",
             },
           },
           {
@@ -357,7 +356,7 @@ export default {
               hop: "Restaurant to API",
               cache: "Not used",
               result:
-                "The API records version 5 as pending under the new key `menus/31-v5.pdf` and returns a URL signed for one upload to that key.",
+                "The API returns a URL signed for one upload, to the new key `menus/31-v5.pdf`.",
             },
           },
           {
@@ -365,7 +364,7 @@ export default {
             cells: {
               hop: "Restaurant to the object store, with the signed URL",
               cache: "Not used",
-              result: "The store keeps the new PDF. The API servers never see its bytes.",
+              result: "The store keeps the new PDF.",
             },
           },
           {
@@ -383,11 +382,15 @@ export default {
               hop: "Phone to API, cache, database; then phone to the CDN edge, which fetches from the store",
               cache: "Miss",
               result:
-                "The database gives version 5, which is cached again. The edge has never seen the new key, so it fetches it once from the store. No diner sees the old menu after the update.",
+                "The database gives version 5, which the API caches. The edge does not hold the new key, so it fetches the file from the store and serves it.",
             },
           },
         ],
       },
+      markingNotes: [
+        "The PDF's bytes pass through the store and the CDN, and at no step through the API servers.",
+        "A new key for each version means that the edge cannot serve the old menu under the new address.",
+      ],
     },
     {
       id: "cache-outage",
@@ -401,7 +404,7 @@ export default {
       table: {
         promptLabel: "Question",
         columns: [
-          { id: "answer", label: "Answer", marking: "exact" },
+          { id: "answer", label: "Answer", marking: "exact", format: "A number" },
           { id: "how", label: "How", marking: "judged" },
         ],
         rows: [
@@ -438,12 +441,15 @@ export default {
               "The cache comes back empty, and in its first minute it answers only 40 percent of redirects. How many reads a second reach the database then?",
             cells: {
               answer: "18,000",
-              how: "The 60 percent that miss: still over four times what the database can serve, so a cold cache needs warming or a limit on misses.",
+              how: "The 60 percent of 30,000 that miss.",
             },
             calc: { answer: "30_000 * 60 / 100", how: "100 - 40" },
           },
         ],
       },
+      markingNotes: [
+        "Even once the cache is back, an empty one leaves the database with more than four times what it can serve, so it has to be warmed first or the misses limited.",
+      ],
     },
     {
       id: "last-loaf",
@@ -452,14 +458,14 @@ export default {
       subskills: ["read-vs-write"],
       prompt: [
         "A bakery's site sells a limited rye loaf, and 1 is left. Ana and Ben press buy at the same moment. Each row describes how an order is written and the order in which their steps run.",
-        "Give how many loaves are sold, the stock afterwards, and what each buyer is told.",
+        "Give how many loaves are sold, the stock afterwards, and what each buyer is told and why.",
       ],
       table: {
         promptLabel: "How the order is written",
         columns: [
-          { id: "sold", label: "Loaves sold", marking: "exact" },
-          { id: "stock", label: "Stock afterwards", marking: "exact" },
-          { id: "told", label: "What each buyer is told", marking: "judged" },
+          { id: "sold", label: "Loaves sold", marking: "exact", format: "A number" },
+          { id: "stock", label: "Stock afterwards", marking: "exact", format: "A number" },
+          { id: "told", label: "What each buyer is told, and why", marking: "judged" },
         ],
         rows: [
           {
@@ -468,7 +474,7 @@ export default {
             cells: {
               sold: "2",
               stock: "0",
-              told: "Both are told they bought it. Each read 1 and wrote 0, so the stock hides the oversell: two orders, one loaf.",
+              told: "Both are told they bought it, because each had read 1.",
             },
             calc: { sold: "1 + 1", stock: "1 - 1" },
           },
@@ -477,7 +483,7 @@ export default {
             cells: {
               sold: "2",
               stock: "-1",
-              told: "Both are told they bought it. At least the negative stock shows the oversell.",
+              told: "Both are told they bought it, because the check still passed for each.",
             },
             calc: { sold: "1 + 1", stock: "1 - 2" },
           },
@@ -517,12 +523,16 @@ export default {
             cells: {
               sold: "1",
               stock: "0",
-              told: "Ana gets it and Ben reads 0. The unguarded code only looks correct because the requests did not overlap; under load they will.",
+              told: "Ana gets the loaf. Ben reads 0, because Ana had already written, and he is told it has sold out.",
             },
             calc: { sold: "1", stock: "1 - 1" },
           },
         ],
       },
+      markingNotes: [
+        "In the first row the stock ends at 0, so nothing in it shows that two loaves were sold. In the second it ends at -1, which at least does.",
+        "The last row comes out right by luck: the same code sells the loaf twice as soon as two requests overlap.",
+      ],
     },
     {
       id: "short-codes",
@@ -530,8 +540,8 @@ export default {
       title: "Short codes on parcel labels",
       subskills: ["fast-reads", "hard-part"],
       prompt: [
-        "A courier prints a short link on every parcel label; scanning it opens the parcel's tracking page. The courier ships 4 million parcels a day, and a link must work for 2 years. A code uses letters and digits, 62 symbols, and must not reveal how many parcels the courier ships.",
-        "Write the short-code scheme: fill in each setting, with the numbers behind it.",
+        "A courier prints a short link on every parcel label; scanning it opens the parcel's tracking page. The courier ships 4 million parcels a day, and a link must work for 2 years. Labels are scanned far more often than they are printed, and the courier may later point a link at another page. A code uses letters and digits, 62 symbols, and must not reveal how many parcels the courier ships.",
+        "Write the short-code scheme: give each setting, and why it is right for this courier. Where a setting is a number, the reason is how you got it.",
       ],
       answer: {
         promptLabel: "Setting",
@@ -568,53 +578,55 @@ export default {
             calc: { value: ["7", "62 ** 7"] },
           },
           {
-            prompt: "Generation",
+            prompt: "How a code is made, and how two parcels are kept from sharing one",
             cells: {
               value:
                 "A random 7-character code, inserted with a uniqueness constraint on the code, and a new one drawn on a conflict.",
-              why: "A counter in base 62 is shorter and never collides, but consecutive codes reveal the volume and let anyone guess other parcels' links.",
+              why: "Codes from a counter would show how many parcels there are. Random ones show nothing.",
             },
           },
           {
-            prompt: "Chance that a new code collides when all the codes are in use",
+            prompt:
+              "Chance, in percent, that a new code is already taken once every code needed is in use",
             cells: {
               value: "0.08 percent",
-              why: "Used codes over possible codes. The constraint catches the rare collision, and one redraw almost always succeeds.",
+              why: "Codes in use over possible codes.",
             },
             calc: { value: "round(2_920_000_000 / 62 ** 7 * 100, 2)" },
           },
           {
-            prompt: "Row and storage",
+            prompt: "What a row holds, its rough size, and the size of all the rows",
             cells: {
               value:
                 "Code as the primary key, the parcel ID, the creation time and the expiry: about 100 bytes, so about 292 GB in all.",
-              why: "One small table, read by its primary key.",
+              why: "The size of one row times the codes needed.",
             },
             calc: { value: ["100", "2_920_000_000 * 100 / 1_000_000_000"] },
           },
           {
-            prompt: "Read path",
+            prompt: "Where a scan looks the code up, step by step, and the redirect status it gets",
             cells: {
               value:
                 "Look up the code in a cache, then in the database by primary key, and redirect with 302 to the tracking page.",
-              why: "Scans far outnumber new labels. 302 rather than 301, so browsers do not keep the target for ever and the courier can change it.",
+              why: "Scans far outnumber new labels, so the cache takes most of them. With 302 a browser asks again each time, so a link that has been moved works at once.",
             },
           },
           {
-            prompt: "Expiry",
+            prompt: "What an expired link answers, and what becomes of its row",
             cells: {
               value:
                 "After 2 years the read path answers 410, and a nightly job deletes expired rows.",
-              why: "Frees the codes and the space.",
+              why: "The link has done its two years, and deleting the row frees its code and its space.",
             },
           },
         ],
       },
       markingNotes: [
-        "Any length of 7 or more is accepted, and the collision chance is marked against the length the player chose. Any row size from about 50 to 500 bytes is accepted if the total follows from it.",
-        "A hash of the parcel ID cut to 7 characters is accepted only with a uniqueness check and a rule for collisions; without one it fails, because cut hashes collide.",
-        "A counter with base 62 encoding is accepted if the player scrambles it, for example with a reversible mix of the bits, so codes are not consecutive.",
-        "A read path that always queries the database is marked down for subskill 4.",
+        "Any length of 7 or more is right, with a collision chance that fits it. So is any row of about 50 to 500 bytes, with a total that follows from it.",
+        "A hash of the parcel ID cut to 7 characters also works, with a uniqueness check and a rule for collisions. Without them two parcels can share a code, because cut hashes collide.",
+        "A counter in base 62 never collides, and it works once it is scrambled, for example with a reversible mix of the bits, so that codes do not run in order.",
+        "307 does the same job as 302 here. 404 is also a fair answer for an expired link.",
+        "Without a cache, every scan is a database read, and the same few labels are read again and again.",
       ],
     },
     {
@@ -623,8 +635,9 @@ export default {
       title: "File metadata for homework uploads",
       subskills: ["large-files"],
       prompt: [
-        "A school's homework service lets pupils upload project files of up to 2,000 MB from home, such as videos, and resume an upload that breaks. Teachers list the submissions for an assignment and download them. Uploads go in 10 MB parts straight to an object store.",
-        "Write the file metadata schema and the rules around it.",
+        "A school's homework service lets pupils upload project files of up to 2,000 MB from home, such as videos, and resume an upload that breaks. Each pupil has one submission per assignment, holding one file. Teachers list the submissions for an assignment and download them.",
+        "Uploads go in 10 MB parts straight to an object store, as a multipart upload. A pupil may close the laptop as soon as the last part has been sent.",
+        "Write the file metadata schema and the rules around it, and say why each part is as it is.",
       ],
       answer: {
         promptLabel: "Part of the schema",
@@ -634,47 +647,47 @@ export default {
         ],
         rows: [
           {
-            prompt: "`files` table",
+            prompt: "`files` table: its columns",
             cells: {
               content:
                 "id, owner, name, size in bytes, content type, object key, status (uploading, ready, failed), upload ID, created and completed times.",
-              why: "Everything the app lists and checks. The key links to the bytes; the upload ID lets an upload resume.",
+              why: "The key finds the bytes, the upload ID lets an upload resume, and the status keeps a half-uploaded file away from teachers.",
             },
           },
           {
-            prompt: "`submissions` table",
+            prompt: "`submissions` table: its columns, and the constraint and index it needs",
             cells: {
               content:
-                "assignment, pupil, file, submitted time, with one submission per pupil per assignment.",
-              why: "Teachers list by assignment, so it gets an index; the unique pair stops a double submission.",
+                "assignment, pupil, file, submitted time. A unique constraint on assignment and pupil, whose index also lists an assignment's submissions.",
+              why: "The unique pair stops a second submission, and teachers list by assignment.",
             },
           },
           {
-            prompt: "Parts of the biggest file",
+            prompt: "Number of parts in the biggest file",
             cells: {
               content: "200 parts",
-              why: "2,000 MB in 10 MB parts, well within a store's usual part limit.",
+              why: "2,000 MB in 10 MB parts.",
             },
             calc: { content: "2_000 / 10" },
           },
           {
-            prompt: "Tracking parts",
+            prompt: "Where a broken upload learns which parts have arrived",
             cells: {
               content:
-                "No table of parts is needed: the store lists the parts it holds for an upload ID. A table of parts is accepted if the player wants progress shown on another device.",
-              why: "Resume asks which parts arrived and sends the rest.",
+                "From the store, which lists the parts it holds for an upload ID. No table of parts is needed.",
+              why: "The store already knows, and only the missing parts are sent again.",
             },
           },
           {
-            prompt: "Becoming ready",
+            prompt: "What completes the upload, and what sets the file to ready",
             cells: {
               content:
-                "The store's completion event sets the status to ready, after checking the size against the row.",
-              why: "The pupil may close the laptop the moment the last part lands.",
+                "A job on the server finds uploads whose parts have all arrived and tells the store to complete them. Once the store has the whole file, the server checks its size and sets the status to ready.",
+              why: "The store makes no object, and sends no event, until something completes the upload, and the laptop may already be closed.",
             },
           },
           {
-            prompt: "Left out of the schema",
+            prompt: "What the app handles but must not keep in the database",
             cells: {
               content: "The bytes, and any signed URL.",
               why: "The bytes live in the store; signed URLs expire and are made per request.",
@@ -683,8 +696,9 @@ export default {
         ],
       },
       markingNotes: [
-        "A schema with the bytes in a column fails subskill 5.",
-        "A design with no status, so a half-uploaded file appears to teachers, is marked down.",
+        "The columns can differ, as long as the app can find the bytes, resume an upload and tell a finished file from an unfinished one.",
+        "A table of parts is also right, kept up to date as parts arrive, for example to show progress on another device.",
+        "The app may complete the upload itself when it is still open, as long as something on the server does it when the app has gone. The store's completion event can then set the file to ready.",
       ],
     },
     {
@@ -709,7 +723,8 @@ export default {
         ],
         rows: [
           {
-            prompt: "Showing the places left",
+            prompt:
+              "Showing the places left while the customer browses, and where the count is read",
             cells: {
               what: "Show the courses and their places from a replica or a cache. The count may be a few seconds old.",
               inside: "No",
@@ -718,12 +733,12 @@ export default {
           {
             prompt: "Taking the places",
             cells: {
-              what: "Begin the transaction on the primary. For each chosen course, in order of course ID: `UPDATE courses SET places_left = places_left - 1 WHERE id = :course AND places_left >= 1`.",
+              what: "Begin the transaction on the primary. For each chosen course: `UPDATE courses SET places_left = places_left - 1 WHERE id = :course AND places_left >= 1`.",
               inside: "Yes",
             },
           },
           {
-            prompt: "Finding that one course is full",
+            prompt: "One of the chosen courses turns out to be full",
             cells: {
               what: "If any update changed no row, roll back and tell the customer which course is full.",
               inside: "Yes",
@@ -743,10 +758,10 @@ export default {
         ],
       },
       markingNotes: [
-        "The guard that takes the places may instead be a row lock taken with `SELECT ... FOR UPDATE` before the update.",
-        "Updating in course ID order earns credit: two bookings that update the same two courses in opposite orders can deadlock, and the database then aborts one of them.",
-        "Deciding from the count shown before the booking, or reading the count in one request and writing it in another with no guard, fails subskill 6.",
-        "Sending the email inside the transaction is marked down: it keeps the course rows locked while it waits, and a sent email cannot be rolled back.",
+        "Locking each course row with `SELECT ... FOR UPDATE` before the update works as well as the condition in the update.",
+        "The count shown while browsing cannot decide the booking, and neither can a count read in one request and written in another with no guard.",
+        "An email sent inside the transaction keeps the course rows locked while it goes out, and it cannot be taken back on a rollback.",
+        "Worth knowing, though the question does not ask for it: two bookings that take the same two courses in opposite orders can deadlock, and taking them in course ID order prevents that.",
       ],
     },
     {
@@ -755,69 +770,64 @@ export default {
       title: "Where a 45-minute interview went",
       subskills: ["framework-in-time"],
       prompt: [
-        "A candidate designs a book club app in a 45-minute interview. They spend 14 minutes on requirements, 6 on core entities, 9 on the API and 13 on the high-level design, and the interview ends. In this interview all 45 minutes are design time, with no introductions and no questions at the end.",
-        "Answer each question with a number, and say what it tells you.",
+        "A candidate designs a book club app in a 45-minute interview. They spend 14 minutes on requirements, 6 on core entities, 9 on the API and 13 on the high-level design, in that order. All 45 minutes are design time, with no introductions and no questions at the end.",
+        "Answer each question with a number. Then say whether that is too much, too little or about right for a good answer in 45 minutes.",
       ],
       table: {
         promptLabel: "Question",
         columns: [
-          { id: "answer", label: "Answer", marking: "exact" },
-          { id: "means", label: "What it tells you", marking: "judged" },
+          { id: "answer", label: "Answer", marking: "exact", format: "A number" },
+          {
+            id: "verdict",
+            label: "For a good answer",
+            marking: "choice",
+            options: ["Too much", "Too little", "About right"],
+          },
         ],
         rows: [
           {
             prompt: "Minutes spent before the high-level design started",
-            cells: {
-              answer: "29",
-              means: "Almost two thirds of the interview went before any design was drawn.",
-            },
+            cells: { answer: "29", verdict: "Too much" },
             calc: { answer: "14 + 6 + 9" },
           },
           {
-            prompt: "Minutes left for deep dives",
-            cells: {
-              answer: "3",
-              means:
-                "Too few to go deep on anything, so the interviewer never sees the candidate reason about the hard part.",
-            },
+            prompt: "Minutes left for deep dives once the high-level design is finished",
+            cells: { answer: "3", verdict: "Too little" },
             calc: { answer: "45 - 14 - 6 - 9 - 13" },
           },
           {
-            prompt: "Requirements as a percentage of the interview, to the nearest whole number",
-            cells: {
-              answer: "31",
-              means: "A list that long usually means the candidate did not stop at the top three.",
-            },
+            prompt:
+              "Percentage of the interview spent on requirements, to the nearest whole number",
+            cells: { answer: "31", verdict: "Too much" },
             calc: { answer: "round(14 / 45 * 100)" },
           },
           {
             prompt:
-              "With requirements cut to 5 minutes, entities to 2 and the API to 5, how many minutes are left for the design and the deep dives?",
-            cells: {
-              answer: "33",
-              means: "Enough for a full design and real deep dives.",
-            },
+              "With requirements cut to 5 minutes, entities to 2 and the API to 5: minutes left for the design and the deep dives together",
+            cells: { answer: "33", verdict: "About right" },
             calc: { answer: "45 - 5 - 2 - 5" },
           },
           {
-            prompt: "If the design then takes 15 minutes, how many are left for deep dives?",
-            cells: {
-              answer: "18",
-              means: "Room for two deep dives, or one with a few minutes in hand.",
-            },
+            prompt:
+              "With those cuts, and 15 minutes on the high-level design: minutes left for deep dives",
+            cells: { answer: "18", verdict: "About right" },
             calc: { answer: "45 - 5 - 2 - 5 - 15" },
           },
         ],
       },
+      markingNotes: [
+        "Almost two thirds of this interview went before any design was drawn. A usual plan takes about 5 minutes for requirements, 2 for entities, 5 for the API and 10 to 15 for the high-level design.",
+        "With 3 minutes left, the interviewer never hears how the candidate thinks about the hard part. With 18 there is room for one deep dive done well, or two short ones.",
+      ],
     },
     {
       id: "unjustified-blocks",
       type: "predict",
-      title: "A costume-hire shop with too many boxes",
+      title: "A design for a costume-hire shop",
       subskills: ["justified-blocks"],
       prompt: [
         "A town's costume-hire shop has these requirements: 5,000 customers, each viewing about 20 pages a day; about 300 hires a day; a photo of each costume of up to 5 MB; all customers live in one town; a costume must never be hired to two people for the same dates; the site should stay up if one server fails.",
-        "A proposed design has the parts below. Say whether to keep or cut each, and name the requirement that decides it.",
+        "A proposed design has the parts below. Say whether to keep or cut each, and name the requirement that decides it, or say that no requirement needs it.",
       ],
       table: {
         promptLabel: "Part",
@@ -830,8 +840,7 @@ export default {
             prompt: "Two API servers behind a load balancer",
             cells: {
               verdict: "Keep",
-              requirement:
-                "Stay up if one server fails. One server could carry the load on its own.",
+              requirement: "The site should stay up if one server fails.",
             },
           },
           {
@@ -864,8 +873,7 @@ export default {
             prompt: "An object store with signed URLs for costume photos",
             cells: {
               verdict: "Keep",
-              requirement:
-                "A photo of each costume. Files belong in an object store, not the database.",
+              requirement: "A photo of up to 5 MB for each costume.",
             },
           },
           {
@@ -885,6 +893,9 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "For a part to cut, it is enough to say which number is too small to need it, or that no requirement asks for it. Working the number out is not needed.",
+      ],
     },
     {
       id: "find-the-hard-part",
@@ -945,14 +956,14 @@ export default {
         ],
       },
       markingNotes: [
-        "The last column passes for any part that is ordinary for this product, with or without the recorded one.",
-        "Each row passes on the hard part and the deep dive. A deep dive on a part that every design does the same way, such as the login, fails the row.",
+        "Any part that is ordinary for the product is right in the last column, not only the example shown.",
+        "A deep dive belongs on something this product makes difficult, so a part that every design does the same way, such as the login, is not one.",
       ],
     },
     {
       id: "stale-or-firm",
       type: "predict",
-      title: "Reads in a campus bookshop",
+      title: "Six reads in a campus bookshop",
       subskills: ["read-vs-write", "fast-reads"],
       prompt: [
         "A campus bookshop runs click and collect. Its database has a primary and a replica that can lag a few seconds, and a cache sits in front for product pages.",
@@ -1016,6 +1027,9 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "Where a read may be stale, the cache and the replica are both right, except that the cache holds product pages and not the sales report.",
+      ],
     },
   ],
 
@@ -1608,76 +1622,28 @@ export default {
       {
         id: "where-time-goes",
         subskill: "framework-in-time",
-        question: "In a small design interview, where should most of the time go?",
-        options: [
-          {
-            correct: false,
-            text: "Requirements, because a longer list is a better answer",
-            wrongIdea: "A longer list of requirements is a better answer.",
-          },
-          { correct: true, text: "The high-level design and the deep dives" },
-          {
-            correct: false,
-            text: "The API, listing every endpoint the product might ever need",
-            wrongIdea: "Completeness of the API matters more than the design.",
-          },
-          {
-            correct: false,
-            text: "Estimating every number before choosing anything",
-            wrongIdea: "Every estimate is worth making, whether or not it changes a decision.",
-          },
-        ],
-      },
-      {
-        id: "stuck-on-requirements",
-        subskill: "framework-in-time",
         question:
-          "Twenty minutes into a 50-minute interview you are still on requirements. What do you do?",
-        options: [
-          {
-            correct: true,
-            text: "Fix the top three, say the rest are out of scope, and move on to the design",
-          },
-          {
-            correct: false,
-            text: "Finish the list, since missing a requirement fails the interview",
-            wrongIdea: "A longer list of requirements is a better answer.",
-          },
-          {
-            correct: false,
-            text: "Skip the high-level design and go straight to a deep dive",
-            wrongIdea: "Deep dives stand on their own without a design to hang on.",
-          },
-          {
-            correct: false,
-            text: "Ask the interviewer for more time",
-            wrongIdea: "The time limit is negotiable.",
-          },
-        ],
-      },
-      {
-        id: "shortener-hard-part",
-        subskill: "hard-part",
-        question: "For a URL shortener, which part deserves the deep dive?",
+          "Eleven minutes into a 40-minute interview on a small product, the requirements, entities and API are agreed. How should the other 29 go?",
         options: [
           {
             correct: false,
-            text: "Hashing each long URL to a short code, which needs no further thought",
-            wrongIdea: "A hash of the URL needs no collision check.",
+            text: "25 on the high-level design, so that no component is missing, then 4 on its hardest part",
+            wrongIdea: "A complete diagram matters more than a deep dive.",
+          },
+          {
+            correct: false,
+            text: "10 on estimates for storage and traffic, then 19 on the high-level design",
+            wrongIdea:
+              "Every estimate is worth making before the design, whether or not it changes a decision.",
           },
           {
             correct: true,
-            text: "Creating unique short codes and serving a very high rate of redirects fast",
+            text: "17 on the high-level design, then 12 on the part of it that is hardest to get right",
           },
           {
             correct: false,
-            text: "Making every redirect read the database, so none is ever stale",
-            wrongIdea: "Every redirect must reach the database.",
-          },
-          {
-            correct: false,
-            text: "The layout of the page that creates links",
-            wrongIdea: "Any part of the product will do for the deep dive.",
+            text: "7 on the high-level design, then 22 on a short deep dive into each component in turn",
+            wrongIdea: "Deep dives should cover every component equally.",
           },
         ],
       },
@@ -1685,52 +1651,26 @@ export default {
         id: "cut-hash",
         subskill: "hard-part",
         question:
-          "A shortener takes the start of a hash of each long URL as its code. Two different long URLs come out with the same code. What should the design have done?",
+          "A shortener uses the first 8 characters of a hash of the long URL as its code. Which change makes sure that a code never leads to the wrong page?",
         options: [
           {
             correct: false,
-            text: "Nothing: two different URLs never share the start of a hash",
-            wrongIdea: "A hash of the URL needs no collision check.",
+            text: "Look the code up first, and insert it in a second step if no other link has it yet.",
+            wrongIdea: "A check and then a write cannot be overtaken by another request.",
+          },
+          {
+            correct: false,
+            text: "Move to a longer hash function, such as SHA-256, and go on using its first 8 characters.",
+            wrongIdea: "A stronger hash has fewer collisions even when it is cut short.",
+          },
+          {
+            correct: false,
+            text: "Keep 10 characters of the hash in place of 8, which leaves room for every URL there is.",
+            wrongIdea: "A hash of the URL needs no collision check when it is long enough.",
           },
           {
             correct: true,
-            text: "Insert each code under a uniqueness constraint, and on a conflict change the input and hash again",
-          },
-          {
-            correct: false,
-            text: "Store the second link over the first, since the code is the same anyway",
-            wrongIdea: "A hash of the URL needs no collision check.",
-          },
-          {
-            correct: false,
-            text: "Skip the cache and read the database on every redirect, so the right link is found",
-            wrongIdea: "Every redirect must reach the database.",
-          },
-        ],
-      },
-      {
-        id: "file-service-hard-part",
-        subskill: "hard-part",
-        question: "For a file storage service, what is the hard part?",
-        options: [
-          {
-            correct: false,
-            text: "Nothing in particular: a failed upload just starts again",
-            wrongIdea: "A failed upload must restart from the beginning.",
-          },
-          {
-            correct: true,
-            text: "Moving large files reliably and keeping every device's copy in step",
-          },
-          {
-            correct: false,
-            text: "Storing each file's bytes in the database alongside its name",
-            wrongIdea: "File bytes belong in the database.",
-          },
-          {
-            correct: false,
-            text: "The sign-up form",
-            wrongIdea: "Any part of the product will do for the deep dive.",
+            text: "Make the code unique in the table, and when an insert is refused, hash again with a suffix.",
           },
         ],
       },
@@ -1738,46 +1678,52 @@ export default {
         id: "club-sign-up",
         subskill: "justified-blocks",
         question:
-          "A sports club's sign-up sheet has 350 members and a few sign-ups a day. A proposed design has a cache, a queue and two shards. What fits?",
+          "A swimming club's site has 350 members and about 240 page views a day. Each sign-up makes a PDF membership card, which takes 50 seconds, and the member must get an answer at once. A draft design has a cache, a queue with a worker, and a read replica. Which of them should stay?",
         options: [
           {
             correct: false,
-            text: "Keep all three, because they will be needed eventually",
-            wrongIdea: "The first design should already be scaled out.",
-          },
-          { correct: true, text: "One service and one database, with none of the three" },
-          {
-            correct: false,
-            text: "Keep the cache, because every read must otherwise reach the database",
-            wrongIdea: "Every read must be kept off the database, whatever the load.",
+            text: "The cache, so that the member list is not read from the database on each page view",
+            wrongIdea: "Reads must be kept off the database, whatever the load.",
           },
           {
             correct: false,
-            text: "Keep the shards, because sharding is the first answer to growth",
-            wrongIdea: "The first design should already be scaled out.",
+            text: "The replica, so that page views do not slow the sign-ups down on the primary",
+            wrongIdea: "Reads and writes need separate machines from the start.",
+          },
+          {
+            correct: false,
+            text: "None of them, since 350 members are few enough for one server and one database",
+            wrongIdea: "A small user count rules out every extra part.",
+          },
+          {
+            correct: true,
+            text: "The queue, so that the card is made after the sign-up has been answered",
           },
         ],
       },
       {
         id: "cdn-reason",
         subskill: "justified-blocks",
-        question: "Which reason justifies adding a CDN to a design?",
+        question: "Which of these requirements is a reason to add a CDN to a design?",
         options: [
-          { correct: true, text: "Users on several continents download the same large files" },
           {
             correct: false,
-            text: "Every design should have one",
-            wrongIdea: "A block belongs in the design without a requirement behind it.",
+            text: "Each user's home page is built from their own orders and must load within a second.",
+            wrongIdea: "A CDN speeds up pages that are different for every user.",
+          },
+          {
+            correct: true,
+            text: "Players in Lagos and Lima download the same game update on the day that it comes out.",
           },
           {
             correct: false,
-            text: "It makes orders consistent",
+            text: "A warehouse sends 700 stock changes a second, and none of them may be lost.",
             wrongIdea: "A CDN helps the write path.",
           },
           {
             correct: false,
-            text: "The database is too large for one machine",
-            wrongIdea: "A CDN stores the primary data.",
+            text: "Photos are kept for ten years and must survive the loss of a disk.",
+            wrongIdea: "A CDN is where the files themselves are kept.",
           },
         ],
       },
@@ -1785,68 +1731,50 @@ export default {
         id: "hit-rate-load",
         subskill: "fast-reads",
         question:
-          "A redirect service serves 60,000 requests a second, and its cache answers 95 percent of them. How many reads a second reach the database?",
+          "A redirect service takes 60,000 requests a second. Its cache hit rate falls from 98 percent to 92 percent. How does the number of database reads a second change?",
         options: [
           {
             correct: false,
-            text: "60,000",
-            wrongIdea: "Every redirect must reach the database.",
+            text: "From 1,200 to 1,272",
+            wrongIdea: "The database load grows by the same percentage as the hit rate falls.",
           },
-          { correct: false, text: "57,000", wrongIdea: "Swaps hits and misses." },
-          { correct: true, text: "3,000" },
           {
             correct: false,
-            text: "0",
-            wrongIdea: "A cache answers every request once it is warm.",
+            text: "From 58,800 to 55,200",
+            wrongIdea: "The hit rate is the share of requests that reach the database.",
+          },
+          { correct: true, text: "From 1,200 to 4,800" },
+          {
+            correct: false,
+            text: "From 1,200 to 60,000",
+            wrongIdea: "Once the hit rate drops, every redirect must reach the database.",
           },
         ],
       },
       {
         id: "fastest-redirect",
         subskill: "fast-reads",
-        question: "Which read path is best for turning a short code into its long URL?",
+        question:
+          "A shortener gets 22,000 redirects a second, and its database can serve 2,500 reads a second. Owners can change where a link leads, and the change must show within seconds. Which read path fits?",
         options: [
+          {
+            correct: false,
+            text: "Cache each code for a day, and let the entry run out by itself after an edit.",
+            wrongIdea: "A cached entry corrects itself soon enough without being touched.",
+          },
           {
             correct: true,
-            text: "Look the code up in a cache, and on a miss read the database by primary key",
+            text: "Cache each code for a day, and delete the entry when its owner makes an edit.",
           },
           {
             correct: false,
-            text: "Always read the database, because a cached entry could be stale",
+            text: "Answer 301, so that browsers remember the target and do not ask a second time.",
+            wrongIdea: "An answer that a browser has stored can still be changed from the server.",
+          },
+          {
+            correct: false,
+            text: "Read the database by its key each time, so that no visitor gets an old target.",
             wrongIdea: "Every redirect must reach the database.",
-          },
-          {
-            correct: false,
-            text: "Put the code on a queue and redirect when a worker has looked it up",
-            wrongIdea: "A queue makes a lookup faster.",
-          },
-          {
-            correct: false,
-            text: "Scan the links table for the code",
-            wrongIdea: "A lookup by key needs no index.",
-          },
-        ],
-      },
-      {
-        id: "upload-fails-late",
-        subskill: "large-files",
-        question: "A chunked upload of a 7 GB file fails at 90 percent. What is sent again?",
-        options: [
-          {
-            correct: false,
-            text: "The whole file",
-            wrongIdea: "A failed upload must restart from the beginning.",
-          },
-          { correct: true, text: "Only the chunks that were not acknowledged" },
-          {
-            correct: false,
-            text: "Nothing: the store keeps partial chunks and finishes them",
-            wrongIdea: "A chunk cut off halfway is kept.",
-          },
-          {
-            correct: false,
-            text: "The file, through the API servers this time",
-            wrongIdea: "Uploads must pass through the application servers.",
           },
         ],
       },
@@ -1878,46 +1806,50 @@ export default {
         id: "last-item-overlap",
         subskill: "read-vs-write",
         question:
-          "Two shoppers buy the last item at the same moment. Each request reads the stock and then, in a separate statement, writes it. What can happen?",
+          "A shop's order code reads the stock, spends 80 ms on other checks, then writes the stock back one lower. It takes no lock, and it checks nothing as it writes. One item is left, and two orders arrive 30 ms apart. What happens?",
         options: [
           {
             correct: false,
-            text: "Nothing goes wrong: two orders for the last item never overlap in time",
-            wrongIdea: "Two orders for the last item cannot overlap.",
-          },
-          { correct: true, text: "Both read 1, and both orders go through" },
-          {
-            correct: false,
-            text: "The database always runs one request after the other, so the second sees 0",
-            wrongIdea: "Two orders for the last item cannot overlap.",
+            text: "The second order is refused, because by then the first has claimed the item.",
+            wrongIdea: "Two orders for the last item cannot overlap when one arrives first.",
           },
           {
             correct: false,
-            text: "The cache in front of the product page stops the second order",
-            wrongIdea: "A cache protects the write path.",
+            text: "The second order waits, because the first is still working on the same row.",
+            wrongIdea: "Reading a row keeps other requests out of it until the work is done.",
+          },
+          {
+            correct: true,
+            text: "Both orders are accepted, because the second reads before the first writes.",
+          },
+          {
+            correct: false,
+            text: "The first order is refused, because the second has touched the row since.",
+            wrongIdea: "The database notices by itself that a value has been read twice.",
           },
         ],
       },
       {
         id: "must-be-current",
         subskill: "read-vs-write",
-        question: "In a shop, which read must come from the primary database rather than a cache?",
+        question:
+          "A library app has a primary database and a replica that lags by a few seconds. Which of these reads belongs on the primary?",
         options: [
           {
             correct: false,
-            text: "The product listing while browsing",
-            wrongIdea: "Every read must be fully up to date.",
-          },
-          { correct: true, text: "The stock check inside the order's write" },
-          {
-            correct: false,
-            text: "None, because checkout requests for one item never overlap",
-            wrongIdea: "Two orders for the last item cannot overlap.",
+            text: "The copies on the shelf, read to show a badge beside each search result",
+            wrongIdea: "A count that users act on must be exact wherever it is shown.",
           },
           {
             correct: false,
-            text: 'The "only 3 left" badge',
-            wrongIdea: "Every read must be fully up to date.",
+            text: "Tomorrow's due dates, read to send the reminder emails each evening",
+            wrongIdea: "A job that sends messages needs the newest data there is.",
+          },
+          { correct: true, text: "The loans a member has out, read to allow or refuse one more" },
+          {
+            correct: false,
+            text: "The most borrowed titles, read to fill the home page each minute",
+            wrongIdea: "The busiest page needs the most up-to-date read.",
           },
         ],
       },
@@ -1969,37 +1901,40 @@ export default {
       {
         id: "paste-sharing",
         form: "design",
-        prompt: "Design a paste-sharing service with expiring links.",
+        prompt:
+          "Design a paste-sharing service with expiring links. Say how each paste gets its link, where its text is kept, and how a paste stops being readable when its time is up.",
         judgeLooksFor: [
-          "Requirements: create a paste, read it by link, choose an expiry; read-heavy, with numbers.",
-          "A short unique key per paste, with how it is made and how collisions are handled.",
-          "Paste text in an object store or the database by size, with metadata and expiry in the database.",
+          "Requirements: create a paste, read it by link, choose an expiry, with something named as out of scope and numbers such as pastes a day and reads a second.",
+          "A short unique key for each paste, made in a way that two pastes never share one.",
+          "Paste text in an object store or in the database, with a reason such as its size, and the metadata and expiry in the database.",
           "A read path that fits the stated read rate, with a cache or CDN only if the numbers call for one.",
-          "Expiry enforced on read and cleaned up by a background job.",
+          "Expiry enforced when a paste is read, so a late clean-up job never shows an expired one.",
         ],
       },
       {
         id: "photo-backup",
         form: "design",
-        prompt: "Design a photo backup service for a phone, upload only and resumable.",
+        prompt:
+          "Design a photo backup service for a phone, upload only and resumable. Phones lose their connection often. No photo may be stored twice, and the app shows which photos are safely backed up.",
         judgeLooksFor: [
-          "Uploads straight to object storage with signed URLs; no bytes through the API.",
-          "Chunked or multipart upload, resumed by finding which parts arrived.",
-          "A metadata row per photo with status, marked ready from the completion event.",
-          "A retry does not store a photo twice, for example through a content hash or a client-made ID.",
-          "No download path or CDN in the design; it need not be mentioned.",
+          "The bytes go straight from the phone to object storage, for example with signed URLs, and not through the API.",
+          "Uploads in chunks or parts, resumed by finding which parts arrived and sending the rest.",
+          "A metadata row per photo with a status, which says backed up only once the store holds the whole photo.",
+          "A retry does not store a photo twice, for example through a content hash or an ID made on the phone.",
+          "No part that only viewing or downloading would need, such as a CDN.",
         ],
       },
       {
         id: "last-item-order",
         form: "design",
-        prompt: "Design order placement so that the last item cannot be sold twice.",
+        prompt:
+          "Design order placement for a shop where buyers pay online, so that the last item cannot be sold twice. A payment takes a few seconds and can fail. Say where the stock shown while browsing comes from, what happens to the item when a payment fails, and what a buyer who comes too late is told.",
         judgeLooksFor: [
-          "The rule stated: stock never goes below zero, and each unit is sold once.",
-          "A conditional update, a row lock or a version check inside one transaction.",
-          "Payment kept outside the transaction, with a hold that expires and returns the stock.",
-          "Stale stock reads allowed for browsing, and the guarded write as the only source of truth.",
-          "What the losing buyer is told.",
+          "The rule stated: each unit is sold once, and stock never goes below zero.",
+          "The stock taken by a guarded write, such as a conditional update, a row lock or a version check inside one transaction.",
+          "The item given back when the payment fails or never finishes, such as with a hold that expires.",
+          "Browsing reads that may be a little stale, from a cache or a replica, while the guarded write decides who gets the item.",
+          "What the buyer who comes too late is told.",
         ],
       },
     ],
@@ -2008,7 +1943,7 @@ export default {
         id: "bitly",
         form: "design",
         prompt:
-          "Design a URL shortener. Before you start, list the building blocks you expect to need, then answer in the six fields.",
+          "Design a URL shortener. People turn a long address into a short one, and opening the short one takes them to the long one. A short address must never lead anywhere but the address it was made for.",
         judgeLooksFor: [
           "Requirements: users can shorten a long URL and are redirected when they open the short one, with something named as out of scope and numbers such as links created, redirects a second and redirect time.",
           "Entities and API: a link with its code and long URL, an endpoint that creates one and returns the short URL, and an endpoint that takes the code and answers with a redirect (301, 302 or similar).",
@@ -2027,7 +1962,7 @@ export default {
         id: "dropbox",
         form: "design",
         prompt:
-          "Design a file storage service that keeps files in step across a user's devices. Before you start, list the building blocks you expect to need.",
+          "Design a file storage service that keeps files in step across a user's devices. Files can be several gigabytes, and connections drop part of the way through.",
         judgeLooksFor: [
           "Requirements: users can upload a file, download it, and have changes appear on their other devices, with something named as out of scope and numbers such as the largest file and how soon a change must sync.",
           "Entities and API: file metadata kept apart from the bytes, with endpoints to start an upload, download a file and get the changes since a point.",
@@ -2046,7 +1981,7 @@ export default {
         id: "gopuff",
         form: "design",
         prompt:
-          "Design a local delivery service that shows customers what they can have delivered from nearby warehouses and takes their orders. Before you start, list the building blocks you expect to need.",
+          "Design a local delivery service that shows customers what they can have delivered from nearby warehouses and takes their orders. An item can run out between browsing and ordering, and a payment can fail. Say what your design does in each case.",
         judgeLooksFor: [
           "Requirements: customers can see what is available near them and place an order, with something named as out of scope and numbers such as availability reads a second, orders a day or response time.",
           "Entities and API: items, warehouses, stock per item and warehouse, and orders, with an endpoint for availability by location and one that places an order.",
@@ -2054,7 +1989,7 @@ export default {
           "An availability read fast enough for the stated rate, such as an indexed query, replicas or a short cache, with slightly stale stock allowed when browsing.",
           "Order placement that checks and takes the stock atomically, such as a transaction or a conditional update, so the last item is not sold twice.",
           "The availability read and the order as numbered steps that use the components named.",
-          "What happens when an item runs out between browsing and ordering, or when payment fails after the stock is taken.",
+          "What the customer is told when an item has run out since they browsed, and what happens to the stock when a payment fails.",
         ],
         link: {
           title: "Design a Local Delivery Service like Gopuff",

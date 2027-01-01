@@ -207,17 +207,28 @@ export default {
           },
         },
         {
-          question: "What are `left` and `right` in the frame for node 3 when it reaches line 12?",
-          answer: "`left` is 9 and `right` is 11.",
+          question: "What is `left` in the frame for node 3 when it reaches line 12?",
+          answer: "9, which node 9 returned.",
           check: {
             kind: "value",
-            expr: "(left, right)",
-            expected: "(9, 11)",
+            expr: "left",
+            expected: "9",
+            at: { line: 12, when: "node.val == 3" },
+          },
+        },
+        {
+          question: "What is `right` in the same frame, at the same moment?",
+          answer: "11, which node 4 returned: its own 4 plus the 7 below it.",
+          check: {
+            kind: "value",
+            expr: "right",
+            expected: "11",
             at: { line: 12, when: "node.val == 3" },
           },
         },
         {
           question: "How many `heaviest` frames are on the stack at the deepest point of the run?",
+          format: "Count, a whole number",
           answer: "5: the root, 3, 4, 7, and the empty left child of 7.",
           check: {
             kind: "value",
@@ -240,7 +251,7 @@ export default {
           question:
             "Node 8 has no left child, so its frame gets `left = 0`. Why is 0 safe here, and when would it give a wrong answer?",
           answer:
-            "Every value is positive, so a real path always beats 0 and `max` picks the real child. With negative values, 0 would let a path end at a node that has one child, which is not a leaf. The empty value would then have to be minus infinity, and a leaf would need its own case returning its value.",
+            "Every value is positive, so a real path always beats 0 and `max` picks the real child. With negative values, a path through a node's only child could total less than 0. `max` would then pick the 0 of the empty side, and the path would end at a node that is not a leaf.",
           check: { kind: "judged" },
         },
       ],
@@ -248,7 +259,7 @@ export default {
     {
       id: "empty-returns-one",
       type: "predict",
-      title: "total with the wrong empty value",
+      title: "total on two trees",
       subskills: ["empty-value"],
       prompt: [
         "`total(node)` is meant to return the sum of every value in the tree.",
@@ -282,7 +293,7 @@ export default {
     {
       id: "leaves-need-a-case",
       type: "predict",
-      title: "Counting leaves with no leaf case",
+      title: "leaves on six nodes",
       subskills: ["empty-value", "child-answers"],
       prompt: [
         "`leaves(node)` is meant to count the nodes that have no children.",
@@ -305,7 +316,7 @@ export default {
       followUps: [
         {
           question:
-            "Replace line 10 with a leaf case followed by the same return, so that it prints `3`.",
+            "Change one line, with extra lines if you need them, so that the program prints `3`.",
           line: 10,
           replacement:
             "if node.left is None and node.right is None:\n    return 1\nreturn leaves(node.left) + leaves(node.right)",
@@ -316,7 +327,7 @@ export default {
     {
       id: "weigh-order",
       type: "predict",
-      title: "Printing as each call returns",
+      title: "weigh on five nodes",
       subskills: ["trace-up"],
       prompt: ["Give the output without running the code."],
       program: withNode(py`
@@ -341,66 +352,64 @@ export default {
       title: "The combining line of drop",
       subskills: ["child-answers", "empty-value"],
       prompt: [
-        "A hanging mobile is stored as a binary tree. `drop(node)` returns the number of strings on the longest way down from `node` to a piece with nothing below it: a piece hanging alone has a drop of 0.",
-        "The base case is written: the empty tree returns -1. Replace `pass` with the line that combines the children's answers.",
+        "A hanging mobile is stored as a binary tree. A piece's left child hangs from it on a string of 20 cm, and its right child on a string of 30 cm. `drop(node)` returns how many centimetres the lowest piece below `node` hangs under it. A piece with nothing below it has a drop of 0.",
+        "The base case is written: the empty tree returns minus infinity, which is smaller than every number and stays minus infinity when you add to it. Replace `pass` with the line that combines the children's answers.",
       ],
       starter: withNode(py`
         def drop(node):
             if node is None:
-                return -1
+                return float("-inf")
             pass
       `),
       tests: [
-        { call: "drop(None)", expected: "-1" },
         { call: "drop(Node(1))", expected: "0" },
-        { call: "drop(Node(1, Node(2)))", expected: "1" },
-        { call: "drop(Node(1, Node(2, None, Node(3)), Node(4)))", expected: "2" },
-        { call: "drop(Node(1, Node(2), Node(3, Node(4, Node(5)))))", expected: "3" },
+        { call: "drop(Node(1, Node(2)))", expected: "20" },
+        { call: "drop(Node(1, None, Node(2)))", expected: "30" },
+        { call: "drop(Node(1, Node(2, Node(3), Node(4)), Node(5)))", expected: "50" },
+        { call: "drop(Node(1, Node(2, Node(3, Node(4))), Node(5)))", expected: "60" },
       ],
       reference: withNode(py`
         def drop(node):
             if node is None:
-                return -1
-            return 1 + max(drop(node.left), drop(node.right))
+                return float("-inf")
+            return max(0, 20 + drop(node.left), 30 + drop(node.right))
       `),
       alsoAccepted: [
         withNode(py`
           def drop(node):
               if node is None:
-                  return -1
-              left = drop(node.left)
-              right = drop(node.right)
-              if left > right:
-                  return left + 1
-              return right + 1
+                  return float("-inf")
+              if node.left is None and node.right is None:
+                  return 0
+              return max(drop(node.left) + 20, drop(node.right) + 30)
         `),
       ],
       wrong: [
         {
-          why: "Forgets the string from `node` to its child, so every answer stays -1.",
+          why: "Leaves out the piece with nothing below it: both sides are then minus infinity, and so is the answer.",
           code: withNode(py`
             def drop(node):
                 if node is None:
-                    return -1
-                return max(drop(node.left), drop(node.right))
+                    return float("-inf")
+                return max(20 + drop(node.left), 30 + drop(node.right))
           `),
         },
         {
-          why: "Adds the two branches instead of taking the longer one, so a lone piece gets 1 + (-1) + (-1) = -1.",
+          why: "Adds the same string for both sides, so a piece on the right hangs 10 cm too high.",
           code: withNode(py`
             def drop(node):
                 if node is None:
-                    return -1
-                return 1 + drop(node.left) + drop(node.right)
+                    return float("-inf")
+                return max(0, 20 + max(drop(node.left), drop(node.right)))
           `),
         },
         {
-          why: "Follows only the left side, so a longer right side is never seen.",
+          why: "Adds the two sides instead of taking the longer one, so a piece with one empty side gets 0.",
           code: withNode(py`
             def drop(node):
                 if node is None:
-                    return -1
-                return 1 + drop(node.left)
+                    return float("-inf")
+                return max(0, 20 + drop(node.left) + 30 + drop(node.right))
           `),
         },
       ],
@@ -408,14 +417,14 @@ export default {
     {
       id: "gap-best",
       type: "implement",
-      title: "The update of the best in widest_gap",
+      title: "The update of the best in longest_together",
       subskills: ["return-vs-best"],
       prompt: [
-        "The gap at a node is the absolute difference between the drops of its left and right subtrees, where an empty subtree has a drop of -1 and a lone node 0. `widest_gap(root)` returns the largest gap at any node, or 0 for an empty tree.",
-        "The inner `drop` already returns the right value to its parent. Replace `pass` with the line that updates `best`. `nonlocal best` lets the inner function assign to the `best` of the outer one.",
+        "A cave is mapped as a binary tree of chambers, with one ladder from each chamber down to each chamber below it. Two teams stand in the same chamber. One goes down through its left side and the other through its right side, a ladder at a time and in step, and both stop as soon as one of them has no ladder left. Each team takes the longest way down on its side; on an empty side there is no ladder at all.",
+        "`longest_together(root)` returns how many ladders each of the two teams climbs before they stop, for the chamber where that is the most, or 0 for an empty map. If one side goes 3 ladders deep and the other 2, each team climbs 2. The inner `drop` already returns what its parent needs: the number of ladders on the longest way down from its chamber, and -1 for the empty tree. Replace `pass` with the line that updates `best`. `nonlocal best` lets the inner function assign to the `best` of the outer one.",
       ],
       starter: withNode(py`
-        def widest_gap(root):
+        def longest_together(root):
             best = 0
 
             def drop(node):
@@ -431,17 +440,17 @@ export default {
             return best
       `),
       tests: [
-        { call: "widest_gap(None)", expected: "0" },
-        { call: "widest_gap(Node(1))", expected: "0" },
-        { call: "widest_gap(Node(1, Node(2)))", expected: "1" },
-        { call: "widest_gap(Node(1, None, Node(2, None, Node(3))))", expected: "2" },
+        { call: "longest_together(None)", expected: "0" },
+        { call: "longest_together(Node(1))", expected: "0" },
+        { call: "longest_together(Node(1, Node(2)))", expected: "0" },
+        { call: "longest_together(Node(1, Node(2), Node(3)))", expected: "1" },
         {
-          call: "widest_gap(Node(1, Node(2, Node(3, Node(4))), Node(5, Node(6), Node(7))))",
+          call: "longest_together(Node(1, Node(2, Node(3, Node(4)), Node(5, None, Node(6))), Node(7)))",
           expected: "2",
         },
       ],
       reference: withNode(py`
-        def widest_gap(root):
+        def longest_together(root):
             best = 0
 
             def drop(node):
@@ -450,7 +459,7 @@ export default {
                     return -1
                 left = drop(node.left)
                 right = drop(node.right)
-                best = max(best, abs(left - right))
+                best = max(best, 1 + min(left, right))
                 return 1 + max(left, right)
 
             drop(root)
@@ -458,7 +467,7 @@ export default {
       `),
       alsoAccepted: [
         withNode(py`
-          def widest_gap(root):
+          def longest_together(root):
               best = 0
 
               def drop(node):
@@ -467,8 +476,9 @@ export default {
                       return -1
                   left = drop(node.left)
                   right = drop(node.right)
-                  if abs(left - right) > best:
-                      best = abs(left - right)
+                  together = min(left + 1, right + 1)
+                  if together > best:
+                      best = together
                   return 1 + max(left, right)
 
               drop(root)
@@ -477,9 +487,9 @@ export default {
       ],
       wrong: [
         {
-          why: "Overwrites `best` at every node, so only the root's gap survives: the last test's widest gap is at node 2, not the root.",
+          why: "Overwrites `best` at every chamber, so only the root's number survives: in the last test the best chamber is 2, not the root.",
           code: withNode(py`
-            def widest_gap(root):
+            def longest_together(root):
                 best = 0
 
                 def drop(node):
@@ -488,7 +498,7 @@ export default {
                         return -1
                     left = drop(node.left)
                     right = drop(node.right)
-                    best = abs(left - right)
+                    best = 1 + min(left, right)
                     return 1 + max(left, right)
 
                 drop(root)
@@ -496,9 +506,9 @@ export default {
           `),
         },
         {
-          why: "Drops the `abs`, so a tree that leans right has only negative differences and the answer stays 0.",
+          why: "Leaves out the first ladder, the one from the chamber itself to its child, so every answer is one short.",
           code: withNode(py`
-            def widest_gap(root):
+            def longest_together(root):
                 best = 0
 
                 def drop(node):
@@ -507,7 +517,26 @@ export default {
                         return -1
                     left = drop(node.left)
                     right = drop(node.right)
-                    best = max(best, left - right)
+                    best = max(best, min(left, right))
+                    return 1 + max(left, right)
+
+                drop(root)
+                return best
+          `),
+        },
+        {
+          why: "Takes the longer side, so a team is counted as climbing on alone after the other has stopped.",
+          code: withNode(py`
+            def longest_together(root):
+                best = 0
+
+                def drop(node):
+                    nonlocal best
+                    if node is None:
+                        return -1
+                    left = drop(node.left)
+                    right = drop(node.right)
+                    best = max(best, 1 + max(left, right))
                     return 1 + max(left, right)
 
                 drop(root)
@@ -519,43 +548,43 @@ export default {
     {
       id: "gap-returned",
       type: "predict",
-      title: "Returning the gap instead of the drop",
+      title: "best_rope on two clubs",
       subskills: ["return-vs-best"],
       prompt: [
-        "This `widest_gap` has one line changed from a correct version: the inner `drop` returns the gap at its node instead of its drop. `nonlocal best` lets the inner function assign to the `best` of the outer one.",
-        "Give the output without running the code. The correct version prints `3`, then `2`.",
+        "A climbing club is stored as a binary tree. Each node is a coach with a strength, and everyone below the node is trained by that coach. A coach's rope team is the coach, the strongest person anywhere on their left side and the strongest person anywhere on their right side; an empty side adds nobody.",
+        "`best_rope(root)` is meant to return the largest total strength of any coach's rope team. `nonlocal best` lets the inner function assign to the `best` of the outer one. Give the output without running the code.",
       ],
       program: withNode(py`
-        def widest_gap(root):
+        def best_rope(root):
             best = 0
 
-            def drop(node):
+            def strongest(node):
                 nonlocal best
                 if node is None:
-                    return -1
-                left = drop(node.left)
-                right = drop(node.right)
-                best = max(best, abs(left - right))
-                return abs(left - right)
+                    return 0
+                left = strongest(node.left)
+                right = strongest(node.right)
+                best = max(best, node.val + left + right)
+                return node.val + left + right
 
-            drop(root)
+            strongest(root)
             return best
 
-        print(widest_gap(Node(4, Node(9, Node(5, Node(3), Node(7)), Node(1)))))
-        print(widest_gap(Node(8, Node(3, Node(1, Node(6))), Node(2))))
+        print(best_rope(Node(4, Node(6, Node(9), Node(2)), Node(7))))
+        print(best_rope(Node(3, Node(5), Node(8))))
       `),
-      expected: { kind: "prints", stdout: "1\n2\n" },
+      expected: { kind: "prints", stdout: "28\n16\n" },
       explanation: [
-        "In the first tree, nodes 3, 7 and 1 have a gap of 0, so they return 0 where they should return a drop of 0: the same number, by luck. Node 5 then returns its gap 0 instead of its drop 1, so node 9 sees two children that look equal and returns 0 instead of 2.",
-        "The root then sees 0 on the left and -1 on the right, a gap of 1, where the real gap is 3.",
-        "In the second tree the wrong numbers happen to give the right answer. A bug that passes one test can fail the next, so trace what each call returns, not only the final answer.",
+        "Each call returns the strength of its whole rope team, where its parent needs the strength of one person, the strongest on that side.",
+        "In the first club, node 6 returns 6 + 9 + 2 = 17 instead of 9. The root then counts 4 + 17 + 7 = 28, a team of five, where its real team is 4 + 9 + 7 = 20.",
+        "In the second club both children are leaves. A leaf's team is the leaf alone, so the wrong line returns the right number and 16 is correct. A bug that passes one test can fail the next, so trace what each call returns, not only the final answer.",
       ],
       followUps: [
         {
-          question: "Change one line so that both answers are right.",
+          question: "Change one line so that `best_rope` is right for both clubs.",
           line: 17,
-          replacement: "return 1 + max(left, right)",
-          expected: { kind: "prints", stdout: "3\n2\n" },
+          replacement: "return max(node.val, left, right)",
+          expected: { kind: "prints", stdout: "20\n16\n" },
         },
       ],
     },
@@ -609,14 +638,13 @@ export default {
           },
         },
         {
-          question:
-            "When the call on 4 finishes, what does it return to its parent, and what is `best`?",
-          answer: "It returns -2, its own 4 plus the -6 below it, and `best` stays 11.",
+          question: "In which node's call does `best` take its final value? Give the node's value.",
+          answer: "8: its team and the two below it total 11, and no later total is larger.",
           check: {
             kind: "value",
-            expr: "(s, best)",
-            expected: "(-2, 11)",
-            at: { line: 16, when: "node.val == 4" },
+            expr: "node.val",
+            expected: "8",
+            at: { line: 16, when: "s == best", hit: "last" },
           },
         },
         {
@@ -632,9 +660,9 @@ export default {
         },
         {
           question:
-            "Line 8 is changed to `best = 0`. What would a tree in which every team made a loss print?",
+            "Line 8 is changed to `best = 0`. What does `best_total` return for a tree in which every team made a loss, and why is that wrong?",
           answer:
-            "0, a total no team has. With minus infinity the first real total always replaces it, so the least bad total comes back.",
+            "0. No team has that total: every real total is below 0, so none of them ever replaces the starting value.",
           check: { kind: "judged" },
         },
       ],
@@ -645,7 +673,7 @@ export default {
       title: "total_gap with a helper at every node",
       subskills: ["recompute-cost"],
       prompt: [
-        "`total_gap(node)` adds up the gap at every node, calling the helper `drop` on both children of each node. The tree is a chain of six nodes, each the left child of the one before.",
+        "`drop(node)` is the number of steps from `node` down to the deepest node below it, and -1 for the empty tree. The gap at a node is the difference between the drops of its two sides, and `total_gap(node)` adds up the gaps of a whole tree. This tree is a chain of six nodes, each the left child of the one before.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:recursion",
@@ -695,16 +723,16 @@ export default {
         },
         {
           question:
-            "For a chain of n nodes, how many calls does `drop` make in total, and what is that in Big-O?",
+            "For a chain of n nodes, how many calls to `drop` are made in total, as a formula in n and in Big-O?",
           answer:
-            "n(n + 1): 42 for 6 nodes, 110 for 10. That is O(n squared), because every node pays for a walk over everything below it.",
+            "n(n + 1), which is 42 for 6 nodes and O(n squared): every node pays for a walk over everything below it.",
           check: { kind: "judged" },
         },
         {
           question:
-            "Rewrite the idea so each call returns its drop and its subtree's total together. How many calls does that make on this chain?",
+            "Suppose one function returned a subtree's drop and its total gap together. How many calls would it make on this chain, counting calls on `None`, and why so few?",
           answer:
-            "13: one per node and one per empty child, 2n + 1. Each call returns a pair, the parent adds its own gap to the two totals, and the whole run is O(n).",
+            "13: one for each of the 6 nodes and one for each of the 7 empty children. A parent gets both numbers from the one call on each child, so no subtree is walked twice.",
           check: { kind: "judged" },
         },
       ],
@@ -749,15 +777,15 @@ export default {
         },
         {
           question:
-            "In the second call, line 11 is the first to return `False`. What are `a` and `b.val` there?",
+            "While `mirror(x, z)` runs, line 11 is the first line to return `False`. What is `a` there?",
+          answer: "`None`: the empty left child of 7 in `x`.",
+          check: { kind: "value", expr: "a", expected: "None", at: { line: 11 } },
+        },
+        {
+          question: "What is `b.val` in that same call?",
           answer:
-            "`None` and 4: the empty left child of 7 in `x` against the 4 on the right of 7 in `z`, so one side is empty and the other is not.",
-          check: {
-            kind: "value",
-            expr: "(a, b.val)",
-            expected: "(None, 4)",
-            at: { line: 11 },
-          },
+            "4: the right child of 7 in `z`. One side is empty and the other is not, so the shapes differ.",
+          check: { kind: "value", expr: "b.val", expected: "4", at: { line: 11 } },
         },
         {
           question: "How many times does line 12 compare two values in the whole program?",
@@ -3765,7 +3793,8 @@ export default {
           },
           {
             line: 4,
-            caption: "Define the inner function `drop`.",
+            caption:
+              "Define `drop`, the steps down to the deepest node below; a gap is the difference between two sides' drops.",
             views: [
               {
                 type: "tree",

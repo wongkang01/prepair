@@ -17,3 +17,9 @@ export const MIN_CLAUDE_VERSION = "2.1.326";
  * many, and the app ends the match itself if the examiner does not.
  */
 export const MAX_PLAYER_ANSWERS = 6;
+
+/**
+ * Full marks on a subskill in one match: everything the questions asked for, right and without
+ * help. The curriculum's level 5, holding it across spaced reviews, is not for one match to show.
+ */
+export const FULL_LEVEL = 4;

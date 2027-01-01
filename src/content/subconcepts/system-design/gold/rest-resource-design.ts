@@ -245,8 +245,7 @@ export default {
             prompt: "`GET /loans/41` as member 5",
             cells: {
               status: "403",
-              state:
-                "No change. A design that hides the existence of other members' loans returns 404, and the player should say which they chose and why.",
+              state: "No change. A server may answer 404 instead, to hide that the loan exists.",
             },
             accept: { status: ["404"] },
           },
@@ -341,6 +340,7 @@ export default {
       prompt: [
         "A music app has users, playlists and tracks.",
         "Write the endpoints for these six requirements: create a playlist, rename a playlist, list my playlists, list the tracks of a playlist, add a track to a playlist, and remove a track from a playlist.",
+        "For each, give the method and the path, say where every other input goes, and give the status code of a success. Where the caller matters, say how the server knows who it is.",
       ],
       answer: {
         promptLabel: "Requirement",
@@ -388,9 +388,9 @@ export default {
         ],
       },
       markingNotes: [
-        "`POST /playlists/{playlistId}/tracks` with the track ID in the body is also accepted for adding a track, with 201. The player should be able to say that the `PUT` form makes a retry harmless.",
-        '`GET /users/{userId}/playlists` is accepted for listing another user\'s public playlists, and is marked down for "my playlists" if the user ID is trusted from the URL.',
-        "Answers such as `POST /addTrackToPlaylist` or `GET /getPlaylists` fail subskill 1.",
+        "`POST /playlists/{playlistId}/tracks` with the track ID in the body is right for adding a track too, with 201. With the `PUT` form, a retry changes nothing.",
+        '`GET /users/{userId}/playlists` suits another user\'s public playlists. For "my playlists" it is right only if the server checks that ID against the token.',
+        "A path such as `/addTrackToPlaylist` or `/getPlaylists` names the action, which the method already says, and not the thing.",
       ],
     },
     {
@@ -412,7 +412,7 @@ export default {
           {
             prompt: "`GET /getOrders?userId=12`",
             cells: {
-              flaw: "A verb in the path, and the caller's identity taken from the query string.",
+              flaw: "A verb in the path. The caller's identity also comes from the query string, which anyone can change.",
               better: "`GET /orders`, with the user taken from the token.",
             },
           },
@@ -446,6 +446,9 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "Some lines have more than one flaw. Any one of them is enough, and so is any fix that removes it.",
+      ],
     },
     {
       id: "where-input-goes",
@@ -490,7 +493,7 @@ export default {
             },
           },
           {
-            prompt: "Request body",
+            prompt: "What the request body holds",
             cells: { "goes-in": "Nothing", why: "A `GET` carries no body." },
           },
         ],
@@ -499,7 +502,7 @@ export default {
     {
       id: "verbs-to-things",
       type: "implement",
-      title: "Actions that are really things",
+      title: "Endpoints for five actions",
       subskills: ["resources"],
       prompt: [
         "Each requirement sounds like an action.",
@@ -547,8 +550,8 @@ export default {
         ],
       },
       markingNotes: [
-        "Any plural noun that records the action is accepted, such as `POST /follows` or `POST /claims/{claimId}/approvals` when the history of approvals matters.",
-        "An endpoint named after the verb, such as `POST /followUser` or `POST /approveClaim`, fails the row.",
+        "Any noun that records the action works, such as `POST /follows`, or `POST /claims/{claimId}/approvals` when the history of approvals matters.",
+        "A path such as `/followUser` or `/approveClaim` is still an action: it gives you nothing to read, list or undo later.",
       ],
     },
     {
@@ -597,11 +600,14 @@ export default {
             cells: {
               shape: "Nested",
               url: "`GET /classes/{classId}/pupils`",
-              why: "One level is enough: the class ID is unique, so the school adds nothing.",
+              why: "The list belongs to one class, and the class is always known.",
             },
           },
         ],
       },
+      markingNotes: [
+        "A path that also names the school, such as `/schools/{schoolId}/classes/{classId}/pupils`, works. It is longer than it needs to be, because class IDs are unique across the app.",
+      ],
     },
   ],
 
@@ -843,45 +849,48 @@ export default {
         id: "library-resources",
         subskill: "resources",
         question:
-          "A library lets members borrow and return books. Which list of resources fits best?",
+          "A tool shop lets members rent, extend and return tools. Which list of resources fits best?",
         options: [
           {
             correct: false,
-            text: "books, members, borrow, return",
+            text: "tools, members, rent, extend, return",
             wrongIdea: "An endpoint is named after the action.",
           },
-          { correct: true, text: "books, members, loans" },
-          { correct: false, text: "library", wrongIdea: "Hides every entity behind one name." },
+          { correct: true, text: "tools, members, rentals" },
           {
             correct: false,
-            text: "bookActions",
-            wrongIdea: "An endpoint is named after the action.",
+            text: "tools, members, renters",
+            wrongIdea: "A member who rents a tool becomes another kind of thing.",
+          },
+          {
+            correct: false,
+            text: "tools, members",
+            wrongIdea: "A rental is a detail of the tool and needs no place of its own.",
           },
         ],
       },
       {
         id: "like-endpoint",
         subskill: "resources",
-        question: "A user can like a post. Which endpoint fits a REST API best?",
+        question:
+          "A signed-in user can like a post once. In this API, `me` in a path stands for the signed-in user. Which endpoint fits REST best?",
         options: [
           {
             correct: false,
-            text: "`POST /likePost?postId=31`",
+            text: '`POST /users/me/likePost` with body `{"postId": 31}`',
+            wrongIdea:
+              "An endpoint is named after the action, as long as it sits under a resource.",
+          },
+          { correct: true, text: "`PUT /posts/31/likes/me`" },
+          {
+            correct: false,
+            text: '`PATCH /posts/31` with body `{"likes": "+1"}`',
+            wrongIdea: "A like is a number on the post, and nobody needs to know whose it is.",
+          },
+          {
+            correct: false,
+            text: "`POST /posts/31/addLike`",
             wrongIdea: "An endpoint is named after the action.",
-          },
-          {
-            correct: true,
-            text: "`PUT /posts/31/likes/me`, where `me` is the caller named by the token",
-          },
-          {
-            correct: false,
-            text: "`GET /posts/31/addLike`",
-            wrongIdea: "An endpoint is named after the action, and a `GET` changes state.",
-          },
-          {
-            correct: false,
-            text: '`PUT /posts/31/likes` with body `{"userId": 6}`',
-            wrongIdea: "The caller's identity can be read from the request body.",
           },
         ],
       },
@@ -891,10 +900,22 @@ export default {
         question:
           "A request to create a booking is well formed, but the seat was taken a moment ago. Which status code fits?",
         options: [
-          { correct: false, text: "400", wrongIdea: "400 says the request was malformed." },
-          { correct: false, text: "404", wrongIdea: "404 says the seat does not exist." },
+          {
+            correct: false,
+            text: "400",
+            wrongIdea: "400 covers every request that the server turns down.",
+          },
+          {
+            correct: false,
+            text: "404",
+            wrongIdea: "A seat that is taken counts as a seat that does not exist.",
+          },
           { correct: true, text: "409" },
-          { correct: false, text: "500", wrongIdea: "500 blames the server." },
+          {
+            correct: false,
+            text: "500",
+            wrongIdea: "Any request that does not succeed is a server error.",
+          },
         ],
       },
       {
@@ -903,43 +924,44 @@ export default {
         question:
           "A valid token for owner 14 is used to read the private record of a pet that belongs to owner 6. Which status code fits?",
         options: [
-          { correct: false, text: "401", wrongIdea: "401 means the caller is not identified." },
+          {
+            correct: false,
+            text: "401",
+            wrongIdea: "401 covers every request that is not allowed.",
+          },
           { correct: true, text: "403" },
           {
             correct: false,
             text: "400",
-            wrongIdea: "400 says the request was malformed, and this one is well formed.",
+            wrongIdea: "Asking for someone else's data makes a request malformed.",
           },
           {
             correct: false,
             text: "200 with an empty body",
-            wrongIdea: "Hides a refusal inside a success.",
+            wrongIdea: "A refusal can be reported as a success with nothing in it.",
           },
         ],
       },
       {
         id: "idempotent-definition",
         subskill: "safe-and-idempotent",
-        question: "Which statement defines an idempotent method?",
+        question: "What does it mean that a method is idempotent?",
         options: [
           {
             correct: false,
-            text: "It returns the same response every time.",
+            text: "Sending it twice brings back the same status and the same body.",
             wrongIdea: "Idempotent means the response is identical each time.",
           },
+          { correct: true, text: "Sending it twice leaves the server as sending it once would." },
           {
-            correct: true,
-            text: "Sending it several times leaves the server in the same state as sending it once.",
+            correct: false,
+            text: "Sending it twice changes nothing on the server either time.",
+            wrongIdea: "Idempotent means the same as safe.",
           },
           {
             correct: false,
-            text: "It never changes anything on the server.",
-            wrongIdea: "That is the definition of safe.",
-          },
-          {
-            correct: false,
-            text: "It can be sent only once.",
-            wrongIdea: "Idempotent methods are exactly the ones that may be sent again.",
+            text: "Sending it twice makes the server notice and drop the second.",
+            wrongIdea: "The server recognises a repeated request and throws it away.",
           },
         ],
       },
@@ -951,62 +973,67 @@ export default {
         options: [
           {
             correct: false,
-            text: "`DELETE /bookings/60`, because the second call returns 404, not 204",
+            text: "`DELETE /bookings/60`, which returns 404 the second time",
             wrongIdea: "Idempotent means the response is identical each time.",
           },
           {
             correct: false,
-            text: "`PUT /members/8` with a full body",
-            wrongIdea: "Any call that changes data is unsafe to repeat.",
+            text: "`PUT /members/8`, which overwrites every field",
+            wrongIdea: "Any call that overwrites data is unsafe to repeat.",
           },
           {
             correct: false,
-            text: "`GET /books/26`, because the title may have changed in between",
-            wrongIdea: "Idempotent means the response is identical each time.",
+            text: "`PATCH /bookings/60`, which sets the party size to 4",
+            wrongIdea: "`PATCH` adds its change again each time it is sent.",
           },
-          { correct: true, text: "`POST /bookings`" },
+          { correct: true, text: "`POST /bookings`, which takes the next free table" },
         ],
       },
       {
         id: "who-is-asking",
         subskill: "input-placement",
         question:
-          "A member lists their own loans. Where does the server learn which member is asking?",
+          "A signed-in member lists their own loans. Where should the server read which member is asking?",
         options: [
           {
             correct: false,
-            text: "a `memberId` field in the body",
+            text: "The `memberId` in the path, as in `/members/{memberId}/loans`",
+            wrongIdea: "The ID in a URL says who sent the request.",
+          },
+          {
+            correct: false,
+            text: "The `memberId` in the request body, which HTTPS encrypts",
             wrongIdea: "The caller's identity can be read from the request body.",
           },
+          { correct: true, text: "The token in the `Authorization` header, issued at sign-in" },
           {
             correct: false,
-            text: "a `memberId` query parameter",
-            wrongIdea: "Trusts a value the client can change.",
-          },
-          { correct: true, text: "the verified auth token" },
-          {
-            correct: false,
-            text: "a `memberId` cookie set by a script in the page",
-            wrongIdea: "Trusts a value the client can change.",
+            text: "The `X-Member-Id` header, which the app sends next to its token",
+            wrongIdea: "A header that our own app sets cannot be forged.",
           },
         ],
       },
       {
         id: "overdue-filter",
         subskill: "input-placement",
-        question: 'Where does an optional "only overdue" filter go?',
+        question:
+          'A screen lists all loans and has a tick box, "only overdue". Which request fits REST best when the box is ticked?',
         options: [
           {
             correct: false,
-            text: "a path segment, as in `/loans/overdue/true`",
-            wrongIdea: "Treats a filter as identity.",
+            text: "`GET /loans/overdue`",
+            wrongIdea: "A filter is part of a resource's identity.",
           },
-          { correct: true, text: "the query string" },
-          { correct: false, text: "the body of the `GET`", wrongIdea: "Ignores how `GET` works." },
           {
             correct: false,
-            text: "a new endpoint, `GET /getOverdueLoans`",
-            wrongIdea: "An endpoint is named after the action.",
+            text: '`GET /loans` with body `{"overdue": true}`',
+            wrongIdea: "A `GET` takes its options in a body.",
+          },
+          { correct: true, text: "`GET /loans?overdue=true`" },
+          {
+            correct: false,
+            text: '`POST /loans/search` with body `{"overdue": true}`',
+            wrongIdea: "A listing with options is an action, so it needs a `POST`.",
           },
         ],
       },
@@ -1014,23 +1041,23 @@ export default {
         id: "product-reviews",
         subskill: "relationships",
         question:
-          "Reviews belong to products, and each product belongs to a shop. Product IDs are unique across all shops. Which URL lists one product's reviews without any part it does not need?",
+          "Reviews belong to products, and each product belongs to a shop. Product IDs are unique across all shops. A search result gives a product's ID and not its shop. Which URL should list that product's reviews?",
         options: [
           {
             correct: false,
-            text: "`/shops/4/products/57/reviews`",
-            wrongIdea: "Nests deeper than the product ID requires.",
+            text: "`/shops/{shopId}/products/{productId}/reviews`",
+            wrongIdea: "A URL must name every parent above the resource.",
           },
-          { correct: true, text: "`/products/57/reviews`" },
+          { correct: true, text: "`/products/{productId}/reviews`" },
           {
             correct: false,
-            text: "`/reviews/product/57/shop/4`",
-            wrongIdea: "Inverts the hierarchy.",
+            text: "`/reviews/{productId}`",
+            wrongIdea: "The ID after a collection can belong to some other collection.",
           },
           {
             correct: false,
-            text: "`/getReviews?product=57`",
-            wrongIdea: "An endpoint is named after the action.",
+            text: "`/products/reviews?productId={productId}`",
+            wrongIdea: "The one parent that a listing must have is a filter like any other.",
           },
         ],
       },
@@ -1046,18 +1073,18 @@ export default {
           },
           {
             correct: false,
-            text: "`GET /posts/{postId}/comments` and `GET /posts/all/comments/flagged`",
-            wrongIdea: "Nests a cross-cutting filter under a parent that does not exist.",
+            text: "`GET /posts/{postId}/comments` and `GET /posts/all/comments?flagged=true&since=today`",
+            wrongIdea: "Every comment URL sits under a post, even a listing across all posts.",
           },
           {
             correct: false,
-            text: "`GET /posts/{postId}/comments` and `GET /getFlaggedComments`",
+            text: "`GET /posts/{postId}/comments` and `GET /getFlaggedComments?since=today`",
             wrongIdea: "An endpoint is named after the action.",
           },
           {
             correct: false,
-            text: "`GET /comments?postId={postId}` only, with the moderator ID in the body",
-            wrongIdea: "The caller's identity can be read from the request body.",
+            text: "`GET /posts/{postId}/comments` and `GET /moderators/{moderatorId}/comments?flagged=true&since=today`",
+            wrongIdea: "A list belongs under the user who reads it.",
           },
         ],
       },
@@ -1070,30 +1097,46 @@ export default {
           {
             correct: false,
             text: "REST with one endpoint per screen",
-            wrongIdea: "Repeats the problem.",
+            wrongIdea: "One more endpoint for each screen is a cost you pay once.",
           },
           { correct: true, text: "GraphQL" },
-          { correct: false, text: "gRPC", wrongIdea: "gRPC is for internal calls." },
-          { correct: false, text: "WebSockets", wrongIdea: "WebSockets are for server push." },
+          {
+            correct: false,
+            text: "gRPC",
+            wrongIdea: "gRPC lets each client choose its own fields.",
+          },
+          {
+            correct: false,
+            text: "WebSockets",
+            wrongIdea: "A connection that stays open changes the shape of the data.",
+          },
         ],
       },
       {
         id: "needs-push",
         subskill: "beyond-rest",
-        question: "Which requirement cannot be met by a request and response API at all?",
+        question:
+          "In a REST API the client asks and the server answers. Which requirement is the poorest fit for that?",
         options: [
           {
             correct: false,
-            text: "partners upload shipping labels",
-            wrongIdea: "This is plain REST.",
+            text: "Partners send in shipping labels as files of several megabytes.",
+            wrongIdea: "A large body does not fit in a request.",
           },
           {
             correct: false,
-            text: "an internal service checks prices 8,000 times a second",
-            wrongIdea: "A high rate is still request and response.",
+            text: "An internal service looks up prices 8,000 times a second.",
+            wrongIdea: "A high call rate needs more than request and response.",
           },
-          { correct: true, text: "a cook's screen shows each new order the moment it is placed" },
-          { correct: false, text: "an admin renames a category", wrongIdea: "This is plain REST." },
+          {
+            correct: true,
+            text: "A bidder's screen shows each new bid within a second of its arrival.",
+          },
+          {
+            correct: false,
+            text: "One dashboard page shows figures from six different tables.",
+            wrongIdea: "One request can read from one resource only.",
+          },
         ],
       },
     ],
@@ -1138,22 +1181,24 @@ export default {
       {
         id: "library-desk",
         form: "api",
-        prompt: "Design the API for a library lending desk with books, members and loans.",
+        prompt:
+          "Design the API for a library lending desk with books, members and loans. A clerk signs in at the desk, scans a member's card and a book, and lends the book or takes it back. The clerk can also see what a member has out. Say how each request tells the server which member it is about.",
         judgeLooksFor: [
-          "Loans as a resource.",
-          "Borrowing as a create that returns 201.",
-          "Returning as an update of the loan.",
+          "Loans as a resource, beside books and members.",
+          "Lending as a create that returns 201.",
+          "Taking a book back as an update of the loan.",
           "One real failure of a named endpoint with a fitting status, such as 409 when the book is already out.",
-          "The member taken from the token.",
+          "The clerk taken from the token, and the member named in the request, such as in the body of a new loan and in the path or the query of a listing.",
         ],
       },
       {
         id: "shared-todo-lists",
         form: "api",
-        prompt: "Design the API for to-do lists that can be shared with other users.",
+        prompt:
+          "Design the API for to-do lists that can be shared with other users. A user can create a list, add items to it, tick an item off, share the list with another user, and stop sharing it. Only the people on a list can see it.",
         judgeLooksFor: [
-          "Lists, with items nested one level.",
-          "Membership of a list as its own resource.",
+          "Lists, with each item tied to its list, such as nested one level.",
+          "Sharing as a resource of its own, such as a membership that is created and deleted.",
           "One real failure with a fitting status, such as 403 or 404 for a user who is not a member.",
           "Identity from the token.",
         ],
@@ -1161,40 +1206,45 @@ export default {
       {
         id: "blog",
         form: "api",
-        prompt: "Design the API for a blog with posts, comments and likes.",
+        prompt:
+          "Design the API for a blog with posts, comments and likes. Anyone can read posts and their comments without an account. A signed-in user can write a post, comment on one, like one and take the like back. Say what your API does when the same like arrives twice.",
         judgeLooksFor: [
           "A like as a resource that can be created and deleted.",
-          "Says whether liking twice is safe: an idempotent like, or a `POST` named as the call that is unsafe to repeat.",
-          "Comments nested one level under posts.",
+          "What a repeated like does: nothing new with an idempotent like, or a refusal or a second like with a `POST`.",
+          "The comments of one post as a listing, either nested under the post or flat with a filter on it.",
         ],
       },
       {
         id: "car-park",
         form: "api",
-        prompt: "Design the API for a car park with spaces, tickets and payments.",
+        prompt:
+          "Design the API for a car park with spaces, tickets and payments. Drivers have no accounts. The barrier issues a ticket when a car comes in, a machine takes the payment for it, and the barrier lets the car out once it is paid. A sign shows how many spaces are free.",
         judgeLooksFor: [
           "A ticket created on entry and updated on exit.",
           "A payment that refers to a ticket.",
           "One real failure with a fitting status, such as 409 for a second payment of the same ticket.",
+          "The barrier or the machine identified by a token of its own, with the ticket standing for the driver.",
         ],
       },
       {
         id: "classroom-quiz",
         form: "api",
-        prompt: "Design the API for a classroom quiz app with quizzes, questions and attempts.",
+        prompt:
+          "Design the API for a classroom quiz app with quizzes, questions and attempts. A teacher writes a quiz and its questions. A student starts an attempt, answers the questions one at a time, and hands the attempt in. Students see only their own attempts.",
         judgeLooksFor: [
-          "An attempt as a resource with a state.",
-          "Answers submitted to the attempt.",
+          "An attempt as a resource with a state, such as open and then handed in.",
+          "Each answer sent to the attempt, such as nested under it.",
           "One real failure with a fitting status, such as 403 or 404 for another student's attempt.",
         ],
       },
       {
         id: "pull-requests",
         form: "api",
-        prompt: "Design the API for pull requests on a code hosting site.",
+        prompt:
+          "Design the API for pull requests on a code hosting site. A user opens a pull request in a repository, other users review it, and a maintainer merges it or closes it.",
         judgeLooksFor: [
-          "Merging as a change of state on the pull request.",
-          "Reviews nested under it.",
+          "Merging as a change of state on the pull request, or as a merge created under it.",
+          "Reviews tied to the pull request, such as nested under it.",
           "One real failure with a fitting status, such as 409 when the merge conflicts.",
         ],
       },
@@ -1204,7 +1254,7 @@ export default {
         id: "url-shortener",
         form: "api",
         prompt:
-          "Write only the API step of a URL shortener, then compare it with the API section of the breakdown.",
+          "Write only the API step of a URL shortener. A signed-in user can shorten a long URL, and may choose the short code. Anyone who has a short link can follow it, without an account.",
         judgeLooksFor: [
           "Short links as the resource, named with a plural noun, such as `/links` or `/urls`.",
           "A create call, such as `POST /links` with the long URL in the body, that returns 201 and the short URL.",
@@ -1222,9 +1272,9 @@ export default {
         id: "file-storage",
         form: "api",
         prompt:
-          "Write only the API step of a file storage service, then compare it with the API section of the breakdown.",
+          "Write only the API step of a file storage service. A signed-in user can upload a file, download it, list their files, and share a file with another user.",
         judgeLooksFor: [
-          "Files as a resource named with a plural noun, with any others the design uses, such as folders, shares or uploads.",
+          "Files as a resource named with a plural noun, and sharing as something that is created, such as `POST /files/{fileId}/shares`.",
           "An upload with its method, path and success status, such as a create that returns 201 with the file's ID or a signed URL to send the bytes to.",
           "A download and a list of the user's files as `GET` calls, with paths and success statuses.",
           "One real failure of one endpoint with a fitting status, such as 404 for an unknown file, 403 for another user's file or 413 for one that is too large.",
@@ -1240,7 +1290,7 @@ export default {
         id: "ticket-booking",
         form: "api",
         prompt:
-          "Write only the API step of a ticket booking site, then compare it with the API section of the breakdown.",
+          "Write only the API step of a ticket booking site. A signed-in user can search for events, see which seats of an event are free, book one or more seats, and pay for the booking.",
         judgeLooksFor: [
           "Events and bookings as resources named with plural nouns, with tickets or seats under an event or on their own.",
           "Calls to find or view events and their free seats, as `GET` with paths and success statuses.",

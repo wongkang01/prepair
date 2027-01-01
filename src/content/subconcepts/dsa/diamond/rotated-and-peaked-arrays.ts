@@ -172,7 +172,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Give `(lo, mid, hi)` each time line 6 is reached.",
+          question: "List `(lo, mid, hi)` each time line 6 is reached, one tuple per turn.",
+          format: "[(lo, mid, hi), ...]",
           answer: "`(0, 3, 7)`, then `(4, 5, 7)`, then `(4, 4, 5)`.",
           check: {
             kind: "value",
@@ -183,7 +184,8 @@ export default {
         },
         {
           question:
-            "What does the test `slots[mid] <= last` give each time line 6 is reached, in order?",
+            "List what the test `slots[mid] <= last` gives each time line 6 is reached, in order.",
+          format: "Values, separated by commas",
           answer: "`False`, then `True`, then `True`.",
           check: {
             kind: "value",
@@ -203,9 +205,10 @@ export default {
           check: { kind: "stdout", expected: "[12, 17, 23, 26, 31, 34, 38, 41]\n" },
         },
         {
-          question: "Why does `hi` start at `len(slots) - 1` and not at `len(slots)`?",
+          question:
+            "With `hi` starting at `len(slots) - 1`, the loop can never end with `lo` at `len(slots)`. Why is no answer lost?",
           answer:
-            "The last slot always passes the test, because it is compared with itself. So the first yes is never past the end, and the last index is a safe top for the range.",
+            "Some index always passes the test, at the latest the last one, which is compared with itself. So the first index that passes is always inside the list.",
           check: { kind: "judged" },
         },
         {
@@ -255,7 +258,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "For stop 85, give `(lo, mid, hi)` each time line 6 is reached.",
+          question:
+            "For stop 85, list `(lo, mid, hi)` each time line 6 is reached, one tuple per turn.",
+          format: "[(lo, mid, hi), ...]",
           answer: "`(0, 4, 8)`, then `(0, 1, 3)`, then `(2, 2, 3)`.",
           check: {
             kind: "value",
@@ -266,6 +271,7 @@ export default {
         },
         {
           question: "On the first turn for 85, which half is judged sorted: left or right?",
+          format: "left or right",
           answer:
             "The right half, because `route[0]` is 70 and `route[4]` is 11, so the break is on the left. 85 is not between 11 and 41, so it can only be in the left part.",
           check: {
@@ -277,7 +283,9 @@ export default {
           },
         },
         {
-          question: "For stop 30, give `(lo, mid, hi)` each time line 6 is reached.",
+          question:
+            "For stop 30, list `(lo, mid, hi)` each time line 6 is reached, one tuple per turn.",
+          format: "[(lo, mid, hi), ...]",
           answer: "`(0, 4, 8)`, `(5, 6, 8)`, `(7, 7, 8)` and `(8, 8, 8)`.",
           check: {
             kind: "value",
@@ -296,16 +304,16 @@ export default {
         },
         {
           question:
-            "On the second turn for 30, the search drops indices 5 and 6 without comparing 30 with `route[5]` for equality. Why is that safe?",
+            "On the second turn for 30, the search drops a whole half, though it has tested only one value there for equality with 30. Why is that safe?",
           answer:
-            "`route[5..6]` is the sorted run 19, 26, so every value in it lies between 19 and 26. 30 is above 26, so none of them can be 30.",
+            "The half it drops, `route[5..6]`, is the sorted run 19, 26, so every value in it lies between 19 and 26. 30 is above 26, so none of them can be 30.",
           check: { kind: "judged" },
         },
         {
           question:
-            "On the last two turns for 30, `lo` equals `mid`. Why is that half judged sorted, and is that right?",
+            "When `lo` equals `mid`, which half does line 8 judge sorted, and is that right?",
           answer:
-            "`route[lo] <= route[mid]` compares a value with itself, so it is true. That is right: a half of one value is sorted, and the range test on it then rules that value out.",
+            "The left half, because `route[lo] <= route[mid]` compares a value with itself. That is right: a half of one value is sorted.",
           check: { kind: "judged" },
         },
       ],
@@ -313,10 +321,10 @@ export default {
     {
       id: "strict-compare",
       type: "predict",
-      title: "on_ring with < in the half test",
+      title: "Three lookups on one ring",
       subskills: ["sorted-half"],
       prompt: [
-        "`on_ring` says whether `x` is in a rotated sorted list. One comparison differs from the usual version.",
+        "`on_ring` should say whether `x` is in `ring`, a sorted list of different values that has been rotated.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -360,7 +368,7 @@ export default {
     {
       id: "dial-turns",
       type: "predict",
-      title: "Counting turns against the first value",
+      title: "How far a dial was turned",
       subskills: ["rotation-point", "sorted-half"],
       prompt: [
         "A dial's numbers are stored in sorted order, then turned. `turns` should return how many places the list was rotated: the index where the second run starts, or 0 if the dial was never turned.",
@@ -388,8 +396,7 @@ export default {
       ],
       followUps: [
         {
-          question:
-            "Change one line so that the second call prints `0` and the first still prints `3`.",
+          question: "Change one line so that both results are right.",
           line: 5,
           replacement: "if dial[mid] <= dial[-1]:",
           expected: { kind: "prints", stdout: "3\n0\n" },
@@ -510,7 +517,8 @@ export default {
           check: { kind: "value", expr: "hi", expected: "27", at: { line: 9, hit: 1 } },
         },
         {
-          question: "Give `(lo, mid, hi)` each time line 12 is reached.",
+          question: "List `(lo, mid, hi)` each time line 12 is reached, one tuple per turn.",
+          format: "[(lo, mid, hi), ...]",
           answer: "`(1, 14, 27)`, `(1, 7, 14)`, `(8, 11, 14)`, `(12, 13, 14)` and `(12, 12, 13)`.",
           check: {
             kind: "value",
@@ -520,7 +528,8 @@ export default {
           },
         },
         {
-          question: "Give `made` each time line 12 is reached, in order.",
+          question: "List `made` each time line 12 is reached, in order.",
+          format: "Values, separated by commas",
           answer: "9, 4, 7, 9 and 9.",
           check: {
             kind: "value",
@@ -541,9 +550,9 @@ export default {
         },
         {
           question:
-            "Why may the search throw away every minute count below 8 after the probe at 7 fails?",
+            "When `mid` minutes are not enough, the search throws away every smaller number too, without testing it. Why is that safe?",
           answer:
-            "`posters_by` never falls as the minutes grow, so if 7 minutes are not enough, no smaller number is. The test is no up to the answer and yes from it on, and it flips only once.",
+            "`posters_by` never falls as the minutes grow, so if `mid` minutes are not enough, no smaller number is.",
           check: { kind: "judged" },
         },
       ],
@@ -551,10 +560,10 @@ export default {
     {
       id: "van-ceiling",
       type: "predict",
-      title: "A van search with the average as its top",
+      title: "The smallest van for two trips",
       subskills: ["feasibility-check"],
       prompt: [
-        "Parcels leave the depot in a fixed order, and a van takes them in that order until the next one would go over its capacity. `smallest_van` looks for the smallest capacity that moves every parcel in at most `trips` trips.",
+        "Parcels leave the depot in a fixed order, and a van takes them in that order until the next one would go over its capacity. `smallest_van` should return the smallest capacity that moves every parcel in at most `trips` trips.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -590,7 +599,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change one line so that the search finds a capacity that works.",
+          question: "Change one line so that the search finds the smallest capacity that works.",
           line: 11,
           replacement: "lo, hi = max(parcels), sum(parcels)",
           expected: { kind: "prints", stdout: "13\n2\n" },
@@ -663,7 +672,7 @@ export default {
         },
         {
           question:
-            "For n users and quotas from 0 to R, give the cost of each search in Big-O, and say where each factor comes from.",
+            "For n users and quotas from 0 to R, give the time of each search in Big-O, and say where each factor comes from.",
           answer:
             "The binary search makes about log R probes, each an O(n) check, so O(n log R). The scan may try every quota up to R, so O(n R). The log applies to the range of answers, not to n.",
           check: { kind: "judged" },
@@ -714,17 +723,18 @@ export default {
           },
         },
         {
-          question: "For a gap of 7, how many sensors does `can_space` place?",
-          answer: "3, at 2, 9 and 16.",
+          question: "For a gap of 6, how many sensors does `can_space` place?",
+          answer: "4, at 2, 9, 15 and 22.",
           check: {
             kind: "value",
             expr: "placed",
-            expected: "3",
-            at: { line: 8, when: "gap == 7", hit: 1 },
+            expected: "4",
+            at: { line: 8, when: "gap == 6", hit: 1 },
           },
         },
         {
-          question: "Give `(lo, mid, hi)` each time line 14 is reached.",
+          question: "List `(lo, mid, hi)` each time line 14 is reached, one tuple per turn.",
+          format: "[(lo, mid, hi), ...]",
           answer: "`(1, 11, 21)`, `(1, 6, 11)`, `(7, 9, 11)`, `(7, 8, 9)` and `(7, 7, 8)`.",
           check: {
             kind: "value",
@@ -741,9 +751,14 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "The loop finds a first value. Which one, and why is the answer `lo - 1`?",
+          question: "What number does `lo` hold when the loop ends?",
+          answer: "8.",
+          check: { kind: "value", expr: "lo", expected: "8", at: { line: 18 } },
+        },
+        {
+          question: "Why does `widest_gap` return `lo - 1` and not `lo`?",
           answer:
-            "The first gap that fails, 8. Every gap below it works, so the widest that works is one less.",
+            "`lo` ends on the first gap that fails. Every smaller gap works, so the widest that works is one less.",
           check: { kind: "judged" },
         },
         {
@@ -757,10 +772,10 @@ export default {
     {
       id: "even-tables",
       type: "predict",
-      title: "A search on a test that flips back",
+      title: "Tables for 30 guests",
       subskills: ["answer-range"],
       prompt: [
-        "A planner wants the smallest table size, at least 4, that seats 30 guests with no empty seat. The first function binary searches for it; the second tries every size.",
+        "A planner wants the smallest table size, at least 4, that seats 30 guests with no empty seat. `first_even_split` should find it; the last line of the program looks for it in another way.",
         "Give the output without running the code.",
       ],
       program: py`

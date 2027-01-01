@@ -7,12 +7,17 @@ import { type Subconcept, SubconceptSchema } from "../../src/content/schema";
 export const ROOT = resolve(import.meta.dir, "../..");
 export const CONTENT_GLOB = "src/content/subconcepts/**/*.ts";
 
-/** Content files named on the command line, or every content file. Repo-relative paths. */
+/**
+ * Content files named on the command line, or every content file. Repo-relative paths, with the
+ * forward slashes of contentPath (src/content/schema.ts) on Windows too.
+ */
 export async function contentFiles(args: readonly string[]): Promise<string[]> {
-  if (args.length > 0) return args.map((a) => relative(ROOT, resolve(a)));
-  const found: string[] = [];
-  for await (const file of new Bun.Glob(CONTENT_GLOB).scan({ cwd: ROOT })) found.push(file);
-  return found.sort();
+  const found = args.map((a) => relative(ROOT, resolve(a)));
+  if (args.length === 0) {
+    for await (const file of new Bun.Glob(CONTENT_GLOB).scan({ cwd: ROOT })) found.push(file);
+    found.sort();
+  }
+  return found.map((file) => file.replaceAll("\\", "/"));
 }
 
 export type Loaded =

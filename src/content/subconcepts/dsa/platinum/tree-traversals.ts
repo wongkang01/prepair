@@ -83,9 +83,9 @@ export default {
         statement:
           "Write the three depth-first orders and say where the visit sits relative to the two recursive calls.",
         opening:
-          '"An expression tree has `*` at the root, `+` as its left child and `7` as its right child, and the `+` has children `2` and `9`. Write the three traversals, say where the visit goes in each, and give what each one prints."',
+          '"An expression tree has `*` at the root, `+` as its left child and `7` as its right child, and the `+` has children `2` and `9`. Write the three traversals and say where the visit goes in each. Which one would you use to feed a calculator that needs both operands before their operator?"',
         level4:
-          '"All three have the same base case, return on an empty node, and the same two calls, left then right. Preorder visits before both calls and prints `* + 2 9 7`. Inorder visits between the calls and prints `2 + 9 * 7`, the usual written form without brackets. Postorder visits after both calls and prints `2 9 + 7 *`, which is the order a stack calculator needs, because each operator comes after both of its operands. Each is O(n) time and O(h) stack."',
+          '"All three have the same base case, return on an empty node, and the same two calls, left then right. Preorder visits before both calls, inorder between them, postorder after both. The calculator needs postorder: a node is visited only once both of its subtrees are done, so each operator comes after both of its operands, as in `2 9 + 7 *`. Each is O(n) time and O(h) stack."',
         belowLevel4:
           "The player can recite the three names but writes the visit in the wrong place for one of them, or mixes up which order puts the root last.",
       },
@@ -152,7 +152,7 @@ export default {
     {
       id: "visit-and-stack",
       type: "trace",
-      title: "Preorder with the stack at h",
+      title: "One walk, and its stack at h",
       subskills: ["stack-at-node", "list-orders"],
       prompt: [
         "The tree has k at the root. k's children are d and s. d's children are a and g. g has only a right child, h. s has only a right child, v.",
@@ -196,9 +196,9 @@ export default {
         },
         {
           question:
-            "When `h` is appended on line 10, which nodes do the active `walk` calls belong to, outermost first, and which line is each outer call paused on?",
+            "When `h` is appended on line 10, which nodes do the active `walk` calls belong to, outermost first, and on which line is each of the outer calls paused?",
           answer:
-            "k on line 11, d on line 12, g on line 12, and h itself. They are the path from the root to h; a has already returned.",
+            "k paused on line 11, d on line 12, g on line 12, and then h itself. They are the path from the root to h.",
           check: { kind: "judged" },
         },
         {
@@ -212,9 +212,11 @@ export default {
           },
         },
         {
-          question: "How many calls to `walk` are made in all, counting the calls on `None`?",
-          answer: "15: one for each of the 7 nodes and one for each of the 8 empty children.",
-          check: { kind: "runs", line: 8, expected: 15 },
+          question:
+            "When `v` is appended on line 10, which nodes have had their `walk` call finish already?",
+          answer:
+            "a, h, g and d: everything on the left of k. The calls for k and s are still active, with v's.",
+          check: { kind: "judged" },
         },
         {
           question: "How many `walk` calls are active at the deepest point of the run?",
@@ -282,7 +284,7 @@ export default {
     {
       id: "same-preorder",
       type: "predict",
-      title: "Three trees, one preorder",
+      title: "Three trees of three nodes",
       subskills: ["rebuild", "list-orders"],
       prompt: [
         "Tree A is x with left child y, and y has left child z. Tree B is x with left child y and right child z. Tree C is x with right child y, and y has left child z.",
@@ -485,7 +487,7 @@ export default {
     {
       id: "stack-for-postorder",
       type: "trace",
-      title: "An explicit stack and a reverse",
+      title: "A walk with its own stack",
       subskills: ["explicit-stack", "three-orders"],
       prompt: [
         "The tree has 1 at the root. 1's children are 2 and 3. 2's children are 4 and 5. 3 has only a right child, 6.",
@@ -499,7 +501,7 @@ export default {
                 self.left = left
                 self.right = right
 
-        def post_iter(root):
+        def values(root):
             out = []
             stack = [root]
             while stack:
@@ -513,12 +515,12 @@ export default {
             return out
 
         root = Node(1, Node(2, Node(4), Node(5)), Node(3, None, Node(6)))
-        print(post_iter(root))
+        print(values(root))
       `,
       checkpoints: [
         {
           question:
-            "Which values are on the stack just after 1 is popped and its children are pushed?",
+            "Which values are on the stack just after 1 is popped and its children are pushed? List them from the bottom of the stack to the top.",
           answer: "`[2, 3]`, with 3 on top.",
           check: {
             kind: "value",
@@ -554,9 +556,10 @@ export default {
           check: { kind: "runs", line: 11, expected: 6 },
         },
         {
-          question: "Why does the reversed list come out in postorder?",
+          question:
+            "Which of the three depth-first orders is the printed list in, and why does this loop give it?",
           answer:
-            "The pops visit each node before its subtrees, right subtree first: root, right, left. Postorder is left, right, root, which is exactly that list read backwards.",
+            "Postorder. The pops visit each node before its subtrees, right subtree first: root, right, left. Read backwards, that is left, right, root.",
           check: { kind: "judged" },
         },
       ],
@@ -631,9 +634,14 @@ export default {
         },
         {
           question:
-            "For n nodes, give the time and the stack space in Big-O, and the smallest and largest values of h.",
+            "Say a tree has n nodes and a height of h, counted in levels of nodes. Give the time and the stack space of `walk` in Big-O.",
           answer:
-            "O(n) time, since there are 2n + 1 calls whatever the shape. O(h) space, where h is about log2 n for a balanced tree and n for a chain.",
+            "O(n) time, since there are 2n + 1 calls whatever the shape. O(h) space, since the stack holds one frame per level and one for an empty child.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "For n nodes, about how small can h be, and how large?",
+          answer: "About log2 n, when the tree is balanced, and n, when it is a chain.",
           check: { kind: "judged" },
         },
       ],
@@ -661,9 +669,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `root` and `k`?",
-          answer: "`e` and `4`: four values sit left of e in the inorder list.",
-          check: { kind: "value", expr: "(root, k)", expected: '("e", 4)' },
+          question: "What is `k`?",
+          answer: "`4`: four values sit left of e in the inorder list.",
+          check: { kind: "value", expr: "k", expected: "4" },
         },
         {
           question: "What is `left_pre`?",
@@ -684,7 +692,7 @@ export default {
         {
           question:
             "Repeat the split on `left_pre` and `left_ino`. Which node is the root of the left subtree, and what are its two children?",
-          answer: "b, with left child q and right child x. x then has r as its left child.",
+          answer: "b, with left child q and right child x.",
           check: { kind: "judged" },
         },
         {
@@ -703,7 +711,7 @@ export default {
     {
       id: "postorder-depths",
       type: "predict",
-      title: "Postorder with the depth of each call",
+      title: "A print with the depth of each call",
       subskills: ["stack-at-node", "list-orders"],
       prompt: [
         "The tree has g at the root. g's children are h and j. h has only a right child, i. j's children are l and o.",

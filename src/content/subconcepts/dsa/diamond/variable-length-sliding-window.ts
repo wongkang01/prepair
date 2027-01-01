@@ -98,7 +98,7 @@ export default {
         title: "Invariant and state",
         statement: "State the window invariant and the state that tracks it.",
         opening:
-          '"Words arrive in a list. You want the longest run of consecutive words whose letters total at most 37 and which holds at most one word longer than 9 letters. What state do you keep, what is true of it after every step, and how do you add and remove a word?"',
+          '"Words arrive in a list. You want the longest run of consecutive words whose letters total at most 37 and which holds at most one word longer than 9 letters. What state do you keep, and what is true of it after every step?"',
         level4:
           '"Two numbers: the letters in the window and how many long words it holds. The invariant is that both describe exactly `words[start..end]`, and once the shrink loop ends both limits hold. Adding a word adds its length and adds one if it is long; removing does the reverse, always for `words[start]` before `start` moves. A single word of more than 37 letters empties the window, so `start` passes `end` and the length is 0. It is O(n) time and O(1) space. Recomputing the total from a slice each step would be correct but O(n) per step."',
         belowLevel4:
@@ -148,7 +148,7 @@ export default {
       title: "longest_mix over a radio log",
       subskills: ["grow-shrink", "invariant"],
       prompt: [
-        "A radio station logs the artist of each song in the order played. `longest_mix(artists, k)` returns the length of the longest stretch of consecutive songs by at most `k` different artists. `counts` holds how many songs each artist has inside the window.",
+        "A radio station logs the artist of each song in the order played. `longest_mix(artists, k)` returns the length of the longest stretch of consecutive songs by at most `k` different artists.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:stateful",
@@ -183,19 +183,19 @@ export default {
           },
         },
         {
-          question:
-            "When `end` is 3, what are `start` and `counts` once the window is valid again?",
+          question: "When `end` is 3, what is `counts` once the window is valid again?",
           answer:
-            "`start` is 2 and `counts` is `{'ash': 1, 'cy': 1}`. Dropping the first `ash` left three artists, so `bo` had to go too.",
+            "`{'ash': 1, 'cy': 1}`. Dropping the first `ash` left three artists, so `bo` had to go too.",
           check: {
             kind: "value",
-            expr: "(start, counts)",
-            expected: "(2, {'ash': 1, 'cy': 1})",
+            expr: "counts",
+            expected: "{'ash': 1, 'cy': 1}",
             at: { line: 13, when: "end == 3" },
           },
         },
         {
-          question: "What is `best` after each song?",
+          question: "List `best` after each song, in order.",
+          format: "Values, separated by commas",
           answer: "1, 2, 3, 3, 3, 3 and 4.",
           check: {
             kind: "value",
@@ -210,20 +210,22 @@ export default {
           check: { kind: "runs", line: 12, expected: 3 },
         },
         {
-          question: "What are `start` and `counts` when the function returns?",
-          answer:
-            "`start` is 3 and `counts` is `{'cy': 3, 'bo': 1}`: the window is `cy, cy, bo, cy`.",
+          question:
+            "Which songs are in the window when the function returns? List the artists in order.",
+          format: "Artists, separated by commas",
+          answer: "`['cy', 'cy', 'bo', 'cy']`, from index 3 to the end.",
           check: {
             kind: "value",
-            expr: "(start, counts)",
-            expected: "(3, {'cy': 3, 'bo': 1})",
+            expr: "artists[start:end + 1]",
+            expected: "['cy', 'cy', 'bo', 'cy']",
             at: { line: 14 },
           },
         },
         {
-          question: "What is printed?",
-          answer: "`4`",
-          check: { kind: "stdout", expected: "4\n" },
+          question: "In one sentence, what is true of `counts` every time line 13 runs?",
+          answer:
+            "It holds the songs of each artist from `start` to `end`, and no more than `k` artists.",
+          check: { kind: "judged" },
         },
       ],
     },
@@ -233,7 +235,7 @@ export default {
       title: "shortest_triple over dice rolls",
       subskills: ["answer-moment", "invariant"],
       prompt: [
-        "A board game asks for the shortest run of consecutive dice rolls in which some face comes up `k` times. `full` counts the faces that have reached `k` inside the window, so the window is valid while `full` is above 0. The function returns the first and last index of the shortest such run, the earliest on a tie, or `None`.",
+        "A board game asks for the shortest run of consecutive dice rolls in which some face comes up `k` times. `full` counts the faces that have reached `k` inside the window. The function returns the first and last index of the shortest such run, the earliest on a tie, or `None`.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:stateful",
@@ -261,22 +263,22 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `end` and `best` just after `best` is first set?",
-          answer: "4 and `(0, 4)`: the third 2 has arrived.",
+          question: "What is `best` just after it is first set?",
+          answer: "`(0, 4)`: the third 2 has arrived.",
           check: {
             kind: "value",
-            expr: "(end, best)",
-            expected: "(4, (0, 4))",
+            expr: "best",
+            expected: "(0, 4)",
             at: { line: 12, moment: "after", hit: 1 },
           },
         },
         {
-          question: "At `end` 4, what are `start` and `full` when the `while` loop stops?",
-          answer: "`start` is 1 and `full` is 0: dropping the first 2 leaves two of them.",
+          question: "When `end` is 4, what is `start` once the `while` loop stops?",
+          answer: "1: dropping the first 2 leaves two of them, so `full` is back to 0.",
           check: {
             kind: "value",
-            expr: "(start, full)",
-            expected: "(1, 0)",
+            expr: "start",
+            expected: "1",
             at: { line: 10, when: "end == 4", hit: "last" },
           },
         },
@@ -313,10 +315,10 @@ export default {
     {
       id: "if-not-while",
       type: "predict",
-      title: "fewest_stalls with an if",
+      title: "Three foods in a row of stalls",
       subskills: ["grow-shrink"],
       prompt: [
-        "A food market is a row of stalls, each selling one food. `fewest_stalls(stalls, need)` should return the length of the shortest stretch of neighbouring stalls that sells at least `need` different foods. The shrink step uses `if` where the pattern has `while`.",
+        "A food market is a row of stalls, each selling one food. `fewest_stalls(stalls, need)` should return the length of the shortest stretch of neighbouring stalls that sells at least `need` different foods.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -356,10 +358,10 @@ export default {
     {
       id: "read-too-soon",
       type: "predict",
-      title: "Two answers read at the wrong moment",
+      title: "A longest run and a shortest stretch",
       subskills: ["answer-moment"],
       prompt: [
-        "`longest_cheap(prices, budget)` should return the length of the longest run of consecutive prices whose total is at most `budget`. `fewest_kinds(trees, need)` should return the length of the shortest stretch of a row of trees with at least `need` different kinds. Each reads its answer in the wrong place.",
+        "`longest_cheap(prices, budget)` should return the length of the longest run of consecutive prices whose total is at most `budget`. `fewest_kinds(trees, need)` should return the length of the shortest stretch of a row of trees with at least `need` different kinds.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -404,10 +406,10 @@ export default {
     {
       id: "slide-not-shrink",
       type: "predict",
-      title: "longest_slide: right length, wrong window",
+      title: "Crates on a crane",
       subskills: ["grow-shrink", "invariant"],
       prompt: [
-        "A crane lifts a run of consecutive crates from a row, up to `cap` tonnes in total. `longest_slide(loads, cap)` returns the length of the longest run it can lift, and the total of the window it ends with. The shrink step uses `if`.",
+        "A crane lifts a run of consecutive crates from a row, up to `cap` tonnes in total. `longest_slide(loads, cap)` should return the length of the longest run it can lift. It also returns the total weight of the window it ends with.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -472,18 +474,18 @@ export default {
           check: { kind: "stdout", expected: "4\n" },
         },
         {
-          question: "When `end` is 3, what are `start` and `total` once line 10 has run?",
-          answer: "`start` is 1 and `total` is 7.",
+          question: "When `end` is 3, what is `total` once line 10 has run?",
+          answer: "7.",
           check: {
             kind: "value",
-            expr: "(start, total)",
-            expected: "(1, 7)",
+            expr: "total",
+            expected: "7",
             at: { line: 10, when: "end == 3", moment: "after" },
           },
         },
         {
           question:
-            "When `end` is 3, once line 10 has run, what do the parcels from `start` to `end` really weigh?",
+            "When `end` is 3, once line 10 has run, what do the parcels from `start` to `end` weigh?",
           answer: "10: `1 + 2 + 7`.",
           check: {
             kind: "value",
@@ -509,7 +511,7 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "With line 8 fixed to subtract `loads[start]`, what does the call print?",
+          question: "With the wrong line put right, what does the call print?",
           answer: "`3`, for `[4, 1, 2]`, which weighs 7 kilograms. No run of four fits.",
           check: { kind: "judged" },
         },
@@ -521,7 +523,7 @@ export default {
       title: "A window and a brute force, counted",
       subskills: ["linear-time"],
       prompt: [
-        "A hiker wants the longest run of consecutive days with at most `k` rainy days. `rain` holds the millimetres for each day, and a day is rainy when it is above 0. `window` uses the pattern; `brute` tries every first day.",
+        "A hiker wants the longest run of consecutive days with at most `k` rainy days. `rain` holds the millimetres for each day, and a day is rainy when it is above 0. `window` keeps one window; `brute` tries every first day.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:stateful",
@@ -590,7 +592,7 @@ export default {
         },
         {
           question:
-            "Give the cost of each function in Big-O for n days, and the input that is worst for `brute`.",
+            "For n days, give the time of each function in Big-O, and a kind of list that is the worst case for `brute`.",
           answer:
             "`window` is O(n): `end` and `start` each move at most n times, with O(1) work per move. `brute` is O(n squared): with no rain it runs its inner line n(n + 1) / 2 times.",
           check: { kind: "judged" },

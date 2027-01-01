@@ -191,11 +191,13 @@ export default {
           question: "What are `a` and `b` after line 4?",
           answer:
             "`a` is 1 and `b` is 10. Both values on the right, `10` and `3 % 2`, are worked out before either name is rebound.",
+          format: "a, then b",
           check: { kind: "value", expr: "(a, b)", expected: "(1, 10)", at: { line: 5 } },
         },
         {
           question: "What is the type of `c`?",
           answer: "`float`: an int times a float is a float, so `c` is 2.5.",
+          format: "The name of a type",
           check: {
             kind: "value",
             expr: "type(c).__name__",
@@ -340,7 +342,7 @@ export default {
       title: "advice(temp, raining) on five days",
       subskills: ["one-branch", "boolean-logic"],
       prompt: [
-        "`advice` is a function. Each `print(advice(...))` runs its body with `temp` and `raining` set to the two values in brackets, and the `return` that runs hands back the word that is printed.",
+        "Each `print(advice(...))` runs the lines under `def` with `temp` and `raining` set to the values in brackets. `return` ends that run and hands back a word.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:single-function",
@@ -368,15 +370,15 @@ export default {
           check: { kind: "stdout", expected: "coat\njumper\nshorts\ncoat\njacket\n" },
         },
         {
-          question:
-            "For `advice(30, True)`, what do `temp >= 25`, `not raining` and `raining or temp < 5` give?",
+          question: "For `advice(30, True)`, what does the whole condition on line 2 give?",
           answer:
-            "`temp >= 25` is True but `not raining` is False, so the `and` is False. The next condition, `raining or temp < 5`, is True.",
+            "`False`. `temp >= 25` is True but `not raining` is False, so the `and` is False.",
+          format: "True or False",
           check: {
             kind: "value",
-            expr: "(temp >= 25, not raining, raining or temp < 5)",
-            expected: "(True, False, True)",
-            at: { line: 5, when: "temp == 30" },
+            expr: "temp >= 25 and not raining",
+            expected: "False",
+            at: { line: 2, when: "temp == 30" },
           },
         },
         {
@@ -385,16 +387,10 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question:
-            "For `advice(18, False)`, give the number of the line that returns, then how many conditions were tested, as two numbers.",
-          answer: "Line 7, after three conditions: lines 2, 4 and 6.",
-          check: {
-            kind: "value",
-            expr: "(temp >= 25 and not raining, raining or temp < 5, temp >= 15)",
-            expected: "(False, False, True)",
-            accept: ["(7, 3)"],
-            at: { line: 7, when: "temp == 18" },
-          },
+          question: "Over all five calls, how many times is the condition on line 6 tested?",
+          answer:
+            "Twice: for 18 and for 10. The other three calls return before the chain gets that far.",
+          check: { kind: "runs", line: 6, expected: 2 },
         },
         {
           question:
@@ -410,7 +406,7 @@ export default {
         },
         {
           question:
-            "Swap the tests so that `temp >= 15` comes first and `temp >= 25 and not raining` third. What does `advice(25, False)` return now?",
+            "Swap the first and third branches, each condition together with its `return`. What does `advice(25, False)` return now?",
           answer: "`jumper`. The first true condition wins, so `shorts` can never be returned.",
           check: { kind: "judged" },
         },
@@ -1888,7 +1884,7 @@ export default {
       subskills: ["one-branch"],
       statement: [
         "A shop charges postage by order total, in whole pounds: orders of 50 or more ship free, orders of 20 or more pay 2, and every other order pays 5.",
-        "The function below gives the wrong price for some orders, because both of its `if` statements can run. Fix it so that exactly one price applies.",
+        "The function below gives the wrong price for some orders. Fix it so that every order pays the right one.",
       ],
       starter: py`
         def shipping(total):

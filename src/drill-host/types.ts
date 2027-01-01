@@ -60,7 +60,8 @@ export type ItemView =
   | (ViewBase & {
       kind: "trace";
       program: Program;
-      checkpoints: { question: string; input: CheckpointInput }[];
+      /** `format`: how to write the answer, where the input's own words do not fit. */
+      checkpoints: { question: string; input: CheckpointInput; format?: string }[];
     })
   | (ViewBase & {
       kind: "predict";
@@ -81,7 +82,8 @@ export type ItemView =
       drill: "trace" | "predict" | "implement";
       promptLabel: string;
       columns: (
-        | { id: string; label: string; marking: "exact" | "judged" }
+        | { id: string; label: string; marking: "judged" }
+        | { id: string; label: string; marking: "exact"; format?: string }
         | { id: string; label: string; marking: "choice"; options: string[] }
       )[];
       /** Each row's prompt; the player fills one cell per column. */
@@ -371,6 +373,7 @@ export interface JudgePart {
 
 export interface JudgeRequest {
   subconcept: { id: string; name: string; track: string; tier: string };
+  /** What the player saw above the questions. For a trace that includes the program. */
   item: { title: string; prompt: string[] };
   parts: JudgePart[];
 }

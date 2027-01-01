@@ -191,9 +191,10 @@ export default {
           check: { kind: "stdout", expected: "[31, 17, 23]\n[31, 44, 38]\n[31, 17, 23, 20]\n" },
         },
         {
-          question: "The search for 41 fails. Where would 41 go if it were inserted?",
+          question:
+            "The search for 41 fails. If 41 were inserted, which node would it hang from, on which side, and how does the failed search show that?",
           answer:
-            "As the right child of 38: the search ran off the tree on that side, and an insert follows the same path.",
+            "From 38, on its right: the search ran off the tree there, and an insert follows the same path.",
           check: { kind: "judged" },
         },
         {
@@ -202,17 +203,26 @@ export default {
           check: { kind: "runs", line: 22, when: "x == 20", expected: 3 },
         },
         {
-          question: "Give the value of the node 20 is attached to, then `left` or `right`.",
-          answer: "The left side of 23.",
+          question: "Once 20 is in the tree, what is the value of its parent?",
+          answer: "23.",
           check: {
             kind: "value",
-            expr: '(root.left.right.val, "left" if root.left.right.left is not None else "right")',
-            expected: '(23, "left")',
-            accept: ["('left', 23)", "'left of 23'", "'left child of 23'", "'left side of 23'"],
+            expr: "root.left.right.val if root.left.right.left.val == 20 else None",
+            expected: "23",
+          },
+        },
+        {
+          question: "Is 20 the left child of that parent?",
+          answer: "Yes: 20 is smaller than 23.",
+          check: {
+            kind: "value",
+            expr: "root.left.right.left is not None and root.left.right.left.val == 20",
+            expected: "True",
           },
         },
         {
           question: "How many `insert` frames are active when `Node(20)` is created?",
+          format: "Count, a whole number",
           answer: "4: the calls for 31, 17 and 23, and the call on the empty left child of 23.",
           check: {
             kind: "value",
@@ -223,9 +233,9 @@ export default {
         },
         {
           question:
-            "For a tree of height h, counted in edges from the root to the deepest node, how many comparisons can one search make at most?",
+            "For a tree of height h, counted in edges from the root to the deepest node, how many values can one search compare `x` with at most, and why no more?",
           answer:
-            "h + 1, one per level, because each comparison sends the search into one child and never back. That is O(h) for search and insert alike.",
+            "h + 1, one per level, because each comparison sends the search into one child and it never comes back.",
           check: { kind: "judged" },
         },
       ],
@@ -283,9 +293,9 @@ export default {
         },
         {
           question:
-            "For n keys inserted in increasing order, give the height counted in edges, the cost of one search, and the cost of building the tree.",
+            "For n keys inserted in increasing order, give the height of the tree in edges and, in Big-O, the cost of one search and of building the whole tree.",
           answer:
-            "The tree is a chain of height n - 1, so a search is O(n). Building it takes 0 + 1 + ... + (n - 1) = n(n - 1) / 2 comparisons, O(n squared).",
+            "The height is n - 1. One search is O(n), and building the tree is O(n squared), from 0 + 1 + ... + (n - 1) comparisons.",
           check: { kind: "judged" },
         },
         {
@@ -299,10 +309,10 @@ export default {
     {
       id: "parent-child-only",
       type: "predict",
-      title: "A check that looks only one level down",
+      title: "looks_ordered on two trees",
       subskills: ["whole-subtree"],
       prompt: [
-        "`looks_ordered` compares every node with its own children and nothing else.",
+        "`looks_ordered(node)` is meant to say whether a tree of different numbers is a binary search tree.",
         "Give the output without running the code.",
       ],
       program: withNode(py`
@@ -316,22 +326,22 @@ export default {
             return looks_ordered(node.left) and looks_ordered(node.right)
 
         t1 = Node(21, Node(12, Node(6), Node(27)), Node(33))
-        t2 = Node(21, Node(12, Node(6), Node(15)), Node(33, Node(18)))
+        t2 = Node(21, Node(12, Node(6), Node(15)), Node(33, Node(35)))
         print(looks_ordered(t1), looks_ordered(t2))
       `),
-      expected: { kind: "prints", stdout: "True True\n" },
+      expected: { kind: "prints", stdout: "True False\n" },
       explanation: [
-        "Every parent is in order with its own children in both trees, so the check passes both.",
-        "Neither is a binary search tree. In `t1`, 27 sits in the left subtree of 21 but is larger than 21. In `t2`, 18 sits in the right subtree of 21 but is smaller. A search for 27 or 18 would take the wrong turn at the root.",
+        "Neither tree is a binary search tree. In `t1`, 27 sits in the left subtree of 21 but is larger than 21, so a search for 27 turns right at the root and never finds it.",
+        "The function compares each node with its own children and nothing else. 27 is a correct right child for 12, so `t1` passes. In `t2`, 35 is the left child of 33 and larger than it, a fault between a parent and its child, which is the one kind this check can see.",
       ],
     },
     {
       id: "untightened-bound",
       type: "predict",
-      title: "A range that narrows on one side only",
+      title: "valid on two trees",
       subskills: ["validate-range"],
       prompt: [
-        '`valid(node, low, high)` passes an allowed range down, but one of its two calls does not narrow it. `float("inf")` is larger than any number.',
+        '`valid(node, low, high)` is meant to check that every value lies inside the range its ancestors allow. `float("inf")` is larger than any number.',
         "Give the output without running the code.",
       ],
       program: withNode(py`
@@ -343,13 +353,14 @@ export default {
             return valid(node.left, low, node.val) and valid(node.right, low, high)
 
         inf = float("inf")
-        a = Node(11, Node(4), Node(16, Node(13), Node(21)))
+        a = Node(11, Node(4, None, Node(14)), Node(16))
         b = Node(11, Node(4), Node(16, Node(7), Node(21)))
         print(valid(a, -inf, inf), valid(b, -inf, inf))
       `),
-      expected: { kind: "prints", stdout: "True True\n" },
+      expected: { kind: "prints", stdout: "False True\n" },
       explanation: [
-        "`a` is a binary search tree, so `True` is right for it.",
+        "Neither tree is a binary search tree, but only the first is caught.",
+        "In `a`, the left call lowers the upper bound to 11. 4 passes it on to its right child, and 14 is outside (-inf, 11), so the answer is `False`.",
         "In `b`, 7 sits in the right subtree of 11 and should be rejected. But the right call passes `low` on unchanged, so 16 gets the range (-inf, inf) and 7 gets (-inf, 16), which it fits. The right call must raise the lower bound to the node's value.",
       ],
     },
@@ -633,13 +644,20 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "What does the call on 12 return, and which line returns it?",
+          question: "Which line returns from the call on 12?",
+          format: "Line number",
           answer:
-            "3, from line 11: 12 is below 14, so it hands back what its right subtree counts, 15, 18 and 21.",
-          check: { kind: "judged" },
+            "Line 11: 12 is below 14, so the call hands back what its right subtree counts, 3.",
+          check: {
+            kind: "value",
+            expr: "11",
+            expected: "11",
+            at: { line: 11, when: "node.val == 12" },
+          },
         },
         {
-          question: "For height h and k values in range, bound the number of nodes entered.",
+          question:
+            "For a tree of height h with k values in the range, bound the number of nodes entered in Big-O, and say where each term comes from.",
           answer:
             "O(h + k): the walk follows the two boundary paths down, at most h + 1 nodes each, and enters every node in range once.",
           check: { kind: "judged" },
@@ -649,7 +667,7 @@ export default {
     {
       id: "closest-gap",
       type: "implement",
-      title: "closest_gap(root) from the inorder order",
+      title: "closest_gap(root) on arrival minutes",
       subskills: ["inorder-sorted"],
       prompt: [
         "A binary search tree holds the arrival minutes of trains at a station, at least two of them, all different.",

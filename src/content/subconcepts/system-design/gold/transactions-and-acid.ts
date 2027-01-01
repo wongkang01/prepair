@@ -238,84 +238,93 @@ export default {
     {
       id: "rollback-trace",
       type: "trace",
-      title: "A transaction that rolls back, and one that aborts",
+      title: "Two balances, statement by statement",
       subskills: ["commit-rollback"],
       prompt: [
-        "In PostgreSQL, `accounts` has a row for oak with balance 200 and a row for elm with balance 60, and `CHECK (balance >= 0)`. Sessions A and B are two connections at the default isolation level. B sends no statements of its own; it only reads.",
-        "A runs the statements in the order of the rows. After each, give the balances B would read, and what A sees or is told.",
+        "In PostgreSQL, `accounts` has a row for oak with balance 200 and a row for elm with balance 60, and `CHECK (balance >= 0)`. Sessions A and B are two connections at the default isolation level.",
+        "A runs the statements in the order of the rows, and carries on after an error. After each row, A reads both balances with a `SELECT`, and B reads oak's. Give what each of them reads. Where PostgreSQL would refuse the `SELECT`, write error.",
       ],
       table: {
         promptLabel: "A runs",
         columns: [
-          { id: "oak", label: "oak, as B reads it", marking: "exact" },
-          { id: "elm", label: "elm, as B reads it", marking: "exact" },
-          { id: "a", label: "What A sees or is told", marking: "judged" },
+          {
+            id: "oak-a",
+            label: "oak, as A reads it",
+            marking: "exact",
+            format: "Number, or error",
+          },
+          {
+            id: "elm-a",
+            label: "elm, as A reads it",
+            marking: "exact",
+            format: "Number, or error",
+          },
+          {
+            id: "oak-b",
+            label: "oak, as B reads it",
+            marking: "exact",
+            format: "Number, or error",
+          },
         ],
         rows: [
           {
-            prompt: "`BEGIN;`",
-            cells: { oak: "200", elm: "60", a: "200 and 60." },
-            calc: { oak: "200", elm: "60", a: ["200", "60"] },
-          },
-          {
-            prompt: "`UPDATE accounts SET balance = balance - 50 WHERE name = 'oak';`",
-            cells: {
-              oak: "200",
-              elm: "60",
-              a: "oak is 150 for A only. The change is not committed.",
-            },
-            calc: { oak: "200", elm: "60", a: "200 - 50" },
+            prompt:
+              "`BEGIN;` then `UPDATE accounts SET balance = balance - 50 WHERE name = 'oak';`",
+            cells: { "oak-b": "200", "oak-a": "150", "elm-a": "60" },
+
+            calc: { "oak-b": "200", "oak-a": "200 - 50", "elm-a": "60" },
           },
           {
             prompt: "`UPDATE accounts SET balance = balance + 50 WHERE name = 'elm';`",
-            cells: { oak: "200", elm: "60", a: "150 and 110." },
-            calc: { oak: "200", elm: "60", a: ["200 - 50", "60 + 50"] },
+            cells: { "oak-b": "200", "oak-a": "150", "elm-a": "110" },
+
+            calc: { "oak-b": "200", "oak-a": "200 - 50", "elm-a": "60 + 50" },
           },
           {
             prompt: "`ROLLBACK;`",
-            cells: { oak: "200", elm: "60", a: "200 and 60. Both changes are gone." },
-            calc: { oak: "200", elm: "60", a: ["200", "60"] },
+            cells: { "oak-b": "200", "oak-a": "200", "elm-a": "60" },
+
+            calc: { "oak-b": "200", "oak-a": "200", "elm-a": "60" },
           },
           {
             prompt:
               "`BEGIN;` then `UPDATE accounts SET balance = balance + 30 WHERE name = 'elm';`",
-            cells: { oak: "200", elm: "60", a: "elm is 90 for A only." },
-            calc: { oak: "200", elm: "60", a: "60 + 30" },
+            cells: { "oak-b": "200", "oak-a": "200", "elm-a": "90" },
+
+            calc: { "oak-b": "200", "oak-a": "200", "elm-a": "60 + 30" },
           },
           {
             prompt: "`UPDATE accounts SET balance = balance - 300 WHERE name = 'oak';`",
-            cells: {
-              oak: "200",
-              elm: "60",
-              a: "An error: oak would go below 0, which the `CHECK` refuses. The whole transaction is now aborted.",
+            cells: { "oak-b": "200", "oak-a": "Error", "elm-a": "Error" },
+            accept: {
+              "oak-a": ["an error", "refused", "aborted"],
+              "elm-a": ["an error", "refused", "aborted"],
             },
-            calc: { oak: "200", elm: "60", a: "0" },
-          },
-          {
-            prompt: "`UPDATE accounts SET balance = balance - 30 WHERE name = 'oak';`",
-            cells: {
-              oak: "200",
-              elm: "60",
-              a: "An error: the transaction is aborted, and every statement is ignored until it ends.",
-            },
-            calc: { oak: "200", elm: "60" },
+            calc: { "oak-b": "200" },
           },
           {
             prompt: "`COMMIT;`",
-            cells: {
-              oak: "200",
-              elm: "60",
-              a: "The server answers `ROLLBACK`. elm's +30 is undone, because an aborted transaction cannot commit.",
-            },
-            calc: { oak: "200", elm: "60", a: "30" },
+            cells: { "oak-b": "200", "oak-a": "200", "elm-a": "60" },
+
+            calc: { "oak-b": "200", "oak-a": "200", "elm-a": "60" },
           },
           {
             prompt: "`BEGIN;`, both 50 updates from the first rows again, then `COMMIT;`",
-            cells: { oak: "150", elm: "110", a: "150 and 110, the same as B." },
-            calc: { oak: "200 - 50", elm: "60 + 50", a: ["200 - 50", "60 + 50"] },
+            cells: { "oak-b": "150", "oak-a": "150", "elm-a": "110" },
+
+            calc: {
+              "oak-b": "200 - 50",
+              "oak-a": "200 - 50",
+              "elm-a": "60 + 50",
+            },
           },
         ],
       },
+      markingNotes: [
+        "A sees its own changes at once. B sees them only when `COMMIT` has made them permanent, and then sees both together.",
+        "The update by 300 would take oak below 0, so the `CHECK` refuses it, and that one error aborts the whole transaction. PostgreSQL then refuses every statement, reads included, until the transaction ends.",
+        "An aborted transaction cannot commit: PostgreSQL answers that `COMMIT` with `ROLLBACK`, and the 30 added to elm is undone with the rest.",
+      ],
     },
     {
       id: "interleaved-transfers",
@@ -335,7 +344,7 @@ export default {
         ],
         rows: [
           {
-            prompt: "No transactions: each statement commits on its own. Amir's final balance?",
+            prompt: "No transactions. Amir's final balance?",
             cells: {
               value: "180",
               why: "Both read 300. X writes 220, then Y writes 180 over it, and X's debit is lost.",
@@ -387,7 +396,7 @@ export default {
           },
           {
             prompt:
-              "Computed values again, with both transactions at `REPEATABLE READ`. Amir's balance once X commits and Y's write is refused?",
+              "Computed values again, with both transactions at `REPEATABLE READ`. Amir's balance once both have ended, if neither is tried again?",
             cells: {
               value: "220",
               why: "Y's update finds the row changed since its snapshot, and PostgreSQL refuses it with a serialisation failure. Y rolls back, and the application must retry it.",
@@ -511,7 +520,7 @@ export default {
           },
           {
             prompt:
-              "At the strictest isolation level, two bookings that run at once end as if one had run after the other.",
+              "Two bookings run at the same moment, and the result is the same as if one had waited for the other to finish.",
             cells: {
               property: "Isolation",
               sentence:
@@ -520,11 +529,11 @@ export default {
           },
           {
             prompt:
-              "After a crash, the database replays its log of committed changes before it accepts queries.",
+              "A server loses power while many changes are still only in its memory and its log. After the restart, every sale that customers were told of is in the tables.",
             cells: {
               property: "Durability",
               sentence:
-                "Committed changes are rebuilt from the log even if they never reached the tables. Discarding the uncommitted part is atomicity's half of the same job.",
+                "The sales were committed before the customers were told, so they survive the crash: they are rebuilt from the log even if they never reached the tables.",
             },
           },
         ],
@@ -536,8 +545,8 @@ export default {
       title: "A voucher redemption as one transaction",
       subskills: ["commit-rollback", "lost-update"],
       prompt: [
-        "Voucher `GIFT-K4` is worth 15 in store credit and may be used once. In PostgreSQL, `vouchers` has `code`, `value` and `used_by`, which is NULL until someone uses the voucher, and `customers` has `name` and `credit`.",
-        "Write the statements, in order, that let customer `sam` redeem it. The redemption must fail cleanly if the voucher is already used or sam does not exist, must not let two redemptions of one voucher both succeed when they run at once, and must leave a record in a `redemptions` table.",
+        "Voucher `GIFT-K4` is worth 15 in store credit and may be used once. In PostgreSQL, `vouchers` has `code`, `value` and `used_by`, which is NULL until someone uses the voucher, `customers` has `name` and `credit`, and `redemptions` has `code`, `customer` and `amount`.",
+        "Write the statements, in order, that let customer `sam` redeem it. The redemption must fail cleanly if the voucher is already used or sam does not exist, must not let two redemptions of one voucher both succeed when they run at once, and must leave a record in `redemptions`.",
         "Give each statement and why it is there.",
       ],
       answer: {
@@ -602,11 +611,11 @@ export default {
         ],
       },
       markingNotes: [
-        "The credit and the record may come in either order.",
-        "A `SELECT ... FOR UPDATE` of the voucher row, then a check in code and a plain update, is accepted in place of the conditional update.",
-        "Reading `used_by` with a plain `SELECT` and then claiming the voucher fails the lost-update row, even inside the transaction: two redemptions can both read NULL, and both add the credit.",
-        "Claiming the voucher and adding the credit in two separate transactions fails subskill 1.",
-        "A `UNIQUE` constraint on `redemptions.code` is a good extra: the schema then refuses a second redemption as well.",
+        "The credit and the record can come in either order.",
+        "Reading the voucher with `SELECT ... FOR UPDATE`, checking it in code and then updating it is as good as the conditional update.",
+        "Reading `used_by` with a plain `SELECT` and then claiming the voucher is not enough, even inside the transaction: two redemptions can both read NULL, and both add the credit.",
+        "Claiming the voucher in one transaction and adding the credit in another leaves a gap: a crash between them uses up the voucher and gives sam nothing.",
+        "A `UNIQUE` constraint on `redemptions.code` is another sound way to refuse the second redemption, as long as its error rolls everything back.",
       ],
     },
     {
@@ -615,7 +624,7 @@ export default {
       title: "Does this need a transaction",
       subskills: ["when-needed"],
       prompt: [
-        "For each task in a web app on PostgreSQL, say whether it needs a transaction, and why.",
+        "For each task in a web app on PostgreSQL, say whether it needs a transaction, and why. Choose 'Needs something more' where the task can still go wrong inside a transaction at the default isolation level.",
       ],
       table: {
         promptLabel: "Task",
@@ -624,7 +633,7 @@ export default {
             id: "needed",
             label: "Transaction",
             marking: "choice",
-            options: ["Needed", "Not needed", "Needed, but not enough"],
+            options: ["Needed", "Not needed", "Needs something more"],
           },
           { id: "why", label: "Why", marking: "judged" },
         ],
@@ -658,70 +667,78 @@ export default {
             prompt:
               "Read the stock, check in code that it is above 0, then write the stock minus one.",
             cells: {
-              needed: "Needed, but not enough",
+              needed: "Needs something more",
               why: "At read committed two buyers can both read 1. Add `FOR UPDATE`, or a conditional update, or a stricter level with retries.",
             },
           },
           {
             prompt: "Charge a card through a payment provider and insert the payment row.",
             cells: {
-              needed: "Needed, but not enough",
-              why: "A rollback cannot undo the charge, because the provider is outside the database. Record the attempt first and reconcile, which later subconcepts cover.",
+              needed: "Needs something more",
+              why: "No transaction covers the charge, because the provider is outside the database: a rollback cannot undo it. The insert is one statement and is atomic by itself. Recording the attempt first, and comparing with the provider later, closes the gap.",
             },
+            accept: { needed: ["Not needed"] },
           },
         ],
       },
+      markingNotes: [
+        "The card charge: both choices are right with their reason. One insert needs no transaction, and no transaction can take the charge back.",
+      ],
     },
     {
       id: "commit-cost",
       type: "predict",
-      title: "What durability costs per commit",
+      title: "A million rows, one commit at a time",
       subskills: ["when-needed", "acid"],
       prompt: [
         "A nightly job inserts 1,000,000 rows over one connection, one transaction at a time. Each `COMMIT` waits for the log to reach disk, which takes 2 ms on this server. Ignore every other cost.",
-        "Work out each value, and say what it shows.",
+        "Work out each value, and say how you got it.",
       ],
       table: {
         promptLabel: "Question",
         columns: [
           { id: "value", label: "Value", marking: "exact" },
-          { id: "meaning", label: "What it shows", marking: "judged" },
+          { id: "working", label: "How you got it", marking: "judged" },
         ],
         rows: [
           {
             prompt: "The most commits a second this connection can make",
             cells: {
               value: "500",
-              meaning: "Each commit waits for the disk, so the disk sets the pace.",
+              working:
+                "A second is 1,000 ms, and each commit waits 2 ms before the next can start.",
             },
-            calc: { value: "1000 / 2" },
+            calc: { value: "1000 / 2", working: ["1000", "2"] },
           },
           {
             prompt: "Seconds spent waiting on commits if every row is its own transaction",
             cells: {
               value: "2,000",
-              meaning: "About 33 minutes, nearly all of it waiting for the disk.",
+              working: "A million commits of 2 ms each. That is about 33 minutes of waiting.",
             },
-            calc: { value: "1_000_000 * 2 / 1000", meaning: "round(1_000_000 * 2 / 1000 / 60)" },
+            calc: {
+              value: "1_000_000 * 2 / 1000",
+              working: ["2", "round(1_000_000 * 2 / 1000 / 60)"],
+            },
           },
           {
             prompt: "Seconds spent waiting on commits with 1,000 rows per transaction",
             cells: {
               value: "2",
-              meaning:
-                "1,000 commits instead of a million. Batching rows into one transaction pays the durability cost once per batch.",
+              working:
+                "Only 1,000 commits of 2 ms each, because the wait for the disk is paid once per transaction and not once per row.",
             },
-            calc: { value: "1_000_000 / 1000 * 2 / 1000", meaning: "1_000_000 / 1000" },
+            calc: { value: "1_000_000 / 1000 * 2 / 1000", working: ["1_000_000 / 1000", "2"] },
           },
           {
             prompt:
-              "Rows the job must insert again if the server crashes during batch 400, with 1,000 rows per transaction",
+              "The most rows the job can have to insert again if the server crashes during batch 400, with 1,000 rows per transaction",
             cells: {
               value: "1,000",
-              meaning:
-                "Only the batch that had not committed: whatever part of it was inserted is discarded. The 399 before it are durable, and the job restarts from batch 400.",
+              working:
+                "Batch 400 had not committed, so whatever part of it was inserted is discarded. The 399 batches before it had, so they stay.",
             },
-            calc: { value: "1000", meaning: "400 - 1" },
+            calc: { value: "1000", working: "400 - 1" },
           },
         ],
       },
@@ -1226,23 +1243,23 @@ export default {
         id: "what-rollback-does",
         subskill: "commit-rollback",
         question:
-          "A transaction has run three updates, and the application sends `ROLLBACK`. What happens?",
+          "A transaction has run three updates, and the application sends `ROLLBACK`. What happens to the three?",
         options: [
-          { correct: true, text: "All three updates are undone, as if the transaction never ran" },
+          { correct: true, text: "All three are undone, as if the transaction had never run." },
           {
             correct: false,
-            text: "Only the last update is undone",
-            wrongIdea: "ROLLBACK undoes one statement.",
+            text: "The last one is undone, and the other two wait for `COMMIT`.",
+            wrongIdea: "`ROLLBACK` undoes one statement.",
           },
           {
             correct: false,
-            text: "Nothing, if the updates have already been written to disk",
+            text: "Those not yet written to disk are undone, and the rest stay.",
             wrongIdea: "A change on disk is already permanent.",
           },
           {
             correct: false,
-            text: "The updates stay, because atomic means each update ran in one fast step",
-            wrongIdea: "Atomic means fast.",
+            text: "All three are undone, unless another session has read them.",
+            wrongIdea: "Other sessions can read a transaction's changes before it commits.",
           },
         ],
       },
@@ -1280,18 +1297,18 @@ export default {
         options: [
           {
             correct: false,
-            text: "A transaction runs quickly, as one fast step",
+            text: "A transaction runs as one quick step that nothing can interrupt",
             wrongIdea: "Atomic means fast.",
           },
-          { correct: true, text: "All of a transaction's changes happen, or none of them do" },
+          { correct: true, text: "All of a transaction's changes happen, or none of them happen" },
           {
             correct: false,
-            text: "Transactions run one after another, never at the same time",
-            wrongIdea: "Isolation means transactions run one after another.",
+            text: "Transactions run in turn, so that no two of them ever overlap",
+            wrongIdea: "Atomic means that transactions run one after another.",
           },
           {
             correct: false,
-            text: "A change survives a crash once it has committed",
+            text: "A transaction's changes survive a crash, once it has committed",
             wrongIdea: "Durability is part of atomicity.",
           },
         ],
@@ -1312,8 +1329,8 @@ export default {
           },
           {
             correct: false,
-            text: "Each transaction finishes faster than any other could interrupt it",
-            wrongIdea: "Atomic means fast.",
+            text: "A row that one transaction has read cannot be read by any other",
+            wrongIdea: "Isolation shuts everyone else out of the rows in use.",
           },
           {
             correct: false,
@@ -1326,23 +1343,26 @@ export default {
         id: "after-commit-returned",
         subskill: "crash",
         question:
-          "A booking's `COMMIT` returned success, and one second later the database server lost power. After the restart, where is the booking?",
+          "A booking's `COMMIT` returned success, and one second later the PostgreSQL server lost power. Its settings are the defaults. What happens to the booking when the server starts again?",
         options: [
-          { correct: true, text: "In the database: commit returned only once the log was on disk" },
           {
             correct: false,
-            text: "Lost, because it was probably still in memory",
+            text: "It is there, because `COMMIT` waits until the table's file is written.",
+            wrongIdea: "A commit writes the tables before it returns.",
+          },
+          {
+            correct: true,
+            text: "It is there, because the log on disk is replayed when the server starts.",
+          },
+          {
+            correct: false,
+            text: "It is lost, unless the table's file happened to be written in that second.",
             wrongIdea: "A committed change can be lost in a crash.",
           },
           {
             correct: false,
-            text: "Lost unless the server had shut down cleanly",
-            wrongIdea: "A committed change can be lost in a crash.",
-          },
-          {
-            correct: false,
-            text: "Half there, because the crash interrupted the write to the table",
-            wrongIdea: "Atomic means fast, so a crash can catch it half done.",
+            text: "It is undone, because the crash ended the session that had made it.",
+            wrongIdea: "A crash rolls back everything that an open connection did.",
           },
         ],
       },
@@ -1350,23 +1370,23 @@ export default {
         id: "no-transaction-crash",
         subskill: "crash",
         question:
-          "Without a transaction, a points transfer runs a debit and then a credit as two statements. The server crashes between them. After the restart?",
+          "A loyalty app on PostgreSQL moves points with two statements, a debit and then a credit, and never sends `BEGIN`. The server crashes after the debit has returned. What does the table hold after the restart?",
         options: [
-          { correct: true, text: "The debit is there and the credit is not" },
           {
             correct: false,
-            text: "Neither, because the debit had not been committed",
+            text: "Neither change, since the debit had not been committed",
             wrongIdea: "A statement on its own does not commit.",
           },
+          { correct: true, text: "The debit alone, since each statement commits by itself" },
           {
             correct: false,
-            text: "Both, because the database finishes the work on restart",
+            text: "Both changes, since the log finishes the transfer",
             wrongIdea: "Recovery completes unfinished work.",
           },
           {
             correct: false,
-            text: "Neither, because a committed change can be lost in a crash",
-            wrongIdea: "A committed change can be lost in a crash.",
+            text: "The debit, marked as open until the credit is sent",
+            wrongIdea: "The database knows that two statements belong together without being told.",
           },
         ],
       },
@@ -1374,23 +1394,23 @@ export default {
         id: "stock-of-thirty-four",
         subskill: "lost-update",
         question:
-          "Stock is 34. Two transactions at PostgreSQL's default level each read 34, then write the value they computed for selling 11. What is the stock after both commit?",
+          "Stock is 34. Two transactions at PostgreSQL's default level each read 34, and then each writes the number it computed for selling 11. What is the outcome?",
         options: [
-          { correct: true, text: "23" },
+          { correct: true, text: "The stock is 23, and both sales report success." },
           {
             correct: false,
-            text: "12, because isolation makes the transactions run one after another",
+            text: "The stock is 23, and the second sale gets an error.",
+            wrongIdea: "The default level refuses a write that is based on an old read.",
+          },
+          {
+            correct: false,
+            text: "The stock is 12, since the second sale waits its turn.",
             wrongIdea: "Isolation means transactions run one after another.",
           },
           {
             correct: false,
-            text: "12, because both transactions are atomic and so each one counts",
+            text: "The stock is 12, since both updates are committed.",
             wrongIdea: "A transaction makes read, compute and write one step.",
-          },
-          {
-            correct: false,
-            text: "34, because neither can see the other's write",
-            wrongIdea: "Uncommitted means never applied.",
           },
         ],
       },
@@ -1398,49 +1418,46 @@ export default {
         id: "stop-the-loss",
         subskill: "lost-update",
         question:
-          "Which change stops two concurrent sales from losing one, at PostgreSQL's default isolation level?",
+          "To sell two lamps, an app reads the stock with `SELECT`, subtracts 2 in its own code, and writes the result back with `UPDATE`. Two sales at once can lose one of them. At PostgreSQL's default isolation level, which change prevents that?",
         options: [
           {
-            correct: true,
-            text: "`UPDATE items SET stock = stock - 2 WHERE id = 5 AND stock >= 2`, in one statement",
-          },
-          {
             correct: false,
-            text: "Nothing: isolation already makes them run one after another",
-            wrongIdea: "Isolation means transactions run one after another.",
-          },
-          {
-            correct: false,
-            text: "Make each transaction faster, since atomic means fast and fast cannot overlap",
-            wrongIdea: "Atomic means fast.",
-          },
-          {
-            correct: false,
-            text: "Wrap the plain read and the computed write in `BEGIN` and `COMMIT`",
+            text: "Run the `SELECT` and the `UPDATE` inside one transaction",
             wrongIdea: "A transaction makes read, compute and write one step.",
+          },
+          { correct: true, text: "Let the `UPDATE` itself do it, with `SET stock = stock - 2`" },
+          {
+            correct: false,
+            text: "Add `CHECK (stock >= 0)`, so that one `UPDATE` is refused",
+            wrongIdea: "A lost update always leaves an invalid value.",
+          },
+          {
+            correct: false,
+            text: "Run the `SELECT` a second time, just before the `UPDATE`",
+            wrongIdea: "A shorter gap between read and write is no gap.",
           },
         ],
       },
       {
         id: "which-needs-one",
         subskill: "when-needed",
-        question: "Which task needs a transaction?",
+        question: "Which of these tasks needs a transaction?",
         options: [
           {
             correct: false,
-            text: "Showing one product page",
-            wrongIdea: "Every read needs a transaction.",
+            text: "Cutting every price by a tenth with one `UPDATE`",
+            wrongIdea: "One statement that changes many rows can stop halfway.",
           },
-          { correct: true, text: "Inserting an invoice and its four lines" },
+          { correct: true, text: "Moving a task from `open_tasks` to `done_tasks`" },
           {
             correct: false,
-            text: "`UPDATE likes SET n = n + 1 WHERE post = 3`, on its own",
+            text: "Counting a like with `SET likes = likes + 1`",
             wrongIdea: "A single statement is not atomic on its own.",
           },
           {
             correct: false,
-            text: "Sending a welcome email, so it can be rolled back",
-            wrongIdea: "A transaction can undo work outside the database.",
+            text: "Reading an article and then its comments",
+            wrongIdea: "Every read needs a transaction.",
           },
         ],
       },
@@ -1448,26 +1465,26 @@ export default {
         id: "wrap-everything",
         subskill: "when-needed",
         question:
-          "A developer wraps a slow call to a shipping provider inside the same transaction as the order insert. What is the problem?",
+          "A checkout begins a transaction, lowers the stock of an item, inserts the order, asks a shipping provider to book a parcel, which can take ten seconds, and then commits. What is wrong with that?",
         options: [
           {
             correct: true,
-            text: "The transaction holds its locks for the whole call, and a rollback cannot undo the shipment anyway",
+            text: "The item's row stays locked during the call, and a rollback leaves the parcel booked.",
           },
           {
             correct: false,
-            text: "None: atomic means fast, so the transaction speeds the call up",
-            wrongIdea: "Atomic means fast.",
+            text: "The order is visible to other sessions before the provider has accepted the parcel.",
+            wrongIdea: "Changes are visible as soon as their statement has run.",
           },
           {
             correct: false,
-            text: "None: if anything fails, the rollback cancels the shipment too",
-            wrongIdea: "A transaction can undo work outside the database.",
-          },
-          {
-            correct: false,
-            text: "Other orders must wait, because isolation runs transactions one after another",
+            text: "The call blocks every other checkout, since the database runs one transaction at a time.",
             wrongIdea: "Isolation means transactions run one after another.",
+          },
+          {
+            correct: false,
+            text: "The order stays when the call fails, since a rollback undoes only what follows the call.",
+            wrongIdea: "A rollback goes back to the failure and no further.",
           },
         ],
       },
@@ -1519,7 +1536,7 @@ export default {
           {
             id: "schedule",
             label: "Schedule",
-            asks: "The statements of both transactions in the order they run, with the balance after each.",
+            asks: "The statements of both transactions in the order they run, with the balance after each and any wait for a lock.",
             subskills: ["lost-update"],
           },
           {
@@ -1542,7 +1559,7 @@ export default {
         id: "transfer-acid",
         form: "transfer",
         prompt:
-          "Write a money transfer as one transaction and say what each ACID property guarantees for it.",
+          "Write a money transfer as one transaction and say what each ACID property guarantees for it. The sender's balance must not go below zero, and either account number may turn out not to exist.",
         judgeLooksFor: [
           "BEGIN, a debit that cannot go below zero, a credit, COMMIT.",
           "ROLLBACK when the debit or the credit changes no row.",
@@ -1567,7 +1584,8 @@ export default {
       {
         id: "overdraw",
         form: "concurrency",
-        prompt: "Show two concurrent withdrawals that overdraw an account.",
+        prompt:
+          "Show two concurrent withdrawals that overdraw an account. Each one is a transaction at PostgreSQL's default level that reads the balance, checks in code that it covers the amount, and then runs `UPDATE accounts SET balance = balance - <amount>`. Choose the balance and the amounts.",
         judgeLooksFor: [
           "Both transactions read the balance and pass the check before either writes.",
           "The second write waits for the first's row lock, then applies to the committed value.",

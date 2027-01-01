@@ -16,7 +16,7 @@
     "content:check": "bun scripts/content/check.ts",
     "content:steps": "bun scripts/content/steps.ts",
     "test:e2e": "bun e2e/run.ts",
-    "test:e2e:drills": "bun test e2e/drills.test.ts --timeout 1800000",
+    "test:e2e:drills": "bun test e2e/drills.test.ts e2e/grading.test.ts e2e/ladder.test.ts --timeout 1800000",
     "test:e2e:host": "bun test e2e/recall-match.test.ts e2e/assistant.test.ts --timeout 900000",
     "test:e2e:app": "electron-vite build && node --test --test-timeout=900000 e2e/app.e2e.mts",
     "test:e2e:pair": "electron-vite build && node --test --test-timeout=900000 e2e/pair.e2e.mts",

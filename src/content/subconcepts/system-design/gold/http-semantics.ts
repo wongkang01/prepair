@@ -272,8 +272,9 @@ export default {
       title: "A login and the requests after it",
       subskills: ["cookies-and-tokens", "message-parts"],
       prompt: [
-        "A recipe site has a JSON API. A successful login answers 200 and sets a session cookie, and the server keeps its sessions in a shared store that survives restarts. A request without a valid session gets 401.",
-        "The user jo logs in, and the server creates session `r4t9`. Give the headers that matter in each request, the status, and the headers that matter in the response.",
+        "A recipe site has a JSON API. A successful login sets a session cookie named `sid`, and the server keeps its sessions in a shared store that survives restarts. Nobody can read or change recipes without a valid session.",
+        "Saving a recipe and logging out send no body back. Every other answer has a JSON body, and so do the errors.",
+        "The user jo logs in, and the server creates session `r4t9`. Two kinds of header matter here: those about who is calling, and those that say what a body holds. Give them for each request and its response, with their values, and give the status.",
       ],
       table: {
         promptLabel: "Exchange",
@@ -288,23 +289,23 @@ export default {
             cells: {
               request: "`Content-Type: application/json`. No cookie yet.",
               status: "200",
-              response: "`Set-Cookie: sid=r4t9; Secure; HttpOnly`",
+              response: "`Set-Cookie: sid=r4t9` and `Content-Type: application/json`",
             },
           },
           {
             prompt: "`GET /recipes/saved`",
             cells: {
-              request: "`Cookie: sid=r4t9`, added by the browser",
+              request: "`Cookie: sid=r4t9`",
               status: "200",
-              response: "`Content-Type: application/json`. The server found jo from the cookie.",
+              response: "`Content-Type: application/json`",
             },
           },
           {
-            prompt: "`PUT /recipes/saved/41`, saving one more recipe",
+            prompt: "`PUT /recipes/saved/41` with no body, saving one more recipe",
             cells: {
-              request: "`Cookie: sid=r4t9` again. The earlier request is not remembered.",
+              request: "`Cookie: sid=r4t9` again",
               status: "204",
-              response: "No body, so no `Content-Type` is needed.",
+              response: "None",
             },
             accept: { status: ["200", "201"] },
           },
@@ -313,17 +314,15 @@ export default {
             cells: {
               request: "No cookie",
               status: "401",
-              response:
-                "`Content-Type: application/json`, with an error body asking the client to log in.",
+              response: "`Content-Type: application/json`, for the error",
             },
           },
           {
-            prompt: "`POST /logout` from the first browser",
+            prompt: "`POST /logout` from the first browser, which must also forget the session ID",
             cells: {
               request: "`Cookie: sid=r4t9`",
               status: "204",
-              response:
-                "`Set-Cookie` with `sid` emptied and an expiry in the past. The server deletes session `r4t9`.",
+              response: "`Set-Cookie` with `sid` emptied and an expiry in the past",
             },
             accept: { status: ["200"] },
           },
@@ -332,11 +331,16 @@ export default {
             cells: {
               request: "`Cookie: sid=r4t9`",
               status: "401",
-              response: "As before. The session no longer exists, so the cookie proves nothing.",
+              response: "`Content-Type: application/json`, for the error",
             },
           },
         ],
       },
+      markingNotes: [
+        "Cookie attributes such as `Secure` and `HttpOnly` are good practice, and no row needs them.",
+        "Other headers that a real message carries, such as `Host`, are neither needed nor wrong.",
+        "`WWW-Authenticate` on a 401 is right as well.",
+      ],
     },
     {
       id: "status-for-scenarios",
@@ -344,7 +348,7 @@ export default {
       title: "The status code for eight outcomes",
       subskills: ["status-classes"],
       prompt: [
-        "Give the status code for each outcome, its class, and who has to act next.",
+        "Give the status code for each outcome, its class, and who has to act next and what they do.",
         "A reverse proxy passes requests to the application servers behind it.",
       ],
       table: {
@@ -357,7 +361,7 @@ export default {
             marking: "choice",
             options: ["Success", "Redirect", "Client error", "Server error"],
           },
-          { id: "acts", label: "Who acts next", marking: "judged" },
+          { id: "acts", label: "Who acts next, and how", marking: "judged" },
         ],
         rows: [
           {
@@ -370,7 +374,7 @@ export default {
             cells: {
               status: "303",
               class: "Redirect",
-              acts: "The client follows `Location` with a `GET`, so reloading the page does not send the form again.",
+              acts: "The client follows `Location` with a `GET`.",
             },
             accept: { status: ["302"] },
           },
@@ -387,7 +391,7 @@ export default {
             cells: {
               status: "405",
               class: "Client error",
-              acts: "The client must use a method the resource allows, listed in `Allow`.",
+              acts: "The client must use a method that the collection allows.",
             },
           },
           {
@@ -404,15 +408,16 @@ export default {
             cells: {
               status: "500",
               class: "Server error",
-              acts: "The server's team must fix the bug. The client did nothing wrong.",
+              acts: "The server's team must fix the bug.",
             },
           },
           {
-            prompt: "The application server behind the proxy refuses the proxy's connection",
+            prompt:
+              "The application server behind the proxy sends back bytes that are not a valid HTTP response",
             cells: {
               status: "502",
               class: "Server error",
-              acts: "The operators must mend the application server. The client may retry later.",
+              acts: "The operators must mend the application server.",
             },
           },
           {
@@ -420,7 +425,7 @@ export default {
             cells: {
               status: "503",
               class: "Server error",
-              acts: "The client waits, ideally as long as `Retry-After` says, then retries.",
+              acts: "The client waits a little, then retries.",
             },
           },
         ],
@@ -429,18 +434,18 @@ export default {
     {
       id: "stateless-copies",
       type: "predict",
-      title: "Does it work on another copy",
+      title: "Three copies of a shoe shop",
       subskills: ["stateless"],
       prompt: [
         "A shoe shop runs three identical copies of its server behind a load balancer, which passes each request to any one of the three. Nothing ties a user to one copy.",
-        "For each design, say whether a user's next request works when it lands on a different copy, and why.",
+        "For each design, say whether the shop still does what it is meant to do when a user's next request lands on a different copy, and why.",
       ],
       table: {
         promptLabel: "Design",
         columns: [
           {
             id: "works",
-            label: "Works on another copy",
+            label: "Does what it is meant to",
             marking: "choice",
             options: ["Yes", "No"],
           },
@@ -489,7 +494,7 @@ export default {
               "A copy writes its own counter of each user's failed logins in memory, and locks the account after five",
             cells: {
               works: "No",
-              why: "Each copy counts separately, so a user may get as many as 15 failed tries instead of 5. The count belongs in the shared store.",
+              why: "Each copy counts separately, so a user may get as many as 15 failed tries instead of 5.",
             },
             calc: { why: "3 * 5" },
           },
@@ -502,7 +507,7 @@ export default {
       title: "Which requests carry the cookie",
       subskills: ["cookies-and-tokens"],
       prompt: [
-        "A response from `https://app.example/account/login` sets `Set-Cookie: sid=w2; Path=/account; Max-Age=3600; Secure; HttpOnly`. It has no `Domain` attribute, so the cookie belongs to `app.example` alone.",
+        "A response from `https://app.example/account/login` sets `Set-Cookie: sid=w2; Path=/account; Max-Age=3600; Secure; HttpOnly`.",
         "For each event, say whether the cookie is included, and why.",
       ],
       table: {
@@ -554,8 +559,8 @@ export default {
       title: "Session cookie against signed token",
       subskills: ["cookies-and-tokens"],
       prompt: [
-        "A session cookie holds a random ID that the server looks up in a session store. A signed token holds the user ID and an expiry, signed with a key only the server has.",
-        "Compare them on each question.",
+        "A session cookie holds a random ID that the server looks up in a session store. A signed token holds the user ID and an expiry, signed with a key that only the site's servers have. The client's own code keeps the token.",
+        "Answer each question for both.",
       ],
       table: {
         promptLabel: "Question",
@@ -565,17 +570,18 @@ export default {
         ],
         rows: [
           {
-            prompt: "What does each request carry?",
+            prompt: "Which request header carries it, and who adds that header?",
             cells: {
               cookie: "`Cookie: sid=...`, added by the browser",
               token: "`Authorization: Bearer ...`, added by the client's code",
             },
           },
           {
-            prompt: "What does the server do to find the user?",
+            prompt:
+              "The site adds a server. What must the new server have before it can tell who is calling?",
             cells: {
-              cookie: "Looks the ID up in the session store",
-              token: "Checks the signature and the expiry, with no lookup",
+              cookie: "Access to the session store that the other servers use",
+              token: "The key, to check signatures with",
             },
           },
           {
@@ -583,14 +589,16 @@ export default {
             cells: {
               cookie: "Delete their session row",
               token:
-                "Hard: the token stays valid until it expires, unless the server keeps a list of revoked tokens",
+                "The token stays valid until it expires, unless the servers keep a list of revoked tokens and check it",
             },
           },
           {
-            prompt: "Where does who the user is live?",
+            prompt:
+              "The session store is down for ten minutes. What happens to users who are already logged in?",
             cells: {
-              cookie: "On the server, in the session store",
-              token: "Inside the token itself",
+              cookie:
+                "The server cannot tell who they are, so their requests fail until the store is back",
+              token: "Nothing changes: their tokens are checked without the store",
             },
           },
           {
@@ -611,14 +619,14 @@ export default {
       prompt: [
         "A page is one HTML file and five images: six objects. The server is 40 ms away there and back, and the address is cached.",
         "The browser asks for one object at a time and waits for each answer. A TCP handshake costs one round trip, TLS 1.3 one more, and each request one. Ignore transfer time.",
-        "Count the round trips and the time to fetch all six, and say where the extra round trips go.",
+        "Count the round trips and the time to fetch all six, and say what the round trips are spent on.",
       ],
       table: {
         promptLabel: "Setup",
         columns: [
           { id: "trips", label: "Round trips", marking: "exact" },
           { id: "ms", label: "Time (ms)", marking: "exact" },
-          { id: "where", label: "Where they go", marking: "judged" },
+          { id: "where", label: "What they are spent on", marking: "judged" },
         ],
         rows: [
           {
@@ -753,7 +761,7 @@ export default {
             },
           },
           {
-            prompt: "Body",
+            prompt: "Body, which the form's code reads to show the user what to correct",
             cells: {
               write:
                 '`{"error": "validation_failed", "fields": [{"field": "email", "problem": "needs a domain"}, {"field": "age", "problem": "must not be negative"}]}`',
@@ -770,9 +778,10 @@ export default {
         ],
       },
       markingNotes: [
-        "400 and 422 both earn full marks. Any 2xx fails the row, and so does a 500: the server did not fail.",
-        "A body that reports only the first failing field earns half the body mark.",
-        "A body that holds a stack trace or a database error fails the body row.",
+        "400 and 422 are both right. A 2xx is wrong, and so is a 500, because the server did not fail.",
+        "`Content-Type` is the header that matters. `Content-Length` is right too, and may be left out.",
+        "The body has to name both fields. One that reports only the first failing field is half right.",
+        "A stack trace or a database error in the body is wrong, because the user can do nothing with it.",
       ],
     },
   ],
@@ -978,46 +987,51 @@ export default {
       {
         id: "where-status",
         subskill: "message-parts",
-        question: "Which part of a response tells the client whether its request worked?",
+        question:
+          'An API answers a declined card with `HTTP/1.1 200 OK`, a `Content-Type` header and the body `{"error": "card_declined"}`. What does the client\'s HTTP library report to the code that made the call?',
         options: [
           {
             correct: false,
-            text: "The `Content-Type` header",
-            wrongIdea: "The outcome is a header.",
+            text: "A failure, because libraries look for an error field in a JSON body",
+            wrongIdea: "The outcome of a request is read from its body.",
           },
-          { correct: true, text: "The status code in the status line" },
+          { correct: true, text: "A success, because the first line of the response decides that" },
           {
             correct: false,
-            text: "The body, which always holds a success flag",
-            wrongIdea: "Every failure is reported inside a 200 body.",
+            text: "A success, because the `Content-Type` header says that a result was sent",
+            wrongIdea: "The outcome of a request is a header.",
           },
           {
             correct: false,
-            text: "The request line",
-            wrongIdea: "The request line belongs to the response.",
+            text: "A broken response, because its first line and its body disagree",
+            wrongIdea: "HTTP checks that the body agrees with the status.",
           },
         ],
       },
       {
         id: "end-of-headers",
         subskill: "message-parts",
-        question: "How does a server know where the headers of a request end and the body begins?",
+        question:
+          "A hand-written client sends the request line, then the headers `Host`, `Content-Type` and `Content-Length`, then the JSON on the next line. The server reads the JSON as one more header. What has to change?",
         options: [
           {
             correct: false,
-            text: "The body always starts with `{`",
-            wrongIdea: "Every body is JSON.",
+            text: "`Content-Type` must be the last header, next to the body it describes",
+            wrongIdea: "Headers have a fixed order, and the last one touches the body.",
           },
           {
             correct: false,
-            text: "The request line gives the number of headers",
+            text: "The request line must say how many headers are coming",
             wrongIdea: "The request line describes the headers.",
           },
-          { correct: true, text: "A blank line follows the last header" },
+          {
+            correct: true,
+            text: "There must be a blank line between the last header and the JSON",
+          },
           {
             correct: false,
-            text: "The server remembers the previous request's layout",
-            wrongIdea: "The server remembers the previous request.",
+            text: "The JSON must be put in quotes, so that it cannot be read as a header",
+            wrongIdea: "The server recognises a body by what its text looks like.",
           },
         ],
       },
@@ -1073,23 +1087,26 @@ export default {
         id: "broken-json",
         subskill: "status-classes",
         question:
-          "A client sends JSON with a missing closing brace. What class of code fits, and who must act?",
+          'An app sends `"amount": "twelve"`. The handler throws an exception while it turns that into a number, and the API answers 500. Which answer would be right?',
         options: [
           {
             correct: false,
-            text: "5xx: the server failed to read it, so the server's team must act",
-            wrongIdea: "Every failure is a 500.",
-          },
-          { correct: true, text: "4xx: the client must fix its request" },
-          {
-            correct: false,
-            text: "3xx: the client should try another address",
-            wrongIdea: "A redirect reports a problem with the request.",
+            text: "500, as now: the exception was in the server's code, so its team must act",
+            wrongIdea: "Every failure inside a handler is a 5xx.",
           },
           {
             correct: false,
-            text: "2xx with the error in the body, so nobody's code breaks",
+            text: "503: the handler is failing for now, so the client must wait and try again",
+            wrongIdea: "A 503 covers any request that did not work this time.",
+          },
+          {
+            correct: false,
+            text: "200, with the problem in the body: the JSON was well formed, so the app must read it",
             wrongIdea: "A failure can be reported inside a success.",
+          },
+          {
+            correct: true,
+            text: "400: the value can never be turned into a number, so the client must change it",
           },
         ],
       },
@@ -1097,26 +1114,23 @@ export default {
         id: "next-page",
         subskill: "stateless",
         question:
-          "Why does a well-designed next-page link carry both the search terms and the page number?",
+          "A library site keeps each user's last search in their session, so its next-page link is only `/results?page=3`. A user searches for maps in one tab, then for globes in another, and clicks that link in the first tab. What do they see?",
         options: [
           {
-            correct: true,
-            text: "Each request must carry everything the server needs to answer it.",
+            correct: false,
+            text: "Page three of maps, because each tab has its own connection",
+            wrongIdea: "The server tells a user's requests apart by their connection.",
+          },
+          { correct: true, text: "Page three of globes, because the link does not name a search" },
+          {
+            correct: false,
+            text: "Page three of maps, because each tab has its own session cookie",
+            wrongIdea: "A cookie belongs to one tab rather than to the browser.",
           },
           {
             correct: false,
-            text: "So the server can check them against the search it remembers from the last request.",
-            wrongIdea: "The server remembers the previous request.",
-          },
-          {
-            correct: false,
-            text: "It is only for the browser's history; the server ignores them.",
-            wrongIdea: "The server remembers the previous request.",
-          },
-          {
-            correct: false,
-            text: "Because a `GET` must always have a query string.",
-            wrongIdea: "Statelessness is a rule about URL syntax.",
+            text: "Page one of maps, because the server starts that search again",
+            wrongIdea: "The server notices when a request does not fit what it remembers.",
           },
         ],
       },
@@ -1124,26 +1138,24 @@ export default {
         id: "two-servers",
         subskill: "stateless",
         question:
-          "A user's first request is answered by server P and the second by server Q. What must the second request carry?",
+          "When a user opens an album, a photo site's only server keeps that album's ID in memory, and `POST /photos` adds to it. The team adds a second server, and any request may reach either. Which change puts every upload in the right album?",
         options: [
+          { correct: true, text: "Name the album in the path of each upload" },
           {
             correct: false,
-            text: "Nothing extra: Q asks P what happened in the first request",
-            wrongIdea: "The server remembers the previous request.",
-          },
-          {
-            correct: true,
-            text: "Everything Q needs: who the user is and exactly what they want",
-          },
-          {
-            correct: false,
-            text: "Only the path, because HTTP keeps the user's state on the connection",
-            wrongIdea: "The server remembers the previous request.",
+            text: "Keep the user's connection open from one upload to the next",
+            wrongIdea:
+              "The server remembers the previous request for as long as the connection lasts.",
           },
           {
             correct: false,
-            text: "The full history of the user's earlier requests",
-            wrongIdea: "Stateless means replaying everything that came before.",
+            text: "Copy the open albums from each server to the other once a minute",
+            wrongIdea: "A copy of the state is as good as sending it, even between two updates.",
+          },
+          {
+            correct: false,
+            text: "Send the user's ID with each upload, so that either server knows the user",
+            wrongIdea: "Knowing who is asking is enough to know what they want.",
           },
         ],
       },
@@ -1151,49 +1163,49 @@ export default {
         id: "third-request",
         subskill: "cookies-and-tokens",
         question:
-          "A server keeps nothing about a user between requests. How does it know who sent the third request after a login?",
+          "Two people in one office share a public IP address and use the same site at the same time. How does the site tell their requests apart?",
         options: [
           {
             correct: false,
-            text: "It remembers the login from the first request",
-            wrongIdea: "The server remembers the previous request.",
+            text: "By the port each browser connects from, which stays the same for a whole visit",
+            wrongIdea: "A connection identifies a user.",
+          },
+          {
+            correct: false,
+            text: "By each computer's own address, which the office router passes on",
+            wrongIdea: "An address identifies a user, even behind a router that hides it.",
           },
           {
             correct: true,
-            text: "The request carries a cookie or token that the server can check",
+            text: "By a value it gave each browser at login, which every request brings back",
           },
           {
             correct: false,
-            text: "From the client's IP address",
-            wrongIdea: "An address identifies a user.",
-          },
-          {
-            correct: false,
-            text: "From a user ID the client types into the body",
-            wrongIdea: "The client's own claim proves who it is.",
+            text: "By the `User-Agent` header, which is different for each browser",
+            wrongIdea: "The name a browser gives for itself is unique to one user.",
           },
         ],
       },
       {
         id: "set-cookie",
         subskill: "cookies-and-tokens",
-        question: "Which header makes the browser store a session ID?",
+        question: "Which header makes the browser store a session ID, and which side sends it?",
         options: [
-          { correct: true, text: "`Set-Cookie`, in the response" },
+          { correct: true, text: "`Set-Cookie`, sent by the server" },
           {
             correct: false,
-            text: "`Cookie`, in the response",
-            wrongIdea: "The server sends `Cookie` and the browser sends `Set-Cookie`.",
+            text: "`Set-Cookie`, sent by the browser",
+            wrongIdea: "The browser sends `Set-Cookie` and the server sends `Cookie`.",
           },
           {
             correct: false,
-            text: "`Authorization`, in the response",
+            text: "`Cookie`, sent by the server",
+            wrongIdea: "`Cookie` carries the ID in both directions.",
+          },
+          {
+            correct: false,
+            text: "`Authorization`, sent by the server",
             wrongIdea: "The server sets the browser's `Authorization` header.",
-          },
-          {
-            correct: false,
-            text: "`Location`, in the response",
-            wrongIdea: "A redirect stores state in the browser.",
           },
         ],
       },
@@ -1201,26 +1213,23 @@ export default {
         id: "edited-token",
         subskill: "cookies-and-tokens",
         question:
-          "A user edits their signed token to hold another user's ID and sends it. What should happen?",
+          "A site's signed tokens hold a user ID and an expiry. Somebody copies a token that is still valid from a friend's laptop and sends it, unchanged, from their own. What does the server do?",
         options: [
           {
             correct: false,
-            text: "The server returns 403, because the user is not allowed to do that",
-            wrongIdea: "401 and 403 mean the same thing.",
+            text: "It refuses it with 401, because it was signed for another device",
+            wrongIdea: "A signature ties a token to the device it was issued to.",
           },
+          { correct: true, text: "It accepts it, and treats the request as the friend's" },
           {
-            correct: true,
-            text: "The signature no longer matches, so the server rejects the token with 401",
+            correct: false,
+            text: "It refuses it with 403, because the sender is not the friend",
+            wrongIdea: "The server can tell that a valid token is in the wrong hands.",
           },
           {
             correct: false,
-            text: "The server returns 500, because the token cannot be read",
-            wrongIdea: "Every failure is a 500.",
-          },
-          {
-            correct: false,
-            text: "Nothing stops it: the server trusts what the token says",
-            wrongIdea: "A token is checked by reading it, not by its signature.",
+            text: "It accepts it, and treats the request as the sender's",
+            wrongIdea: "A token says that somebody is logged in, but not who.",
           },
         ],
       },
@@ -1251,23 +1260,24 @@ export default {
       {
         id: "keep-alive-unchanged",
         subskill: "persistent",
-        question: "What does a persistent connection leave unchanged?",
+        question:
+          "Each page of a site holds many images from the same server. The site switches persistent connections on. Which of these figures stays the same?",
         options: [
           {
             correct: false,
-            text: "Whether the server remembers earlier requests: now it does",
-            wrongIdea: "The server remembers the previous request.",
-          },
-          { correct: true, text: "Each request must still carry its own cookie or token" },
-          {
-            correct: false,
-            text: "The number of TCP handshakes",
-            wrongIdea: "The handshake is paid once per request.",
+            text: "The TCP handshakes needed to load one page",
+            wrongIdea: "Every request pays for a handshake, whatever the connection does.",
           },
           {
             correct: false,
-            text: "Nothing: it changes every part of HTTP",
-            wrongIdea: "A connection is part of what a request means.",
+            text: "The time until the last image of a page arrives",
+            wrongIdea: "Handshakes are not part of what the user waits for.",
+          },
+          { correct: true, text: "The requests needed to load one page" },
+          {
+            correct: false,
+            text: "The idle connections the server holds open",
+            wrongIdea: "An open connection that carries nothing does not count as a cost.",
           },
         ],
       },
@@ -1285,7 +1295,7 @@ export default {
           {
             id: "hardest",
             label: "The two hardest",
-            asks: "Which two were hardest, the code you chose for each, and why not the code next to it.",
+            asks: "Which two you found hardest, the code you chose for each, and why not the nearest other code.",
             subskills: ["status-classes"],
           },
           {
@@ -1314,7 +1324,7 @@ export default {
           {
             id: "trade-off",
             label: "Trade-off",
-            asks: "What the alternative would give, and what it would cost.",
+            asks: "One other way to do it, with something it does better and something it does worse.",
             subskills: ["cookies-and-tokens", "persistent"],
           },
         ],
@@ -1360,35 +1370,40 @@ export default {
         id: "eight-outcomes",
         form: "status-list",
         prompt:
-          "Give the status code for these eight outcomes, and justify the two hardest: a new comment is saved; a search matches nothing; a request arrives with no login; a logged-in pupil opens the teachers' area; a page has moved to a new address for good; a save is based on a version of the record that someone else has since changed; the database is down for maintenance; and the code hits an error it did not expect.",
+          "Give the status code for these eight outcomes, and justify the two that you find hardest: a new comment is saved; a search matches nothing; a request arrives with no login; a logged-in pupil opens the teachers' area; a page has moved to a new address for good; a save is based on a version of the record that someone else has since changed; the database is down for maintenance; and the code hits an error it did not expect.",
         judgeLooksFor: [
-          "201 for the saved comment, and 200 with an empty list for the search, not 404.",
-          "401 for no login and 403 for the pupil, with the difference explained.",
+          "201 for the saved comment, and 200 for the search that matches nothing.",
+          "401 for the request with no login, and 403 for the pupil.",
           "301 or 308 for the moved page.",
-          "409, or 412 with a version precondition, for the stale save.",
-          "503 for maintenance, ideally with `Retry-After`, and 500 for the unexpected error.",
+          "409 or 412 for the stale save.",
+          "503 for the maintenance, and 500 for the unexpected error.",
+          "For each of the two hardest outcomes, whichever they are, a sound reason against the nearest other code.",
+          "Who acts for each class used: nobody after a 2xx, the client after a 3xx or a 4xx, and the server's team after a 5xx.",
         ],
       },
       {
         id: "third-request",
         form: "explanation",
-        prompt: "Explain how a server knows who is calling on the third request of a session.",
+        prompt:
+          "HTTP is stateless. Explain how a server still knows who is calling on the third request of a session.",
         judgeLooksFor: [
-          "The server keeps nothing from earlier requests: HTTP is stateless.",
           "The login response gave the client a session ID in `Set-Cookie`, or a signed token.",
           "The third request carries it, in `Cookie` or in `Authorization`.",
           "The server looks the session up, or checks the token's signature and expiry.",
+          "Another way, with one thing it does better and one worse, such as a token that needs no lookup but is hard to cancel.",
         ],
       },
       {
         id: "create-exchange",
         form: "full-exchange",
-        prompt: "Write the full request and response for creating a resource.",
+        prompt:
+          "A logged-in user creates a resource of your choice through a JSON API. Write the full request and the full response. From the response, the client must learn where to find the new resource.",
         judgeLooksFor: [
-          "`POST` to a collection, with `Host`, `Content-Type` and an `Authorization` header or cookie.",
-          "A blank line, then a body with the new resource's fields.",
-          "`201 Created` in the status line.",
-          "A `Location` header naming the new resource, and a body with it or its ID.",
+          "A request line with `POST`, the path of a collection and the version.",
+          "`Host`, `Content-Type`, and an `Authorization` header or a `Cookie`, each with a value.",
+          "A JSON body with the new resource's fields.",
+          "`HTTP/1.1 201 Created` as the status line, or the same in another version.",
+          "A `Location` header with the new resource's address, and a body that holds the resource or its ID.",
         ],
       },
     ],

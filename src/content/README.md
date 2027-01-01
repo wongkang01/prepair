@@ -69,9 +69,9 @@ The checker enforces the ones marked (checked); the rest are on you.
    Programs, starters and exercises use only syntax and ideas from subconcepts at or before yours in the map, unless the prompt glosses them in one sentence.
    Wrong: a Bronze 1 trace that indexes `nums[i]` with no word of explanation.
    Right: the prompt adds "`nums[i]` is the item at position `i`, counting from 0."
-8. **Two questions per subskill (checked), on the named wrong ideas.**
-   System design files need at least two multiple-choice questions per subskill.
-   Build distractors on the outline's "Multiple-choice recall" ideas wherever they fit, so each named idea appears at least twice, and never repeat a drill row's numbers.
+8. **A question per subskill (checked), on real mistakes.**
+   System design files need at least one multiple-choice question per subskill, and no more than there are real mistakes to build options on: a weaker question is worse than none.
+   Build distractors on the outline's "Multiple-choice recall" ideas wherever they fit, and never repeat a drill row's numbers.
    Wrong: a question about `GET /books/7` when a trace row uses book 7.
    Right: the question uses book 12.
 9. **A calc on every computed number (checked for exact cells).**
@@ -93,6 +93,33 @@ The checker enforces the ones marked (checked); the rest are on you.
     A complexity subskill needs a drill that makes the player derive the bound, for example with `runs` checks.
 13. **Depth.**
     Match the worked examples in the number and variety of drills, and make each drill ask the player to reason about something the others do not.
+14. **No option gives itself away (partly checked).**
+    A player who has not studied the topic should not be able to pick the right option from its wording.
+    Every wrong option is a mistake a learner really makes, said as confidently as the right one and answering the same question; none is a joke, a refusal to answer, or plainly harmful.
+    All four have the same form, the same amount of reasoning and about the same length; the right one is not the only one with a "because", a hedge, a number or a name from the question.
+    Wrong options do not lean on "always", "never", "only" or "just", unless the right one does too.
+    Wrong: "Delete the lock, since it slows things down" beside three sentences about transactions.
+    Right: four places to take the lock, three of which still let two buyers through.
+15. **Ask for everything you mark.**
+    The prompt, the field or the column label asks for every point the answer is marked on, and nothing is taken off for a point nobody asked for.
+    When you want the cost, the edge case or the reason, ask for it.
+    Wrong: "How would you store it?", marked on naming the index too.
+    Right: "How would you store it, and which index does the lookup use?"
+16. **One clear question, answerable from the screen.**
+    Each checkpoint, cell and field asks one thing, and says what form the answer takes when more than one would do.
+    Ask for two values in one box only when the pair is the point, and then show the form with `format`.
+    Everything the answer depends on is in the prompt or the code shown, never in another item, a rubric or a table the player has not seen.
+17. **Nothing on the screen tells the answer.**
+    Titles, prompts, function names, comments and labels do not name the bug, the pattern or the result the item asks about.
+    No item prints the answer to another one: search your file for each answer before you finish.
+    A table column whose answer is the same in every row tests nothing (checked).
+    Wrong: a title "The queue that removes from the wrong end" on a drill that asks what the queue prints.
+    Right: "A queue for the box office".
+18. **Written for the player.**
+    Prompts, `markingNotes`, `explanation`, `why` and `wrongIdea` are read by the player after answering, so they speak about the topic and not about the judge, the drill's design or the file.
+    Use a subconcept's name, never its code such as DSA-B4.1 (checked), and head no column "Note" (checked): say what to write in it.
+    Wrong: "Accept either order; do not penalise a missing unit."
+    Right: "Either order is right, with or without the unit."
 
 ## Ground rules
 
@@ -319,6 +346,8 @@ The marker already takes the usual variations (`yes` for True, `x and rate`, `th
 Nothing runs an `accept` entry, so each must follow from `expected` and the question; the checker only confirms it is a value that differs from `expected` and the entries before it.
 Never accept the mistake the item teaches: no list where the item is about a list against a tuple, and no order-free answer where the order is the point.
 If a question can be answered with a phrase, say which form it wants: a line number, a class name, "the value, then the index".
+The optional `format` on a checkpoint, and on an `exact` column, is shown in the empty box in place of the usual hint, such as `format: "branch, total"`; use it when one box takes a pair or a phrase, and never put the answer in it.
+A `value` typed with other brackets or none is taken unless the type is the point; then make the question ask for the type or the exact form, and read it with `type(...)` or `repr(...)` in `expr`.
 When a question asks for something no value can hold, such as "why", reword it to ask for the value the check reads, and keep the reason in `answer`.
 
 Compare values, not text: `expected: "{4, 7, 1}"` passes when the set is `{1, 4, 7}`.
@@ -686,9 +715,10 @@ questions: {
 - `multipleChoice`: each question has an `id`, one `subskill`, the `question` and four `options` in display order.
   Exactly one option is `{ correct: true, text }`.
   Each distractor is `{ correct: false, text, wrongIdea }`, where `wrongIdea` names the wrong idea it is built on.
-  Build the distractors on the ideas the outline's "Multiple-choice recall" line names wherever they fit, quoting the idea in `wrongIdea`, so that each named idea appears at least twice.
+  Build the distractors on the ideas the outline's "Multiple-choice recall" line names wherever they fit, naming the idea in `wrongIdea`. The player reads it after answering, under "The mistake behind this option", so state the mistaken belief in one short sentence, such as "A lock inside one process also covers the other instances."
   A question whose subskill no named idea touches, such as a status code, uses other common wrong ideas.
-- At least two questions per subskill; the checker requires two.
+- At least one question per subskill (checked); two where the subskill has enough real mistakes to fill the options.
+- The checker refuses a right option that is clearly longer or shorter than all the wrong ones, and one that alone repeats a code name from the question (`giveAway` in `scripts/content/rules.ts`).
 - A question never reuses a drill row's numbers or ids, and one that asks for a computed value uses numbers found nowhere else in the file.
 - `forms`: the labelled fields of a structured response, shared by the questions that use them.
   Each field has `id`, `label`, `asks` (what goes in it) and `subskills` (what the judge grades from it).

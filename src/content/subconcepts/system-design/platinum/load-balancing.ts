@@ -356,7 +356,8 @@ export default {
       title: "A bigger machine or more machines",
       subskills: ["up-or-out"],
       prompt: [
-        "For each service, choose the next step, and name the limit that step will hit first.",
+        "Each row describes a service on one machine, and the two kinds of machine on offer.",
+        "For each service, choose the next step, and say what will hold the service back next, once that step is taken.",
       ],
       table: {
         promptLabel: "Service",
@@ -367,47 +368,49 @@ export default {
             marking: "choice",
             options: ["Bigger machine", "More machines"],
           },
-          { id: "limit", label: "Limit it hits first", marking: "judged" },
+          { id: "limit", label: "What holds it back next", marking: "judged" },
         ],
         rows: [
           {
             prompt:
-              "A stateless image-resizing API at 95 percent CPU on the largest instance type the provider sells.",
+              "An image-resizing API that keeps no state is at 95 percent CPU on 16 cores, and its traffic will be four times as high by the summer. On offer: the largest machine sold, with 32 cores, or more machines with 16.",
             cells: {
               step: "More machines",
               limit:
-                "There is no bigger machine. Adding instances is easy because it keeps no state; the limit moves to whatever they share, such as the balancer or a database.",
+                "Whatever the machines share, such as the balancer or the store that holds the images.",
             },
           },
           {
             prompt:
-              "One primary database whose writes keep an 8-core machine 70 percent busy, with a 32-core machine on offer.",
+              "A ticket exchange must match orders in one strict sequence, so a single thread does all of it and is 92 percent busy. On offer: a machine with faster cores, or a second machine like this one.",
             cells: {
               step: "Bigger machine",
-              limit:
-                "Writes cannot be spread over copies without sharding, so grow the box first. The limit is the largest machine, and it still fails as one.",
+              limit: "The fastest core sold, because one sequence cannot be shared out.",
             },
           },
           {
             prompt:
-              "A web app that keeps sessions in memory and must stay up when one machine fails.",
+              "A web app that keeps sessions in memory uses 30 percent of its CPU. A new contract says that it must stay up when any one machine fails. On offer: a machine twice the size, or a second one like this, for the same price.",
             cells: {
               step: "More machines",
               limit:
-                "Only several machines survive a failure, but the sessions must move to a shared store before a second instance helps.",
+                "The sessions: until they move to a shared store, a user who lands on the other machine looks logged out.",
             },
           },
           {
             prompt:
-              "A weekly batch job that needs 200 GB of memory for one in-memory join, on a machine with 128 GB.",
+              "A weekly batch job needs 200 GB of memory for one join, on a machine with 128 GB. On offer: a machine with 256 GB, or a second one with 128 GB.",
             cells: {
               step: "Bigger machine",
               limit:
-                "One process holds the whole join, so splitting it is a redesign. The limit is the memory sizes on offer.",
+                "The most memory sold in one machine, because one process holds the whole join.",
             },
           },
         ],
       },
+      markingNotes: [
+        "Another limit is right too when the step really meets it first, such as the price of the last and largest machine.",
+      ],
     },
     {
       id: "sessions",
@@ -417,13 +420,13 @@ export default {
       prompt: [
         "Two instances, A and B, sit behind a round-robin balancer that sends the first request to A. Priya logs in, views her orders, then views them again.",
         "First the instances keep sessions in their own memory. Then the same three requests run again with a shared session store, and the balancer starts again at A.",
-        "For each request give the instance, where the session is found, and what Priya sees.",
+        "For each request, give the instance, where the session is kept or found, and what Priya sees.",
       ],
       table: {
         promptLabel: "Request",
         columns: [
           { id: "instance", label: "Instance", marking: "choice", options: ["A", "B"] },
-          { id: "session", label: "Session found", marking: "judged" },
+          { id: "session", label: "Session kept or found", marking: "judged" },
           { id: "sees", label: "Priya sees", marking: "judged" },
         ],
         rows: [
@@ -477,56 +480,37 @@ export default {
       subskills: ["balancer-job", "algorithms"],
       prompt: [
         "Three instances, A, B and C, sit behind a round-robin balancer. It takes turns in the order A, B, C, starting with A, skips any instance marked unhealthy, and does not retry failed requests.",
-        "B crashes just after request 1. Its health checks fail during request 2, and from request 3 on the balancer skips it.",
-        "For each request give the instance it goes to, the status the client gets, and what changed.",
+        "One request arrives a second: request 1 at t = 1 s, request 2 at t = 2 s, and so on. The balancer checks every instance at t = 0.5 s, 2.5 s, 4.5 s and 6.5 s, and marks an instance unhealthy once it has failed two checks in a row. B crashes at t = 1.5 s.",
+        "For each request, give the instance it is sent to, the status the client gets, and whether the balancer still counts B as healthy when it sends the request.",
       ],
       table: {
         promptLabel: "Request",
         columns: [
           { id: "instance", label: "Instance", marking: "choice", options: ["A", "B", "C"] },
-          { id: "status", label: "Status", marking: "exact" },
-          { id: "note", label: "What changed", marking: "judged" },
+          { id: "status", label: "Status", marking: "exact", format: "HTTP status code" },
+          {
+            id: "healthy",
+            label: "B counted as healthy",
+            marking: "choice",
+            options: ["Yes", "No"],
+          },
         ],
         rows: [
-          {
-            prompt: "Request 1",
-            cells: { instance: "A", status: "200", note: "A has served 1. B crashes now." },
-          },
+          { prompt: "Request 1", cells: { instance: "A", status: "200", healthy: "Yes" } },
           {
             prompt: "Request 2",
-            cells: {
-              instance: "B",
-              status: "502",
-              note: "The balancer has not noticed yet, so B's turn comes round and the request fails.",
-            },
+            cells: { instance: "B", status: "502", healthy: "Yes" },
             accept: { status: ["503", "504"] },
           },
-          {
-            prompt: "Request 3",
-            cells: {
-              instance: "C",
-              status: "200",
-              note: "B is now marked unhealthy and left out of the turns.",
-            },
-          },
-          {
-            prompt: "Request 4",
-            cells: { instance: "A", status: "200", note: "Turns now alternate between A and C." },
-          },
-          {
-            prompt: "Request 5",
-            cells: { instance: "C", status: "200", note: "C has served 2." },
-          },
-          {
-            prompt: "Request 6",
-            cells: {
-              instance: "A",
-              status: "200",
-              note: "B is skipped. A has served 3, C 2 and B 1, which failed.",
-            },
-          },
+          { prompt: "Request 3", cells: { instance: "C", status: "200", healthy: "Yes" } },
+          { prompt: "Request 4", cells: { instance: "A", status: "200", healthy: "Yes" } },
+          { prompt: "Request 5", cells: { instance: "C", status: "200", healthy: "No" } },
+          { prompt: "Request 6", cells: { instance: "A", status: "200", healthy: "No" } },
         ],
       },
+      markingNotes: [
+        "B fails the checks at t = 2.5 s and t = 4.5 s, so it leaves the turns just before request 5, which would have been its next one.",
+      ],
     },
     {
       id: "one-instance-dies",
@@ -586,10 +570,10 @@ export default {
           },
           {
             prompt:
-              "Uploaded product photos are saved to the disk of the instance that took the upload. The balancer spreads every request evenly, with no sticky sessions.",
+              "Each uploaded product photo stays on the disk of the instance that took the upload, and the balancer sends every request for that photo to that instance. Every page of the shop shows photos from all three instances.",
             cells: {
               who: "Every user",
-              sees: "This was broken before noon: a photo exists on one instance only, so about two views in three missed it. At noon a third of all photos vanish for everyone, and they are gone for good if that disk is lost.",
+              sees: "About a third of the photos on every page are missing.",
             },
           },
           {
@@ -670,7 +654,7 @@ export default {
       subskills: ["stateless"],
       prompt: [
         "An online quiz app runs on one server, and the team wants to run four behind a balancer.",
-        "For each thing the server does today, say whether it blocks running four instances, and where it should go.",
+        "For each thing the server does today, say whether it blocks running four instances, and where it should go, or that it may stay.",
       ],
       answer: {
         promptLabel: "What the server does today",
@@ -738,9 +722,8 @@ export default {
         ],
       },
       markingNotes: [
-        "Sticky sessions alone do not pass the session row: the player must say what happens when that instance dies.",
-        "For the logs, Yes is accepted when the reason is that no one can debug a request without searching four machines.",
-        "A player who moves the leaderboard but not the in-progress answers has missed that a half-finished quiz is state too.",
+        "Sticky sessions do not move a session anywhere: it is still lost when its instance dies.",
+        "For the logs, Yes is right too: following one student's requests means searching four machines.",
       ],
     },
     {
@@ -748,7 +731,9 @@ export default {
       type: "implement",
       title: "An algorithm for three workloads",
       subskills: ["algorithms"],
-      prompt: ["Choose the load-balancing algorithm for each workload and give the reason."],
+      prompt: [
+        "Choose the load-balancing algorithm for each workload and give the reason. Where you choose hashing, say what you hash.",
+      ],
       answer: {
         promptLabel: "Workload",
         columns: [
@@ -756,44 +741,42 @@ export default {
             id: "algorithm",
             label: "Algorithm",
             marking: "choice",
-            options: ["Round robin", "Least connections", "Hashing"],
+            options: ["Round robin", "Weighted round robin", "Least connections", "Hashing"],
           },
           { id: "reason", label: "Reason", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "A stateless pricing API where every request takes about 15 ms.",
+            prompt:
+              "A thumbnail API on five machines. Every request takes about 15 ms of work, and two of the machines have twice as many cores as the rest.",
             cells: {
-              algorithm: "Round robin",
+              algorithm: "Weighted round robin",
               reason:
-                "The requests are short and alike, so equal counts give equal load, and the balancer keeps no state.",
+                "The requests are alike but the machines are not, so the two larger ones should get twice as many turns.",
             },
             accept: { algorithm: ["Least connections"] },
           },
           {
             prompt:
-              "A reporting API where most calls take 30 ms but exports take up to 40 seconds.",
+              "An API on four equal machines. Each request waits for a partner's service, which answers in 50 ms at some times and in 20 seconds at others.",
             cells: {
               algorithm: "Least connections",
               reason:
-                "Costs differ widely, so each request should go to the instance with the least in progress.",
+                "Requests stay open for very different times, so each new one should go to the machine with the fewest in progress.",
             },
           },
           {
             prompt:
-              "A tier of in-memory caches holding rendered product pages, keyed by product ID.",
+              "Video uploads, each sent as hundreds of separate requests. The machine that took an upload's first part must take the rest, because it joins them on its own disk.",
             cells: {
               algorithm: "Hashing",
-              reason:
-                "Hashing the product ID sends every request for a page to the cache that holds it.",
+              reason: "Hashing the upload's ID sends every part of one upload to the same machine.",
             },
           },
         ],
       },
       markingNotes: [
-        "Least connections is accepted for the pricing API, but the player should say it adds nothing over round robin when requests are alike.",
-        "Weighted round robin earns credit when the player notes that instances differ in size.",
-        "For the cache tier, full marks need a word on what happens when a cache is added or removed, and consistent hashing as the fix.",
+        "For the thumbnail API, Least connections is right too: the larger machines finish sooner, so they have fewer requests open and get more of the new ones.",
       ],
     },
     {
@@ -849,7 +832,7 @@ export default {
             cells: {
               "answered-by": "Gateway",
               status: "429",
-              why: "The rate limit is enforced at the edge, before any service does work.",
+              why: "User 3 has gone over the limit of 100 requests a minute.",
             },
           },
           {
@@ -872,6 +855,10 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "The reason need not repeat which component answered.",
+        "A service may answer 404 in place of 403, so that a stranger does not learn that the order exists.",
+      ],
     },
   ],
 
@@ -1413,7 +1400,7 @@ export default {
           },
           {
             caption:
-              "User 105 now misses on B, though A, which holds its data, is still up. A ring, in SD-D2.3, moves only C's users.",
+              "User 105 now misses on B, though A, which holds its data, is still up. A hash ring, covered in Sharding and Consistent Hashing, would move only C's users.",
             views: [
               cacheTier([3, 3, 0], "down", { from: "lb", to: "b", text: "user 105" }),
               users(mod2, true),
@@ -1429,26 +1416,27 @@ export default {
       {
         id: "limit-of-scaling-up",
         subskill: "up-or-out",
-        question: "Which is a limit of running a service on one bigger machine?",
+        question:
+          "A service keeps sessions in memory and uploads on its own disk. It moves from one machine to another twice the size, and its CPU falls to 45 percent. Which problem does it still have?",
         options: [
           {
             correct: false,
-            text: "The service must first be made stateless.",
-            wrongIdea: "That is what scaling out demands, not scaling up.",
+            text: "Users look logged out when a request reaches the wrong machine.",
+            wrongIdea: "Scaling up splits sessions between machines, as scaling out does.",
+          },
+          {
+            correct: false,
+            text: "Half of the new machine stays idle until a balancer feeds it.",
+            wrongIdea: "One big machine needs a load balancer to fill it.",
           },
           {
             correct: true,
-            text: "There is a largest machine to buy, and it is still a single point of failure.",
+            text: "Everyone loses the service when that one machine breaks down.",
           },
           {
             correct: false,
-            text: "It needs a load balancer in front of it.",
-            wrongIdea: "One machine has nothing to balance between.",
-          },
-          {
-            correct: false,
-            text: "None that matters: when it runs out, instances can be added later with no change to where state is kept.",
-            wrongIdea: "Assumes adding instances needs no change to where state is kept.",
+            text: "Uploads must move to object storage before it can grow again.",
+            wrongIdea: "A service must be stateless to move to a bigger machine.",
           },
         ],
       },
@@ -1461,18 +1449,18 @@ export default {
           {
             correct: false,
             text: "Add a second primary and spread writes over both with round robin.",
-            wrongIdea: "Assumes adding machines needs no change to where state is kept.",
+            wrongIdea: "Adding a machine needs no change to where state is kept.",
           },
           { correct: true, text: "Move it to a bigger machine." },
           {
             correct: false,
             text: "Put a load balancer in front of the one database.",
-            wrongIdea: "A balancer with one target spreads nothing.",
+            wrongIdea: "A load balancer takes work off a server even when there is only one.",
           },
           {
             correct: false,
             text: "Add more API servers.",
-            wrongIdea: "Scales a tier that is not the bottleneck.",
+            wrongIdea: "Adding servers to one tier takes load off the next.",
           },
         ],
       },
@@ -1484,22 +1472,22 @@ export default {
         options: [
           {
             correct: false,
-            text: "Load halves and nothing else changes.",
-            wrongIdea: "Assumes adding instances needs no change to where state is kept.",
+            text: "Load halves, and each user stays on the server they logged in to.",
+            wrongIdea: "Round robin remembers which server each user started on.",
           },
           {
             correct: false,
-            text: "The balancer copies sessions between the servers.",
-            wrongIdea: "Assumes adding instances needs no change to where state is kept.",
+            text: "Load halves, and the balancer copies each session to both servers.",
+            wrongIdea: "Adding a server needs no change to where state is kept.",
           },
           {
             correct: true,
-            text: "Users look logged out whenever a request lands on the server that did not log them in.",
+            text: "Load halves, and users look logged out on about half of their requests.",
           },
           {
             correct: false,
-            text: "The second server refuses to start.",
-            wrongIdea: "Confuses a design flaw with a crash.",
+            text: "Load stays where it was, because only the first server has sessions.",
+            wrongIdea: "A balancer sends each request to where its state is.",
           },
         ],
       },
@@ -1512,18 +1500,18 @@ export default {
           {
             correct: false,
             text: "Only the first instance runs it.",
-            wrongIdea: "Assumes instances coordinate on their own.",
+            wrongIdea: "Instances agree among themselves which of them runs a job.",
           },
           {
             correct: false,
             text: "The load balancer picks one instance to run it.",
-            wrongIdea: "A balancer routes incoming requests. It does not run jobs.",
+            wrongIdea: "A load balancer hands out scheduled jobs as it does requests.",
           },
           { correct: true, text: "Each customer gets five emails." },
           {
             correct: false,
             text: "The emails go out five times faster.",
-            wrongIdea: "Assumes the work is split, when it is repeated.",
+            wrongIdea: "Instances that run the same job share the work between them.",
           },
         ],
       },
@@ -1535,18 +1523,18 @@ export default {
           {
             correct: false,
             text: "At the moment the process dies.",
-            wrongIdea: "Assumes the balancer learns of a crash instantly.",
+            wrongIdea: "The balancer learns of a crash the moment it happens.",
           },
           { correct: true, text: "Once it has failed enough health checks in a row." },
           {
             correct: false,
             text: "Never. Each instance keeps an equal share.",
-            wrongIdea: "Forgets that a balancer checks health.",
+            wrongIdea: "A balancer only takes turns, and does not look at health.",
           },
           {
             correct: false,
             text: "When the instance tells the balancer it is shutting down.",
-            wrongIdea: "A crashed process cannot tell anyone anything.",
+            wrongIdea: "A process that crashes can still announce it.",
           },
         ],
       },
@@ -1554,26 +1542,26 @@ export default {
         id: "health-endpoint",
         subskill: "balancer-job",
         question:
-          "Which health check catches an instance that is running but cannot reach its database?",
+          "One instance is running but has lost its connections to the database. The other instances still have theirs. Which check shows the balancer that this instance should get no requests?",
         options: [
           {
             correct: false,
-            text: "A TCP connection to the instance's port.",
-            wrongIdea: "Only proves that the process is listening.",
+            text: "A TCP connection from the balancer to the database, every few seconds.",
+            wrongIdea: "When the balancer can reach the database, so can every instance.",
           },
           {
             correct: false,
-            text: "A ping to the machine.",
-            wrongIdea: "Only proves that the machine is reachable.",
+            text: "A `GET /health` on the instance, which answers 200 while it is running.",
+            wrongIdea: "An instance that is running is able to do its work.",
           },
           {
             correct: false,
-            text: "Comparing each instance's number of open connections.",
-            wrongIdea: "Load says nothing about health.",
+            text: "A count of the database's open connections, compared with an hour ago.",
+            wrongIdea: "A total for the whole database says which instance is broken.",
           },
           {
             correct: true,
-            text: "A health endpoint that checks the instance's own database connections, with the balancer set to keep every instance if all of them fail at once.",
+            text: "A `GET /health` on the instance, which runs a small query before it answers.",
           },
         ],
       },
@@ -1586,41 +1574,47 @@ export default {
           {
             correct: false,
             text: "Round robin",
-            wrongIdea: "Assumes round robin evens out load when requests differ widely in cost.",
+            wrongIdea:
+              "Equal counts of requests mean equal load, however much they differ in cost.",
           },
           { correct: true, text: "Least connections" },
           {
             correct: false,
             text: "Hashing on the client's IP address",
-            wrongIdea: "Ties each client to one instance whatever its load.",
+            wrongIdea: "Every client brings about the same load.",
           },
           {
             correct: false,
             text: "Weighted round robin, with equal weights because the instances are the same size",
-            wrongIdea: "Assumes round robin evens out load when requests differ widely in cost.",
+            wrongIdea:
+              "Weights make up for requests that differ in cost, when they only allow for the size of each instance.",
           },
         ],
       },
       {
         id: "cache-tier",
         subskill: "algorithms",
-        question: "A tier of cache servers holds each user's feed in memory. Which algorithm fits?",
+        question:
+          "App servers read each account's home feed from a tier of cache servers, where a feed is kept in the memory of one server. What should decide which cache server a read goes to?",
         options: [
           {
             correct: false,
-            text: "Round robin",
-            wrongIdea: "Sends each user to a different cache each time, so most reads miss.",
+            text: "A hash of the app server that sends the read",
+            wrongIdea: "One app server always asks for the same feeds.",
+          },
+          {
+            correct: true,
+            text: "A hash of the account whose feed is wanted",
           },
           {
             correct: false,
-            text: "Least connections",
-            wrongIdea: "Ignores which server holds the data.",
+            text: "The number of reads each cache server has open",
+            wrongIdea: "An even load matters more than reaching the server that has the feed.",
           },
-          { correct: true, text: "Hashing on the user ID" },
           {
             correct: false,
-            text: "Weighted round robin by server size",
-            wrongIdea: "Balances counts, not where the data is.",
+            text: "A hash of the ID that each request is given",
+            wrongIdea: "Any hash sends reads of the same feed to the same server.",
           },
         ],
       },
@@ -1633,93 +1627,101 @@ export default {
           {
             correct: false,
             text: "A layer 4 balancer",
-            wrongIdea: "Assumes a layer 4 balancer can route by URL path.",
+            wrongIdea: "A layer 4 balancer can route by URL path.",
           },
           { correct: true, text: "A layer 7 balancer" },
           {
             correct: false,
             text: "Either, because both see the URL",
-            wrongIdea: "Assumes a layer 4 balancer can route by URL path.",
+            wrongIdea: "Both layers read the HTTP request.",
           },
           {
             correct: false,
             text: "Neither. Only DNS can do it.",
-            wrongIdea: "DNS sees host names, not paths.",
+            wrongIdea: "DNS sees the whole URL, when it sees only the host name.",
           },
         ],
       },
       {
         id: "layer-7-cost",
         subskill: "layers",
-        question: "What does a layer 7 balancer cost that a layer 4 balancer does not?",
+        question: "What does a layer 7 balancer need that a layer 4 balancer does not?",
         options: [
           {
+            correct: false,
+            text: "Memory for each user's session, since it reads their cookies itself.",
+            wrongIdea: "A balancer that can read a cookie also stores the session behind it.",
+          },
+          {
             correct: true,
-            text: "It must end TLS and parse every request, which takes CPU and adds latency.",
+            text: "CPU time on each request, since it decrypts and reads what it forwards.",
           },
           {
             correct: false,
-            text: "It cannot run health checks.",
-            wrongIdea: "Both kinds check health.",
+            text: "One connection to an instance per client, since it cannot share them.",
+            wrongIdea:
+              "Layer 7 ties a client to a connection, when it can send many clients' requests over one.",
           },
           {
             correct: false,
-            text: "It can only use round robin.",
-            wrongIdea: "Both kinds support several algorithms.",
-          },
-          {
-            correct: false,
-            text: "It cannot see the client's IP address.",
-            wrongIdea: "Layer 7 sees everything layer 4 sees, and more.",
+            text: "A certificate on every instance, since it passes encrypted data through.",
+            wrongIdea:
+              "Layer 7 forwards traffic without opening it, when that is what layer 4 does.",
           },
         ],
       },
       {
         id: "gateway-or-balancer",
         subskill: "gateway",
-        question: "What does an API gateway do that a plain load balancer does not?",
+        question:
+          "Each of a company's services runs as several copies behind a load balancer. Which new requirement calls for an API gateway in front of them all?",
         options: [
           {
             correct: false,
-            text: "It spreads requests over copies of one service.",
-            wrongIdea: "Assumes a gateway and a load balancer do the same job.",
+            text: "The search service must keep answering when one of its copies fails.",
+            wrongIdea: "Leaving out a failed copy is a gateway's job, when the balancer does it.",
           },
           {
             correct: false,
-            text: "It stops sending to unhealthy instances.",
-            wrongIdea: "Assumes a gateway and a load balancer do the same job.",
+            text: "Two partners must never both be sold the last item that is in stock.",
+            wrongIdea:
+              "A rule about stock can be checked at the edge, when only the service that owns the stock can.",
+          },
+          {
+            correct: false,
+            text: "New copies of the orders service must start to receive requests.",
+            wrongIdea: "Adding a copy needs a gateway, when the balancer only has to learn of it.",
           },
           {
             correct: true,
-            text: "It checks the token, limits each client's rate, and picks the service a request is for.",
-          },
-          {
-            correct: false,
-            text: "It stores each user's session.",
-            wrongIdea: "Neither should hold session state.",
+            text: "Each partner must be held to the number of calls in its contract.",
           },
         ],
       },
       {
         id: "ownership-check",
         subskill: "gateway",
-        question: "Where should the check that order 412 belongs to the caller run?",
+        question:
+          "A gateway checks each caller's token and passes their user ID on. Behind it are several services, each with its own database. A caller asks the shipping service for parcel 412. What should check that the parcel is theirs?",
         options: [
           {
             correct: false,
-            text: "In the gateway, next to the token check",
-            wrongIdea: "The gateway does not know who owns each order.",
-          },
-          { correct: true, text: "In the orders service" },
-          {
-            correct: false,
-            text: "In the load balancer",
-            wrongIdea: "A balancer does not read users or orders.",
+            text: "The gateway, because it has already worked out who the caller is.",
+            wrongIdea: "Knowing who the caller is means knowing what belongs to them.",
           },
           {
             correct: false,
-            text: "In the client app",
-            wrongIdea: "The caller controls the client.",
+            text: "The login service, because it can list the caller's parcels in the token.",
+            wrongIdea: "A token stays right about facts that change after it is issued.",
+          },
+          {
+            correct: true,
+            text: "The shipping service, because it can look up who the parcel belongs to.",
+          },
+          {
+            correct: false,
+            text: "The caller's app, because it shows people only their own parcels.",
+            wrongIdea: "A caller can only send the requests that the app offers.",
           },
         ],
       },
@@ -1778,7 +1780,7 @@ export default {
           {
             id: "instance-leaves",
             label: "When an instance leaves",
-            asks: "What happens to each workload when one instance is removed.",
+            asks: "What happens to each workload when one instance is removed, and how you would limit the harm to the cache tier.",
             subskills: ["algorithms", "balancer-job"],
           },
         ],
@@ -1841,13 +1843,14 @@ export default {
         id: "recipe-server",
         form: "state-audit",
         prompt:
-          "A recipe site runs on one server. It keeps logged-in sessions in a dictionary, saves uploaded photos to its own disk, sends the daily recipe email from a cron job at 07:00, counts failed logins per user in memory to lock an account after five, and caches the ten most popular recipes in memory. List everything that blocks adding a second server, and say where each should go.",
+          "A recipe site runs on one server. It keeps comments in a SQLite file on its own disk, counts each visitor's requests in memory to hold them to 55 a minute, passes messages between the people in a live cooking class over WebSockets that it holds open, keeps photos waiting to be resized in a queue in memory, and keeps compiled page templates in memory. List everything that blocks adding a second server, and say where each should go.",
         judgeLooksFor: [
-          "Sessions moved to a shared store or into a signed token.",
-          "Photos moved to object storage, with the key in the database.",
-          "The cron job run once, by one scheduler or behind a lock, because otherwise every instance sends the email.",
-          "The failed-login counter moved to a shared store with atomic increments, because otherwise the limit becomes five per instance.",
-          "The popular-recipes cache allowed to stay, with its staleness stated.",
+          "The comments move from the SQLite file to a database server that both servers use.",
+          "The request counts move to a shared store such as Redis.",
+          "The class messages go through a shared channel, such as publish and subscribe, because two people in one class can be connected to different servers.",
+          "The waiting photos move to a queue outside the servers.",
+          "The compiled templates may stay, because each server can build the same ones for itself.",
+          "A test that would show it works, such as sending one visitor's requests to both servers in turn, or stopping one server while people use the site.",
         ],
       },
       {
@@ -1856,10 +1859,12 @@ export default {
         prompt:
           "Choose a load-balancing algorithm for short identical requests, for WebSocket connections of very different lengths, and for a cache tier.",
         judgeLooksFor: [
-          "Round robin for short identical requests.",
-          "Least connections for WebSockets, because a connection's length, not the count, is the load.",
-          "Hashing on the cache key for the cache tier, with consistent hashing to limit the keys that move.",
-          "Removing an instance: requests move at once, WebSocket clients must reconnect, and the cache loses that node's keys.",
+          "Round robin for short identical requests, because equal counts then mean equal load.",
+          "Least connections for WebSockets, because some stay open far longer than others, so equal counts of new ones do not mean equal load.",
+          "Hashing on the cache key for the cache tier, because a read must reach the server that holds the data.",
+          "A layer for each with a reason that fits, such as layer 7 for HTTP requests and layer 4 for WebSockets that only need spreading.",
+          "Removing an instance: new requests go to the others, WebSocket clients must reconnect, and the cache tier loses that server's data.",
+          "Consistent hashing, or another way to keep most keys where they are when a cache server leaves.",
         ],
       },
       {
@@ -1868,11 +1873,12 @@ export default {
         prompt:
           "Your design has one load balancer in front of six instances. Remove it as a single point of failure.",
         judgeLooksFor: [
-          "At least two balancers.",
-          "Either active and standby sharing a floating address, or both active with DNS returning both addresses.",
-          "The balancers checking each other, so the standby takes over on failure.",
-          "Balancers placed in different zones or racks.",
-          "A note that DNS caching slows a DNS-based failover.",
+          "When the one balancer fails, users get no answer at all, though all six instances are healthy.",
+          "At least two balancers, with a way for traffic to reach either: a floating address that one of them holds, or DNS that returns both.",
+          "Failover: the standby misses the other's heartbeats and takes over the address, or clients turn to the other address in DNS.",
+          "A rough time for the failover: seconds for a floating address, longer with DNS where answers are cached.",
+          "The cost, such as a second balancer to pay for and to keep configured like the first.",
+          "Something it still does not protect against, such as losing the zone that both are in, a bad configuration sent to both, or a failed database.",
         ],
       },
       {
@@ -1883,7 +1889,7 @@ export default {
         judgeLooksFor: [
           "Gateway: the token signature, the rate limit, the routing and the request ID.",
           "Service: the ownership check and the discount code.",
-          "The reason the ownership check stays in the service: only it knows who owns the order.",
+          "A sound reason for the concern they found hardest, such as the ownership check: only the orders service knows who owns each order.",
         ],
       },
     ],

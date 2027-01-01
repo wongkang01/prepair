@@ -368,6 +368,7 @@ export default {
         {
           question: "In the first call, what are `prev.val` and `node.val` when the loop stops?",
           answer: "`(30, 18)`: `prev` trails one node behind `node`.",
+          format: "prev.val, node.val",
           check: {
             kind: "value",
             expr: "(prev.val, node.val)",
@@ -398,7 +399,7 @@ export default {
         },
         {
           question:
-            "The removed 18 node still points at 25, as line 20 shows. Why is it out of the list anyway?",
+            "The removed 18 node still has a `next`, which line 20 reads. Why is it out of the list anyway?",
           answer:
             "Nothing in the list points at it any more. A walk from `head` follows arrows forwards, so it can never reach the 18.",
           check: { kind: "judged" },
@@ -415,10 +416,10 @@ export default {
     {
       id: "dummy-returned",
       type: "predict",
-      title: "A dummy, then the wrong return",
+      title: "drop_expired on two fridges",
       subskills: ["dummy-head"],
       prompt: [
-        "A fridge app keeps its items as a linked list of expiry days. `drop_expired` should remove every item whose day comes before `today`. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
+        "A fridge app keeps its items as a linked list of expiry days. `drop_expired` is meant to remove every item whose day comes before `today`. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
         "Give the output without running the code.",
       ],
       program: [
@@ -460,10 +461,10 @@ export default {
     {
       id: "stay-after-unlink",
       type: "predict",
-      title: "Stepping after every check",
+      title: "drop_negative on two lists",
       subskills: ["dummy-head", "delete"],
       prompt: [
-        "`drop_negative` should remove every node holding a number below zero. This version steps forward on every turn. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
+        "`drop_negative` is meant to remove every node holding a number below zero. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
         "Give the output without running the code.",
       ],
       program: [
@@ -506,7 +507,7 @@ export default {
     {
       id: "lost-rest",
       type: "predict",
-      title: "Turning an arrow before saving it",
+      title: "flip_all on three nodes",
       subskills: ["reverse"],
       prompt: [
         "`flip_all` is meant to reverse a list in place. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
@@ -582,20 +583,30 @@ export default {
       ],
       checkpoints: [
         {
-          question: "What does `arrows()` give after each run of line 8?",
-          answer:
-            "`['h', 'c', None]`, then `['h', 'a', None]`, then `['h', 'a', 'b']`. One arrow turns per turn of the loop.",
+          question: "What does `arrows()` give after the first run of line 8?",
+          answer: "`['h', 'c', None]`: only the arrow of `a` has turned.",
           check: {
             kind: "value",
             expr: "arrows()",
-            expected: "[['h', 'c', None], ['h', 'a', None], ['h', 'a', 'b']]",
-            at: { line: 8, moment: "after", hit: "all" },
+            expected: "['h', 'c', None]",
+            at: { line: 8, moment: "after", hit: 1 },
+          },
+        },
+        {
+          question: "What does `arrows()` give after the second run of line 8?",
+          answer: "`['h', 'a', None]`: one arrow turns on each turn of the loop.",
+          check: {
+            kind: "value",
+            expr: "arrows()",
+            expected: "['h', 'a', None]",
+            at: { line: 8, moment: "after", hit: 2 },
           },
         },
         {
           question:
             "What are `prev.val` and `nxt.val` at the end of the second turn, just after line 10?",
           answer: "`'b'` and `'c'`: `prev` is the `b` node and `nxt` is the `c` node.",
+          format: "prev.val, nxt.val",
           check: {
             kind: "value",
             expr: "(prev.val, nxt.val)",
@@ -604,14 +615,14 @@ export default {
           },
         },
         {
-          question: "What is `nxt` on the last turn, and what is `curr` once the loop ends?",
-          answer: "Both are `None`: `c` was the last node, so its saved `next` was `None`.",
+          question: "What is `nxt` on the last turn of the loop, once line 7 has run?",
+          answer:
+            "`None`: `curr` is the `c` node, the last one of the list, so its `next` is `None`.",
           check: {
             kind: "value",
-            expr: "(nxt, curr)",
-            expected: "(None, None)",
-            accept: ["'both None'", "'both are None'", "'None for both'"],
-            at: { line: 11 },
+            expr: "nxt",
+            expected: "None",
+            at: { line: 7, moment: "after", hit: 3 },
           },
         },
         {
@@ -620,10 +631,15 @@ export default {
           check: { kind: "stdout", expected: "['c', 'b', 'a', 'h']\n['h', 'a', 'b']\n" },
         },
         {
+          question: "How many `next` references does the call change in total?",
+          answer: "3: line 8 changes one for each node of the reversed list.",
+          check: { kind: "runs", line: 8, expected: 3 },
+        },
+        {
           question:
-            "How many `next` references does the call change in total, and what are the time and extra space for a list of n nodes?",
+            "What does `reverse_onto` cost in time and in extra space, when `head` leads a list of n nodes?",
           answer:
-            "Three, one per node of the reversed list. Each turn does a fixed amount of work, so it is O(n) time and O(1) extra space.",
+            "O(n) time, because each turn does a fixed amount of work for one node, and O(1) extra space.",
           check: { kind: "judged" },
         },
       ],
@@ -635,20 +651,14 @@ export default {
       subskills: ["reverse"],
       prompt: [
         "A print queue is a singly linked list of jobs. An operator can flip the first `k` jobs so that the last of them prints first, and the rest of the queue keeps its order behind them.",
-        "`reverse_first(head, k)` is written except for the body of the loop, which the starter fills with a placeholder that only walks. Replace the placeholder with the four lines that turn one arrow, leaving `k -= 1` in place. The function changes the nodes in place and returns the new first node. If the queue has fewer than `k` jobs, all of them are flipped.",
-        "`Node`, `build` and `values` are given, as in the trace drills.",
+        "`reverse_first(head, k)` does this by changing the nodes in place, and returns the new first node. If the queue has fewer than `k` jobs, all of them are flipped. The starter handles an empty queue and a `k` of 0; write the rest.",
+        "`Node`, `build` and `values` are given.",
       ],
       starter: withNodes(py`
         def reverse_first(head, k):
             if head is None or k == 0:
                 return head
-            prev = None
-            curr = head
-            while curr and k > 0:
-                curr = curr.next
-                k -= 1
-            head.next = curr
-            return prev
+            pass
       `),
       tests: [
         { call: "values(reverse_first(build([1, 2, 3, 4, 5]), 3))", expected: "[3, 2, 1, 4, 5]" },
@@ -679,6 +689,23 @@ export default {
             return prev
       `),
       wrong: [
+        {
+          why: "Flips the first `k` jobs but never links them to the rest of the queue, so the other jobs are lost.",
+          code: withNodes(py`
+            def reverse_first(head, k):
+                if head is None or k == 0:
+                    return head
+                prev = None
+                curr = head
+                while curr and k > 0:
+                    nxt = curr.next
+                    curr.next = prev
+                    prev = curr
+                    curr = nxt
+                    k -= 1
+                return prev
+          `),
+        },
         {
           why: "Overwrites `curr.next` before saving it, so `curr` becomes `None` after the first turn and the rest of the queue is lost.",
           code: withNodes(py`
@@ -814,10 +841,10 @@ export default {
     {
       id: "cut-the-tail",
       type: "predict",
-      title: "Reusing nodes behind a tail",
+      title: "keep_even on five numbers",
       subskills: ["tail-pointer"],
       prompt: [
-        "`keep_even` builds its result from the input's own nodes instead of new ones. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
+        "`keep_even` is meant to return a linked list of the even numbers, in order. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
         "Give the output without running the code.",
       ],
       program: [
@@ -902,12 +929,11 @@ export default {
       checkpoints: [
         {
           question: "How many moves (line 15) does inserting at position 0 take?",
-          answer:
-            "0 hops and 5 moves: the front is free for the linked list and costs a move of every item in the array.",
+          answer: "5: every item in the array moves one place right.",
           check: { kind: "runs", line: 15, when: "k == 0", expected: 5 },
         },
         {
-          question: "How many hops does inserting at position 6 take?",
+          question: "How many hops (line 7) does inserting at position 6 take?",
           answer: "6: `before` must walk from the dummy past all six nodes to reach the last one.",
           check: { kind: "runs", line: 7, when: "k == 6", expected: 6 },
         },
@@ -926,16 +952,16 @@ export default {
         },
         {
           question:
-            "For n items and position k, give the hops, the moves, and the cost of each insert in Big-O.",
+            "For a list of n items, what does each function cost in Big-O, in terms of n and k, to insert at position k?",
           answer:
-            "The linked list makes k hops and then a fixed rewire: O(k). The array reaches position k at once by index and then moves n - k items: O(n - k). Both are O(n) in the worst case, at opposite ends.",
+            "`insert_at` makes k hops and then a fixed rewire: O(k). `shift_insert` reaches position k at once by index but moves n - k items: O(n - k).",
           check: { kind: "judged" },
         },
         {
           question:
-            "Which would you pick for a log that is read by position far more often than it grows?",
+            "Which of the two lists would you pick for a log that is read by position far more often than it grows, and why?",
           answer:
-            "The Python list: reading position k is O(1) by index, against k hops in a linked list. The linked list only wins when inserts and deletes near a node you already hold dominate.",
+            "The Python list: reading position k is O(1) by index, against k hops in a linked list.",
           check: { kind: "judged" },
         },
       ],
@@ -3245,8 +3271,8 @@ export default {
       subskills: ["reverse"],
       statement: [
         "A train is a chain of `Car` objects. Each car knows only the car behind it, `behind`, and the `Train` keeps references to its `front` and `back` cars. Write `turn_around(train)` without a loop: `for` and `while` are not allowed. It changes the `behind` references in place so that the cars run in the reverse order, then updates `train.front` and `train.back`. It returns nothing.",
-        "A function may call itself on a smaller input; that is recursion, taught fully in Platinum. Write a helper that turns round the cars from a given car to the back and returns the new front car. A car with nothing behind it is already turned. Otherwise turn round everything behind it first, then hang this car behind the car that used to follow it, and make sure this car now has nothing behind it.",
-        "`Car` and `Train` are given.",
+        "A function may call itself on a smaller input. That is recursion, which Recursion Fundamentals in Platinum teaches in full. To count the cars behind a given car, for example, a function returns 0 if there are none, and otherwise 1 plus its own answer for the next car.",
+        "Write a helper of that kind for `turn_around`: it takes a car, turns round the cars from that car to the back, and returns the new front car. `Car` and `Train` are given.",
       ],
       starter: `${TRAIN}\n\n${py`
         def turn_around(train):
@@ -3297,6 +3323,22 @@ export default {
             train.front = flip(train.front)
             train.back = old_front
       `}`,
+      alsoAccepted: [
+        `${TRAIN}\n\n${py`
+          def flip(car, ahead):
+              if car is None:
+                  return ahead
+              follower = car.behind
+              car.behind = ahead
+              return flip(follower, car)
+
+
+          def turn_around(train):
+              old_front = train.front
+              train.front = flip(train.front, None)
+              train.back = old_front
+        `}`,
+      ],
       wrong: [
         {
           why: "Returns the car it was given instead of the front found by the deeper call, so the train is read from the old front.",

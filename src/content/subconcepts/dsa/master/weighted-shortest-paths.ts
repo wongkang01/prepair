@@ -67,7 +67,7 @@ export default {
         statement:
           "Choose BFS for unit weights, Dijkstra for non-negative weights, and Bellman-Ford for negative weights or a limit on edges.",
         opening:
-          '"Three route questions. Every road takes one hour. Roads take different times. Some legs pay you back, or you may use at most k legs. Which algorithm for each?"',
+          '"Three route questions. In the first, every road takes one hour. In the second, roads take different times. In the third, some legs pay you back, or you may use at most k legs. Which algorithm do you use for each, and why?"',
         level4:
           '"Equal weights: breadth-first search, because the first time it reaches a node uses the fewest edges, in O(V + E). Different non-negative weights: Dijkstra with a heap, O((V + E) log V). Negative weights, or at most k edges: Bellman-Ford, which relaxes every edge once per round, so after round i it knows the best path of at most i edges. With a limit of k edges it runs k rounds and reads each round from a copy of the last one, O(k times E). Plain Dijkstra cannot take the limit, because it settles a node at its cheapest cost even when that path uses too many edges, and a dearer path with fewer edges may be the one that fits. Dijkstra over pairs of node and edges used can, with k + 1 copies of each node."',
         belowLevel4:
@@ -89,7 +89,7 @@ export default {
         title: "Negative edges",
         statement: "Explain why Dijkstra fails with a negative edge.",
         opening:
-          '"From s, the edges are s to x costing 1, s to y costing 3, y to x costing minus 3, and x to z costing 2. What does Dijkstra give for z, and why does the negative edge matter?"',
+          '"From s, the edges are s to x costing 1, s to y costing 3, y to x costing minus 3, and x to z costing 2. What does a Dijkstra that never returns to a settled node give for z, and why does the negative edge matter?"',
         level4:
           '"Dijkstra treats the first pop of a node as final, on the reasoning that any other path to it runs through a node at least as far away and can only get longer. A negative edge breaks that guarantee: a path through a farther node can come back cheaper. The version that keeps a settled set fixes x at 1 and z at 3, and when y later offers x at 0 it never revisits x, so z stays wrong at 3. The lazy version, which skips only pops above the recorded distance, pops x again and gets z right at 2, but it may pop nodes many times and loses its O((V + E) log V) bound. Bellman-Ford makes no such assumption. It relaxes every edge V minus 1 times, O(V times E), and one more round that still improves a distance shows a negative cycle."',
         belowLevel4:
@@ -107,7 +107,7 @@ export default {
         statement:
           'Change what "distance" means, such as the largest edge on the path, and keep the same algorithm.',
         opening:
-          '"Find the network route whose slowest single link is as fast as possible. What changes in Dijkstra?"',
+          '"Each link in a network is labelled with its speed. You want the route whose slowest link is as fast as possible. What changes in Dijkstra?"',
         level4:
           '"Only the line that extends a path and the order of the heap. The value of a path becomes its slowest link, so adding a link of speed w to a path of value d gives min(d, w) instead of d plus w, and I pop the largest value first, pushing negated values into `heapq`. That value never goes up as a path grows, which is the mirror of what Dijkstra needs, so the first pop is still final, and the stale check and O((V + E) log V) all stay. The same move with max in place of plus minimises the largest step. Binary search on the answer with a breadth-first search check also works, at O((V + E) log W) for W distinct speeds."',
         belowLevel4: "The player rewrites the algorithm from scratch, or keeps adding the weights.",
@@ -173,8 +173,10 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is in the heap just after the third pop?",
-          answer: '`[(7, "B"), (10, "D"), (12, "E")]`',
+          question: "When line 12 runs for the third time, what is in the heap?",
+          answer:
+            '`[(7, "B"), (10, "D"), (12, "E")]`: `(5, "B")` has just been popped, and B\'s edges have not been read yet.',
+          format: "(distance, town), (distance, town), ...",
           check: {
             kind: "value",
             expr: "sorted(heap)",
@@ -183,7 +185,7 @@ export default {
           },
         },
         {
-          question: "What is `dist` just after the third pop?",
+          question: "At the same moment, what is `dist`?",
           answer: "A 0, B 5, C 2, D 10, E 12.",
           check: {
             kind: "value",
@@ -195,6 +197,7 @@ export default {
         {
           question: "Which popped entries are skipped as stale, in order?",
           answer: '`(7, "B")`, `(10, "D")` and `(12, "E")`.',
+          format: "(distance, town), (distance, town), ...",
           check: {
             kind: "value",
             expr: "(d, node)",
@@ -340,52 +343,55 @@ export default {
     {
       id: "fares-without-copy",
       type: "predict",
-      title: "A leg limit with no copy",
+      title: "Trains from ayr and from dale",
       subskills: ["choose-algorithm"],
       prompt: [
-        "`legs_within_budget(fares, start, goal, budget)` returns the fewest bus legs that reach `goal` at a total fare within `budget`, or -1. Round i should know the cheapest fare to each town using at most i legs.",
+        "`links` maps each town to its direct trains, as `(town, fare)` pairs. `within(links, start, trains, budget)` is meant to list the towns that can be reached from `start` on at most `trains` trains for at most `budget` in all.",
         "Give the output without running the code.",
       ],
       program: py`
-        def legs_within_budget(fares, start, goal, budget):
-            cost = {town: float("inf") for town in fares}
+        def within(links, start, trains, budget):
+            cost = {town: float("inf") for town in links}
             cost[start] = 0
-            for legs in range(1, len(fares)):
-                new = cost
-                for town in fares:
-                    for nxt, fare in fares[town]:
-                        if cost[town] + fare < new[nxt]:
-                            new[nxt] = cost[town] + fare
-                cost = new
-                if cost[goal] <= budget:
-                    return legs
-            return -1
+            for _ in range(trains):
+                for town, spent in cost.items():
+                    for nxt, fare in links[town]:
+                        cost[nxt] = min(cost[nxt], spent + fare)
+            return [town for town in cost if cost[town] <= budget]
 
 
-        fares = {"A": [("B", 4), ("D", 30)], "B": [("C", 4), ("D", 20)], "C": [("D", 4)], "D": []}
-        print(legs_within_budget(fares, "A", "D", 15))
+        links = {
+            "ayr": [("bute", 5)],
+            "bute": [("ayr", 5), ("cork", 3)],
+            "cork": [("bute", 3), ("dale", 4)],
+            "dale": [("cork", 4)],
+        }
+        print(within(links, "ayr", 1, 20))
+        print(within(links, "dale", 1, 20))
       `,
-      expected: { kind: "prints", stdout: "1\n" },
+      expected: { kind: "prints", stdout: "['ayr', 'bute', 'cork', 'dale']\n['cork', 'dale']\n" },
       explanation: [
-        "`new = cost` makes both names refer to one dictionary. In round 1, A writes 4 for B, and B's edges read that 4 straight away, then C's read 8, so one round chains three legs and D reaches 12.",
-        "The cheapest single leg to D costs 30, so the true answer needs three legs, A, B, C, D, for 12.",
+        "Line 5 reads the costs while line 7 is changing them. In the first call ayr writes 5 for bute, the same round reads that 5 and writes 8 for cork, then reads the 8 and writes 12 for dale: three trains in a round that stands for one.",
+        "The second call is right only because of the order of the towns: ayr, bute and cork have all been read before dale writes anything.",
+        "With a limit on the number of edges, every round must read the costs the round before left.",
       ],
       followUps: [
         {
-          question: "Change one line so that the program prints `3`.",
+          question:
+            "Change line 5 so that the program prints `['ayr', 'bute']` for the first call, and for the second what it printed before.",
           line: 5,
-          replacement: "new = dict(cost)",
-          expected: { kind: "prints", stdout: "3\n" },
+          replacement: "for town, spent in list(cost.items()):",
+          expected: { kind: "prints", stdout: "['ayr', 'bute']\n['cork', 'dale']\n" },
         },
       ],
     },
     {
       id: "rounds-of-fares",
       type: "trace",
-      title: "Bellman-Ford rounds under a fare budget",
+      title: "Bus legs within a fare budget",
       subskills: ["choose-algorithm"],
       prompt: [
-        "`legs_within_budget(fares, start, goal, budget)` returns the fewest bus legs that reach `goal` at a total fare within `budget`, or -1. Each round reads the fares the previous round left.",
+        "`legs_within_budget(fares, start, goal, budget)` returns the fewest bus legs that reach `goal` at a total fare within `budget`, or -1. Each turn of the loop on line 4 is one round.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:algorithm",
@@ -433,12 +439,12 @@ export default {
         },
         {
           question:
-            "In round 2 of the first call, the leg from C to D is checked. Which fare for C does it read, 8 or infinity?",
+            "When line 8 tests the leg from C to D in round 2 of the first call, what is `cost[town] + fare`?",
           answer:
-            "Infinity, from round 1. 8 was found in this round, and using it would chain three legs into round 2.",
+            "Infinity. `cost` still holds what round 1 left, where C has no fare. The fare this round found for C is in `new`, and using it here would fit three legs into round 2.",
           check: {
             kind: "value",
-            expr: 'cost["C"]',
+            expr: "cost[town] + fare",
             expected: 'float("inf")',
             at: { line: 8, when: '(town, nxt) == ("C", "D")', hit: 2 },
           },
@@ -449,7 +455,8 @@ export default {
           check: { kind: "stdout", expected: "2\n3\n-1\n" },
         },
         {
-          question: "Why can a plain Dijkstra not answer this question?",
+          question:
+            "Why can a plain Dijkstra on the fares not find the fewest legs within a budget?",
           answer:
             "Dijkstra keeps only the cheapest fare to each town, whatever the number of legs. The cheapest route to D uses three legs; the answer within 25 needs the dearer two-leg route, which Dijkstra never keeps.",
           check: { kind: "judged" },
@@ -681,7 +688,7 @@ export default {
           question:
             "Turn the counts of relax tests (line 15), heap pushes (line 17) and pops (line 10) into a time bound for V nodes and E edges.",
           answer:
-            "At most E + 1 pushes and pops, each O(log E) on a heap of at most E + 1 entries, plus O(V) to set up and O(E) relax tests. log E is at most 2 log V, so the total is O((V + E) log V), with O(V + E) space for the heap.",
+            "At most E + 1 pushes and pops, each O(log E) on a heap of at most E + 1 entries, plus O(V) to set up and O(E) relax tests. log E is at most 2 log V, so the total is O((V + E) log V).",
           check: { kind: "judged" },
         },
       ],

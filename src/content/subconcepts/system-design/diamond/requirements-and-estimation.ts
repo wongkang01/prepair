@@ -13,7 +13,7 @@ const f2: Row = ["F2", "Users can search listed books by title."];
 const f3: Row = ["F3", "Users can ask another user to swap books."];
 const out: Row = ["Out", "Postage, payment and ratings."];
 const n1: Row = ["N1", "Search answers within 300 ms for 99 percent of requests."];
-const n2: Row = ["N2", "Listing and search stay up when one server fails."];
+const n2: Row = ["N2", "Listing and search stay up when a swap service crashes."];
 const allA = [f1, f2, f3, out, n1];
 const allB = [...allA, n2];
 
@@ -209,7 +209,7 @@ export default {
         statement:
           "Write non-functional requirements that are specific to this system and carry a number.",
         opening:
-          '"The ferry company says the app must be fast and always up. Turn that into requirements."',
+          '"A ferry company says its booking app must be fast and always up. Turn that into requirements."',
         level4:
           '"Fast becomes: sailing search answers within 500 ms for 99 percent of requests. Always up becomes: search stays available when one server fails, 99.9 percent of minutes in a month. I would add one that only this system has: a seat is never sold twice, because two passengers on one seat is worse than a slow page. And I say which way the trade goes: search may show availability a few seconds old, but the booking itself must be exact. A requirement without a number cannot pick a deep dive, and one that fits every system, such as secure, tells you nothing about this one."',
         belowLevel4:
@@ -217,11 +217,11 @@ export default {
       },
       {
         id: "estimation",
-        title: "Estimates that decide",
+        title: "Estimation",
         statement:
           "Estimate only when the result would change a decision, using rough capacity numbers.",
         opening:
-          '"The operator sells about 30,000 tickets a day. What, if anything, would you estimate?"',
+          '"A ferry operator sells about 30,000 tickets a day through its booking app. What, if anything, would you estimate?"',
         level4:
           '"Bookings are 30,000 over about 100,000 seconds, so roughly 0.3 writes a second, and even ten times that at a summer peak is 3 a second. One relational database takes that with ease, so the write rate decides nothing, and I say that in one sentence. If each booking follows about 20 searches, reads are 6 a second on average, still small. Storage is about 11 GB a year at a kilobyte a booking. So I would not shard and would not cache for load. I would estimate again only if a requirement put a sharp peak on the table, such as a whole season going on sale at once."',
         belowLevel4:
@@ -229,10 +229,10 @@ export default {
       },
       {
         id: "entities-and-api",
-        title: "Entities, then API",
+        title: "Entities and the API",
         statement: "List the core entities, then derive the API from the functional requirements.",
         opening:
-          '"List the core entities of the ferry app, then give me the API for its requirements."',
+          '"List the core entities of a ferry booking app, then give me an endpoint for each of its functional requirements."',
         level4:
           '"Port, sailing, booking and passenger, with the user taken from the token. Search is GET /sailings with from, to and date in the query string. Booking is POST /bookings with the sailing and the passengers in the body and an idempotency key, returning 201. My bookings is GET /bookings, with the user from the token, and cancelling is PATCH /bookings/{id} to status cancelled. Each endpoint traces to one requirement, and no requirement is left without one. I list entities first because the API\'s nouns come from them, and I keep columns out of the list until the design needs them."',
         belowLevel4:
@@ -240,12 +240,13 @@ export default {
       },
       {
         id: "high-level-design",
-        title: "Design per endpoint",
+        title: "High-level design",
         statement:
           "Describe a design, as a list of components and the calls between them, that serves each endpoint in turn.",
-        opening: '"Walk me through your design for booking a seat on a sailing."',
+        opening:
+          '"In a ferry booking app, walk me through your design for booking a seat on a sailing."',
         level4:
-          '"The client sends POST /bookings to a load balancer, which passes it to one of two booking service instances, two because search must stay up when a server fails. The service starts a transaction: it checks that the sailing has a free seat, inserts the booking, lowers the free count and commits, so two passengers cannot take the last seat. It calls the payment provider with a timeout and the idempotency key, then returns 201. Search is a separate path: GET /sailings reads sailings by route and date through an index. I draw one endpoint at a time and add a part only when an endpoint needs it, so my first design is a balancer, one service tier and one database. Starting with queues and caches would leave me unable to say what each one is for."',
+          '"The client sends POST /bookings to a load balancer, which passes it to one of two booking service instances, two because booking must stay up when a server fails. The service starts a transaction: it checks that the sailing has a free seat, inserts the booking, lowers the free count and commits, so two passengers cannot take the last seat. It calls the payment provider with a timeout and the idempotency key, then returns 201. Search is a separate path: GET /sailings reads sailings by route and date through an index. I draw one endpoint at a time and add a part only when an endpoint needs it, so my first design is a balancer, one service tier and one database with a standby. Starting with queues and caches would leave me unable to say what each one is for."',
         belowLevel4:
           "The player draws every box at once, or cannot say which components a given request passes through.",
       },
@@ -253,11 +254,18 @@ export default {
         id: "deep-dives",
         title: "Deep dives and the clock",
         statement: "Pick deep dives from the non-functional requirements and manage the clock.",
-        opening: '"We have 12 minutes left. Where do you go deeper?"',
+        opening:
+          '"Your ferry booking design is drawn and we have 12 minutes left. Where do you go deeper, how long do you give each topic, and why those?"',
         level4:
           '"I go back to the non-functional requirements and take the two that are hardest to meet. Never selling a seat twice comes first: I show the transaction or a conditional update, and what happens when two requests race for the last seat. Then search within 500 ms at the summer peak, where an index on route and date is the first answer, before any cache. About seven minutes on the first, four on the second, and one to sum up. I would not spend the time on microservices or a message bus, because no requirement asks for them, and I would ask whether you would rather I took a different one."',
         belowLevel4:
           "The player talks about a favourite technology, or runs out of time before any deep dive.",
+        followUps: [
+          {
+            when: "The player names a technology, such as a cache or a message bus, and no requirement.",
+            ask: '"Suppose you spend those minutes on that. Which requirement does it help you meet?"',
+          },
+        ],
       },
     ],
   },
@@ -266,11 +274,11 @@ export default {
     {
       id: "trim-the-list",
       type: "predict",
-      title: "Eight features for a running club",
+      title: "A wish list for a running club's app",
       subskills: ["functional"],
       prompt: [
-        "The interviewer says: design a system like an app for a running club. The core is organisers posting group runs and members finding and joining them.",
-        "For each item, say whether it belongs in the top three functional requirements, is out of scope, or is not a functional requirement at all. Write each top-three item as a users-can statement.",
+        "The interviewer says: design a system like an app for a running club. You ask what goes wrong today, and hear that runs are arranged in a chat group. Details scroll out of sight, and whoever leads a run never knows how many people will turn up.",
+        "For each item, say whether it belongs in the top three functional requirements, is out of scope, or is not a functional requirement at all. Write each top-three item as a users-can statement. For each of the others, give the reason it is not in the top three.",
       ],
       table: {
         promptLabel: "Item",
@@ -279,69 +287,70 @@ export default {
             id: "verdict",
             label: "Verdict",
             marking: "choice",
-            options: ["Top three", "Out of scope", "Not a functional requirement"],
+            options: ["Top three", "Out of scope", "Not functional"],
           },
           { id: "why", label: "Statement or reason", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Organisers post a run with a meeting point, a start time and a pace.",
-            cells: {
-              verdict: "Top three",
-              why: "Organisers can post a run with a place, a time and a pace. Without it there is nothing to join.",
-            },
-          },
-          {
-            prompt: "Members browse the runs coming up.",
-            cells: {
-              verdict: "Top three",
-              why: "Members can see upcoming runs. Finding a run is half of the core the interviewer named.",
-            },
-          },
-          {
-            prompt: "Members join a run.",
-            cells: {
-              verdict: "Top three",
-              why: "Members can join a run. It is the other half of the core.",
-            },
-          },
-          {
-            prompt: "Members record their route with GPS during the run.",
+            prompt: "Chat with the others going on the same run",
             cells: {
               verdict: "Out of scope",
-              why: "A different product with a stream of positions. Name it and leave it.",
+              why: "The club has a chat group already, and chatting is not what goes wrong.",
             },
           },
           {
-            prompt: "Members chat with the others who joined the same run.",
+            prompt: "Post a run with its meeting point, start time and pace",
+            cells: {
+              verdict: "Top three",
+              why: "Members can post a run with its meeting point, start time and pace.",
+            },
+          },
+          {
+            prompt: "A posted run shows on every member's phone within 10 seconds",
+            cells: {
+              verdict: "Not functional",
+              why: "It says how quickly the app works, not what a user can do.",
+            },
+          },
+          {
+            prompt: "Say whether you are coming to a run, and see who else is",
+            cells: {
+              verdict: "Top three",
+              why: "Members can say that they are coming to a run, and see who else is.",
+            },
+          },
+          {
+            prompt: "Record your route by GPS during a run",
             cells: {
               verdict: "Out of scope",
-              why: "Useful, but live messaging is a design of its own and the core works without it.",
+              why: "Runs can be arranged without it.",
             },
           },
           {
-            prompt: "A weekly leaderboard of distance run.",
+            prompt: "A `runs` table with a column for the meeting point",
+            cells: {
+              verdict: "Not functional",
+              why: "It is a design choice. It comes later, once a requirement needs it.",
+            },
+          },
+          {
+            prompt: "See the runs coming up",
+            cells: { verdict: "Top three", why: "Members can see the runs coming up." },
+          },
+          {
+            prompt: "See a weekly table of who ran furthest",
             cells: {
               verdict: "Out of scope",
-              why: "It needs distance data the core never collects.",
-            },
-          },
-          {
-            prompt: "Runs are stored in a relational database.",
-            cells: {
-              verdict: "Not a functional requirement",
-              why: "It is a design choice. It belongs in the high-level design, where a requirement can justify it.",
-            },
-          },
-          {
-            prompt: "The app is fast and scalable.",
-            cells: {
-              verdict: "Not a functional requirement",
-              why: "It is a quality, not something users do. It becomes a non-functional requirement once it has a number.",
+              why: "It does not help anyone arrange a run.",
             },
           },
         ],
       },
+      markingNotes: [
+        "The two things that go wrong today choose the top three: a run has to be posted where it can be found again, and its leader has to know who is coming.",
+        "Any reason that ties an out-of-scope item to those two problems is right.",
+      ],
     },
     {
       id: "make-it-measurable",
@@ -350,13 +359,13 @@ export default {
       subskills: ["non-functional"],
       prompt: [
         "A courier company wants a parcel-tracking service. Drivers scan each parcel at every stop, and senders and recipients look a parcel up by its tracking number. On a busy day 2,000,000 parcels are on the move and each is scanned 5 times. Use 100,000 seconds for a day, and assume the busiest hour runs at five times the day's average rate.",
-        "For each word the company used, write a requirement with a number that fits this system, and say what it will decide in the design.",
+        "For each word the company used, write a requirement that fits this system and can be checked, with a number wherever one makes sense. Then name one thing it will decide in the design.",
       ],
       table: {
         promptLabel: "The company said",
         columns: [
           { id: "requirement", label: "Requirement", marking: "judged" },
-          { id: "decides", label: "What it decides", marking: "judged" },
+          { id: "decides", label: "One thing it decides", marking: "judged" },
         ],
         rows: [
           {
@@ -412,13 +421,14 @@ export default {
             cells: {
               requirement:
                 "Lookups keep working when one server fails, for 99.9 percent of minutes in a month.",
-              decides: "At least two stateless instances behind a load balancer.",
+              decides:
+                "No machine may be the only one of its kind: at least two instances behind a load balancer.",
             },
           },
         ],
       },
       markingNotes: [
-        "Any number that suits parcel tracking passes, and What it decides is marked against the player's number. Only the scans row has one right figure: 100 a second on average and 500 in the busiest hour.",
+        "Any number that suits parcel tracking is right, and what it decides follows from your number. Only the number of scans has one right figure: 100 a second on average, and 500 in the busiest hour.",
       ],
     },
     {
@@ -427,102 +437,103 @@ export default {
       title: "From daily users to requests a second",
       subskills: ["estimation"],
       prompt: [
-        "A recipe-sharing site has 20,000,000 daily users. Each user views 10 recipes a day, and one user in 50 posts a recipe each day. A view is one simple read, and a post is one write. A recipe's text and details take 5 KB; photos are stored elsewhere and do not count.",
+        "A recipe-sharing site has 24,000,000 daily users. Each user views 10 recipes a day, and one user in 60 posts a recipe each day. A view is one simple read, and a post is one write. A recipe's text and details take 5 KB; photos are stored elsewhere and do not count.",
         "Use 100,000 seconds for a day and 1,000,000 KB for a GB. The busiest hour runs at three times the day's average rate. One database server handles about 5,000 simple reads and 1,000 writes a second, and has 4,000 GB of disk.",
-        "Work through the estimate one step at a time, then say whether each result changes the design.",
+        "Work through the estimate one step at a time, and say how you got each answer: the calculation for a number, and the two figures you compared for a yes or no.",
       ],
       table: {
         promptLabel: "Step",
         columns: [
           { id: "result", label: "Result", marking: "exact" },
-          { id: "meaning", label: "What it means", marking: "judged" },
+          { id: "how", label: "How you got it", marking: "judged" },
         ],
         rows: [
           {
             prompt: "Recipe views a day",
-            cells: { result: "200,000,000", meaning: "Users times views per user." },
-            calc: { result: "20_000_000 * 10" },
+            cells: { result: "240,000,000", how: "24,000,000 users times 10 views." },
+            calc: { result: "24_000_000 * 10" },
           },
           {
             prompt: "Views a second, on average",
-            cells: { result: "2,000", meaning: "The daily total over about 100,000 seconds." },
-            calc: { result: "20_000_000 * 10 / 100_000" },
+            cells: { result: "2,400", how: "The day's views over 100,000 seconds." },
+            calc: { result: "24_000_000 * 10 / 100_000" },
           },
           {
             prompt: "Views a second in the busiest hour",
-            cells: { result: "6,000", meaning: "Three times the average." },
-            calc: { result: "20_000_000 * 10 / 100_000 * 3" },
+            cells: { result: "7,200", how: "Three times the average." },
+            calc: { result: "24_000_000 * 10 / 100_000 * 3" },
           },
           {
             prompt: "Recipes posted a day",
-            cells: { result: "400,000", meaning: "One user in 50." },
-            calc: { result: "20_000_000 / 50" },
+            cells: { result: "400,000", how: "24,000,000 users over 60." },
+            calc: { result: "24_000_000 / 60" },
           },
           {
             prompt: "Recipe writes a second, on average",
-            cells: { result: "4", meaning: "Tiny next to the reads." },
-            calc: { result: "20_000_000 / 50 / 100_000" },
+            cells: { result: "4", how: "The day's recipes over 100,000 seconds." },
+            calc: { result: "24_000_000 / 60 / 100_000" },
           },
           {
             prompt: "New recipe text in a year, in GB",
-            cells: { result: "730", meaning: "400,000 recipes a day at 5 KB, for 365 days." },
-            calc: {
-              result: "20_000_000 / 50 * 5 * 365 / 1_000_000",
-              meaning: "20_000_000 / 50",
-            },
+            cells: { result: "730", how: "The day's recipes at 5 KB each, for 365 days." },
+            calc: { result: "24_000_000 / 60 * 5 * 365 / 1_000_000" },
           },
           {
             prompt: "Views for each recipe posted",
-            cells: {
-              result: "500",
-              meaning: "A read-heavy site: reads are the side to design for.",
-            },
-            accept: { result: ["500:1", "500 to 1"] },
-            calc: { result: "200_000_000 / 400_000" },
+            cells: { result: "600", how: "The day's views over the day's recipes." },
+            accept: { result: ["600:1", "600 to 1"] },
+            calc: { result: "240_000_000 / 400_000" },
           },
           {
             prompt: "Does the write rate change the design? Answer yes or no.",
             cells: {
               result: "No",
-              meaning:
-                "4 writes a second is 0.4 percent of what one server takes. Say so in one sentence and move on.",
+              how: "4 writes a second, against the 1,000 that one server takes.",
             },
-            calc: { meaning: ["20_000_000 / 50 / 100_000", "4 / 1_000 * 100"] },
+            calc: { how: "24_000_000 / 60 / 100_000" },
           },
           {
             prompt: "Does the read rate change the design? Answer yes or no.",
             cells: {
               result: "Yes",
-              meaning:
-                "6,000 reads a second at peak is 1,000 more than one server handles, so reads need help. Which help is a deep dive.",
+              how: "7,200 reads a second at the peak, against the 5,000 that one server takes.",
             },
-            calc: { meaning: ["20_000_000 * 10 / 100_000 * 3", "6_000 - 5_000"] },
+            calc: { how: "24_000_000 * 10 / 100_000 * 3" },
           },
           {
             prompt: "Does storage change the design? Answer yes or no.",
             cells: {
               result: "No",
-              meaning: "730 GB a year fills 4,000 GB in more than 5 years.",
+              how: "730 GB a year, against a disk of 4,000 GB, which lasts more than 5 years.",
             },
-            calc: { meaning: ["20_000_000 / 50 * 5 * 365 / 1_000_000", "4_000 // 730"] },
+            calc: { how: ["24_000_000 / 60 * 5 * 365 / 1_000_000", "4_000 // 730"] },
           },
         ],
       },
+      markingNotes: [
+        "With so many views for each recipe posted, the reads are the side to design for. How to help them is a deep dive.",
+        "In an interview, the write rate and the storage deserve one sentence each, because neither changes anything.",
+      ],
     },
     {
       id: "request-paths",
       type: "trace",
-      title: "Seven calls across a noticeboard design",
+      title: "Eight calls across a noticeboard design",
       subskills: ["high-level-design", "entities-and-api"],
       prompt: [
-        "A community noticeboard has this first design. The client calls a load balancer, which sends each request to one of two instances of the notice service. The service checks the caller's token itself, and every endpoint needs a token. It reads and writes one relational database with two tables: `notices` (id, author, area, title, body, created_at), indexed on (area, created_at), and `replies` (id, notice_id, author, body, created_at), indexed on (notice_id, created_at). Only a notice's author may delete it.",
-        "Notice 88 exists and was posted by member 4. Each call carries a valid token for member 4 unless the row says otherwise.",
-        "For each call give the path it takes, the work the database does, and the status code.",
+        "A community noticeboard has this first design. The client calls a load balancer, which sends each request to one of two instances of the notice service. It picks only instances that pass their health checks. The service checks the caller's token first, because every endpoint needs one, and then checks the body, where every field is required. After that it reads and writes one relational database with two tables: `notices` (id, author, area, title, body, created_at), indexed on (area, created_at), and `replies` (id, notice_id, author, body, created_at), indexed on (notice_id, created_at). Only a notice's author may delete it.",
+        "Notice 88 exists and was posted by member 4. Both instances are healthy, and each call carries a valid token for member 4, unless the row says otherwise.",
+        "For each call, give the furthest part of the design it reaches, the work the database does, and the status code.",
       ],
       table: {
         promptLabel: "Call",
         columns: [
-          { id: "path", label: "Path", marking: "judged" },
+          {
+            id: "reaches",
+            label: "Furthest part reached",
+            marking: "choice",
+            options: ["Load balancer", "Notice service", "Database"],
+          },
           { id: "database", label: "Database work", marking: "judged" },
           { id: "status", label: "Status", marking: "exact" },
         ],
@@ -530,63 +541,63 @@ export default {
           {
             prompt: "`POST /notices` with an area, a title and a body",
             cells: {
-              path: "Client, load balancer, one notice instance, database, and back the same way.",
-              database: "One insert into `notices`, which also adds an entry to its index.",
+              reaches: "Database",
+              database: "One insert into `notices`.",
               status: "201",
             },
           },
           {
             prompt: "`GET /notices?area=riverside`",
             cells: {
-              path: "Client, load balancer, either instance, database, and back.",
-              database:
-                "A range read on the (area, created_at) index, newest first, stopping after one page.",
+              reaches: "Database",
+              database: "A range read on the (area, created_at) index.",
               status: "200",
             },
           },
           {
+            prompt: "`POST /notices` with an area and a body but no title",
+            cells: { reaches: "Notice service", database: "None.", status: "400" },
+            accept: { status: ["422"] },
+          },
+          {
             prompt: "`GET /notices/88`",
             cells: {
-              path: "Client, load balancer, either instance, database, and back.",
+              reaches: "Database",
               database: "One read by primary key.",
               status: "200",
             },
           },
           {
+            prompt: "`GET /notices/88` with no token",
+            cells: { reaches: "Notice service", database: "None.", status: "401" },
+          },
+          {
             prompt: "`POST /notices/88/replies` with a body",
             cells: {
-              path: "Client, load balancer, either instance, database, and back.",
-              database: "A read to check notice 88 exists, then one insert into `replies`.",
+              reaches: "Database",
+              database: "A check that notice 88 exists, then one insert into `replies`.",
               status: "201",
-            },
-          },
-          {
-            prompt: "`GET /notices/88/replies`",
-            cells: {
-              path: "Client, load balancer, either instance, database, and back.",
-              database: "A range read on the (notice_id, created_at) index.",
-              status: "200",
-            },
-          },
-          {
-            prompt: "`GET /notices/88` with no token",
-            cells: {
-              path: "Client, load balancer, an instance, which refuses it. The database is never reached.",
-              database: "None.",
-              status: "401",
             },
           },
           {
             prompt: "`DELETE /notices/88` with a valid token for member 9",
             cells: {
-              path: "Client, load balancer, an instance, database, and back.",
-              database:
-                "A read of notice 88 to learn its author. Member 9 is not the author, so nothing is deleted.",
+              reaches: "Database",
+              database: "A read of notice 88, to learn its author. Nothing is deleted.",
               status: "403",
             },
           },
+          {
+            prompt: "`GET /notices/88` while both instances fail their health checks",
+            cells: { reaches: "Load balancer", database: "None.", status: "503" },
+            accept: { status: ["502"] },
+          },
         ],
       },
+      markingNotes: [
+        "For a reply, a foreign key on `notice_id` can make the check for notice 88, in place of a separate read.",
+        "When no instance is healthy the load balancer answers by itself, usually with 503.",
+      ],
     },
     {
       id: "unserved-requirement",
@@ -595,7 +606,7 @@ export default {
       subskills: ["high-level-design", "functional", "non-functional"],
       prompt: [
         "Each row gives a short requirement list and a first diagram.",
-        "Say which requirement the diagram cannot serve, if any, why, and the smallest change that serves it.",
+        "Say which requirement the diagram cannot serve, and why. Where it serves them all, say how. Then give the smallest change that would serve the one it misses, or write none.",
       ],
       table: {
         promptLabel: "Requirements and diagram",
@@ -642,12 +653,11 @@ export default {
           },
           {
             prompt:
-              "A photo club gallery. R1: members can list a member's albums. R2: the gallery stays up when one server fails. R3: members can add a caption to a photo. Diagram: client, one gallery server, database.",
+              "A photo club gallery. R1: members can list a member's albums. R2: the gallery stays up when one server fails. R3: members can add a caption to a photo. Diagram: client, one gallery server, and a database with a standby that takes over if it fails.",
             cells: {
               missed: "R2",
-              why: "One server is a single point of failure.",
-              change:
-                "A second instance behind a load balancer, with nothing kept in either instance's memory.",
+              why: "There is one gallery server, and when it fails nothing answers.",
+              change: "A second gallery server, with a load balancer in front of the two.",
             },
           },
           {
@@ -656,7 +666,7 @@ export default {
             cells: {
               missed: "None",
               why: "Every requirement has a path. The team totals are one grouped query on `expenses`.",
-              change: "Nothing. Adding parts here would be parts no requirement asks for.",
+              change: "None.",
             },
           },
         ],
@@ -665,11 +675,11 @@ export default {
     {
       id: "unjustified-parts",
       type: "predict",
-      title: "Parts no requirement asks for",
+      title: "Eight parts of a squash club's app",
       subskills: ["high-level-design", "deep-dives"],
       prompt: [
-        "A squash club's booking app has these requirements. R1: members can renew their membership online. R2: members can book a court for a slot. R3: staff can see today's bookings. N1: a court slot is never booked twice. N2: the app stays up when one server fails. The club has 3,000 members and takes about 2,000 bookings a week.",
-        "The proposed first diagram has the parts below. A cache keeps copies of recent reads in memory. A shard is one of several databases that each hold part of the data. A queue holds work to be done later. A CDN serves files from servers near the user.",
+        "A squash club's booking app has these requirements. R1: members can renew their membership online. R2: members can book a court for a slot, and learn at once whether they have it. R3: staff can see today's bookings. R4: a member gets a text message about each booking, even if the text-message company is down for an hour. N1: a court slot is never booked twice. N2: the app stays up when one server fails. The club has 3,000 members and takes about 2,000 bookings a week.",
+        "The proposed first diagram has the parts below. A cache keeps copies of recent reads in memory. A shard is one of several databases that each hold part of the data. A queue holds work to be done later. A standby is a copy of the database that can take over from it.",
         "For each part, say whether a requirement justifies it, and which one or why not.",
       ],
       table: {
@@ -689,49 +699,61 @@ export default {
             cells: { verdict: "Justified", reason: "N2: one server must be able to fail." },
           },
           {
-            prompt: "One relational database with a unique constraint on (court, slot)",
+            prompt: "A queue between the club service and the database",
             cells: {
-              verdict: "Justified",
-              reason: "R2 and N1: the constraint refuses a second booking of the same slot.",
+              verdict: "Not justified",
+              reason: "A member must learn at once whether they have the court, as R2 says.",
             },
           },
           {
-            prompt: "A call to a payment provider",
-            cells: { verdict: "Justified", reason: "R1: renewing online means taking payment." },
+            prompt: "One relational database with a unique constraint on (court, slot)",
+            cells: {
+              verdict: "Justified",
+              reason: "N1: the constraint refuses a second booking of the same slot.",
+            },
           },
           {
             prompt: "A cache in front of the database",
             cells: {
               verdict: "Not justified",
-              reason:
-                "A few thousand bookings a week is a light load for one database, and no requirement mentions read speed.",
+              reason: "No requirement mentions read speed, and the load is light for one database.",
+            },
+          },
+          {
+            prompt: "A queue between the club service and the text-message company",
+            cells: {
+              verdict: "Justified",
+              reason: "R4: a message waits in it, and is tried again once the company is back.",
+            },
+          },
+          {
+            prompt: "A call to a payment provider",
+            cells: {
+              verdict: "Justified",
+              reason: "R1: renewing online means taking a payment.",
             },
           },
           {
             prompt: "Four database shards split by member",
             cells: {
               verdict: "Not justified",
-              reason:
-                "3,000 members' data fits on one machine many times over. Splitting would also put the bookings for one court on different shards, which makes N1 harder to keep.",
+              reason: "The data of 3,000 members fits on one machine.",
             },
           },
           {
-            prompt: "A queue between the club service and the database",
+            prompt: "A standby for the database",
             cells: {
-              verdict: "Not justified",
-              reason:
-                "Nothing is slow or bursty, and a member booking a court wants the answer now, not later.",
-            },
-          },
-          {
-            prompt: "A CDN for the club's pages",
-            cells: {
-              verdict: "Not justified",
-              reason: "No requirement mentions members far away or heavy traffic to static files.",
+              verdict: "Justified",
+              reason: "N2: the database server can be the one that fails.",
             },
           },
         ],
       },
+      markingNotes: [
+        "The two queues show that no kind of part is right or wrong by itself. It depends on whether the work can wait.",
+        "The light load is also a good reason against the queue in front of the database.",
+        "Shards split by member would put the bookings for one court on different machines, which makes N1 harder to keep.",
+      ],
     },
     {
       id: "clock",
@@ -740,7 +762,7 @@ export default {
       subskills: ["deep-dives"],
       prompt: [
         "The interview lasts 45 minutes. The first 5 go on introductions and the last 5 on your questions, so 35 are yours.",
-        "Each plan gives the minutes it spends on each step before the deep dives. Give the minutes left for deep dives and say what goes wrong, if anything.",
+        "Each plan gives the minutes it spends on each step before the deep dives. Give the minutes left for deep dives, and say what goes wrong, or nothing.",
       ],
       table: {
         promptLabel: "Plan",
@@ -752,7 +774,7 @@ export default {
           {
             prompt:
               "Requirements 5, core entities 2, API 5, high-level design 10, with one estimate inside the requirements.",
-            cells: { left: "13", verdict: "Nothing: room for two deep dives." },
+            cells: { left: "13", verdict: "Nothing." },
             calc: { left: "35 - (5 + 2 + 5 + 10)" },
           },
           {
@@ -760,7 +782,7 @@ export default {
             cells: {
               left: "0",
               verdict:
-                "No deep dive at all. Eight minutes of arithmetic that changed nothing ate the time the requirements were meant to earn.",
+                "There is no time for a deep dive, because the requirements and the estimates took too long.",
             },
             calc: { left: "35 - (10 + 8 + 2 + 5 + 10)" },
           },
@@ -769,8 +791,7 @@ export default {
               "Requirements 4, core entities 1, API 3, high-level design 22, drawing caches, queues and shards from the start.",
             cells: {
               left: "5",
-              verdict:
-                "The design ate the time, and the parts it added are ones no requirement asked for. A design built per endpoint takes about ten.",
+              verdict: "The design took most of the time, on parts that no requirement asked for.",
             },
             calc: { left: "35 - (4 + 1 + 3 + 22)" },
           },
@@ -778,7 +799,7 @@ export default {
             prompt: "Requirements 5, estimation 2, core entities 2, API 4, high-level design 8.",
             cells: {
               left: "14",
-              verdict: "Nothing: a short estimate is fine when it decides something.",
+              verdict: "Nothing.",
             },
             calc: { left: "35 - (5 + 2 + 2 + 4 + 8)" },
           },
@@ -793,6 +814,10 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "13 or 14 minutes is room for two deep dives.",
+        "A short estimate costs little when it decides something. A design built one endpoint at a time takes about ten minutes.",
+      ],
     },
     {
       id: "pick-deep-dives",
@@ -863,102 +888,83 @@ export default {
         "high-level-design",
       ],
       prompt: [
-        "Design a system like a poll app for teams at work. Anyone on a team can create a poll with up to ten options and share it in the team's chat. Team members vote and see the results. A company has up to 5,000 staff, and a busy poll gets a few hundred votes in an hour.",
-        "Write the requirements, any estimate worth making, the core entities, the API, and the components of a first design, with the calls behind a vote.",
+        "Design a system like a poll app for teams at work. Anyone on a team can create a poll with up to ten options. The people on the team vote and can see the results, often while they sit in the same meeting. A company has up to 5,000 staff, and a busy poll gets a few hundred votes in an hour.",
+        "Write the requirements, any estimate worth making, the core entities, the API, and the components of a first design with the calls behind a vote.",
       ],
       answer: {
         promptLabel: "Part",
-        columns: [
-          { id: "answer", label: "Answer", marking: "judged" },
-          { id: "why", label: "Why", marking: "judged" },
-        ],
+        columns: [{ id: "answer", label: "Answer", marking: "judged" }],
         rows: [
           {
-            prompt: "Functional requirement 1",
-            cells: {
-              answer: "Users can create a poll with a question and up to ten options.",
-              why: "Without it there is nothing to vote on.",
-            },
+            prompt: "Functional requirement 1, as a users-can statement",
+            cells: { answer: "Users can create a poll with a question and up to ten options." },
           },
           {
-            prompt: "Functional requirement 2",
-            cells: { answer: "Users can vote on a poll.", why: "The point of the product." },
+            prompt: "Functional requirement 2, as a users-can statement",
+            cells: { answer: "Users can vote on a poll." },
           },
           {
-            prompt: "Functional requirement 3",
-            cells: {
-              answer: "Users can see a poll's results.",
-              why: "Voting without results is half a product.",
-            },
+            prompt: "Functional requirement 3, as a users-can statement",
+            cells: { answer: "Users can see a poll's results." },
           },
           {
-            prompt: "Out of scope",
+            prompt: "Two or more things you leave out of scope",
+            cells: { answer: "Comments on a poll, and exporting its results." },
+          },
+          {
+            prompt: "A non-functional requirement with a number, and why this app needs it",
             cells: {
               answer:
-                "Polls open outside the company, comments, scheduled polls, exporting results.",
-              why: "Named so the interviewer can object; none is in the core.",
+                "Each person has at most one vote in a poll, even when the client retries, because a double vote changes the result.",
             },
           },
           {
-            prompt: "Non-functional requirement 1",
-            cells: {
-              answer: "A person's vote counts at most once per poll, even when the client retries.",
-              why: "Specific to a poll: a double vote changes the result.",
-            },
-          },
-          {
-            prompt: "Non-functional requirement 2",
-            cells: {
-              answer: "A vote shows in the results within 2 seconds of being cast.",
-              why: "Teams watch results come in during a meeting, but seconds are fine.",
-            },
-          },
-          {
-            prompt: "Estimate",
-            cells: {
-              answer: "One sentence: a few hundred votes an hour is well under one a second.",
-              why: "It shows one database is plenty, and nothing more needs working out.",
-            },
-          },
-          {
-            prompt: "Core entities",
-            cells: {
-              answer: "Poll, option, vote, and the user, who comes from the token.",
-              why: "The nouns in the functional requirements.",
-            },
-          },
-          {
-            prompt: "API",
+            prompt: "A second non-functional requirement with a number, and why this app needs it",
             cells: {
               answer:
-                "`POST /polls`, 201. `PUT /polls/{pollId}/votes/me` with the option in the body, 200. `GET /polls/{pollId}/results`, 200.",
-              why: "One endpoint per functional requirement. The `PUT` names the caller's one vote, so a retry changes nothing.",
+                "A vote shows in the results within 2 seconds, because a team watches them come in during a meeting.",
             },
           },
           {
-            prompt: "Components",
+            prompt: "An estimate, and what it decides",
             cells: {
               answer:
-                "Client, one poll service, one relational database with `polls`, `options` and `votes`, where `votes` has a unique key on (poll, user).",
-              why: "Each endpoint needs only these. The unique key enforces one vote per person.",
+                "A few hundred votes an hour is well under one a second, so one database is plenty.",
             },
           },
           {
-            prompt: "Calls behind a vote",
+            prompt: "The core entities",
+            cells: { answer: "Poll, option, vote and user." },
+          },
+          {
+            prompt: "The API: method, path and success status of one endpoint per requirement",
             cells: {
               answer:
-                "1. The client sends the `PUT` to the poll service. 2. The service takes the user from the token and checks they belong to the poll's team. 3. It inserts or replaces the vote row for (poll, user). 4. It returns 200. Results are a count of votes per option for the poll.",
-              why: "Walks the endpoint across every component it touches.",
+                "`POST /polls`, 201. `PUT /polls/{pollId}/votes/me`, 200. `GET /polls/{pollId}/results`, 200.",
+            },
+          },
+          {
+            prompt:
+              "The components of a first design, and what in it keeps your first non-functional requirement",
+            cells: {
+              answer:
+                "A client, one poll service and one relational database. A unique key on (poll, user) in the votes table keeps one vote per person.",
+            },
+          },
+          {
+            prompt: "The calls behind a vote, as numbered steps",
+            cells: {
+              answer:
+                "1. The client sends the vote to the poll service. 2. The service takes the user from the token and checks that they are on the poll's team. 3. It inserts or replaces that user's row for the poll in the database. 4. It answers 200.",
             },
           },
         ],
       },
       markingNotes: [
-        "The three functional requirements may come in any order, and so may the two non-functional ones. Any delay up to about 10 seconds is accepted.",
-        "`POST /polls/{pollId}/votes` is accepted when the player says that a unique key on (poll, user) makes a repeat fail safely and what the repeat returns.",
-        "A cache, a queue, a WebSocket or shards in the first design are marked down unless the player ties each one to a stated requirement.",
-        "More than three functional requirements, or quality words without numbers, do not pass subskills 1 and 2.",
-        "A page of arithmetic about vote rates does not pass subskill 3: the estimate is worth one sentence here.",
+        "The three functional requirements may come in any order, and so may the two non-functional ones. The components then answer for whichever non-functional one you put first. Any delay up to about 10 seconds suits a meeting.",
+        "`POST /polls/{pollId}/votes` with 201 is also right.",
+        "A cache, a queue, a WebSocket or shards belong in this design only if you tie each one to a requirement you wrote.",
+        "One sentence is enough for the estimate. A page of arithmetic about vote rates decides nothing more.",
       ],
     },
     {
@@ -968,26 +974,22 @@ export default {
       subskills: ["entities-and-api"],
       prompt: [
         "A neighbourhood tool library has three functional requirements. F1: members can list a tool they will lend. F2: members can browse available tools by category. F3: members can ask to borrow a tool for a range of dates, and the owner accepts or declines.",
-        "The calling member comes from the token. List the core entities, then write one endpoint per need, and say which requirement each serves.",
+        "The calling member comes from the token. List the core entities, then write an endpoint for each need, with its method, its path and its success status, and say which requirement it serves. Where no requirement asks for an endpoint, write none.",
       ],
       answer: {
         promptLabel: "Need",
         columns: [
           { id: "answer", label: "Answer", marking: "judged" },
-          { id: "serves", label: "Serves", marking: "judged" },
+          { id: "serves", label: "Requirement served", marking: "judged" },
         ],
         rows: [
           {
             prompt: "Core entities",
-            cells: {
-              answer: "Member, tool, and borrow request with its dates and status.",
-              serves:
-                "The nouns in F1 to F3. Category is a field of a tool unless categories carry their own data.",
-            },
+            cells: { answer: "Member, tool and borrow request.", serves: "F1, F2 and F3" },
           },
           {
             prompt: "List a tool",
-            cells: { answer: "`POST /tools`, 201, with the owner from the token.", serves: "F1" },
+            cells: { answer: "`POST /tools`, 201.", serves: "F1" },
           },
           {
             prompt: "Browse by category",
@@ -995,33 +997,26 @@ export default {
           },
           {
             prompt: "Ask to borrow",
-            cells: {
-              answer: "`POST /borrow-requests` with the tool and the dates in the body, 201.",
-              serves: "F3",
-            },
+            cells: { answer: "`POST /borrow-requests`, 201.", serves: "F3" },
           },
           {
             prompt: "Accept or decline",
             cells: {
-              answer:
-                '`PATCH /borrow-requests/{requestId}` with `{"status": "accepted"}` or `"declined"`, 200. 403 when the caller does not own the tool; 409 when the dates clash with an accepted request.',
+              answer: "`PATCH /borrow-requests/{requestId}` with the new status in the body, 200.",
               serves: "F3",
             },
           },
           {
-            prompt: "Sign-up, ratings, messages",
-            cells: {
-              answer: "No endpoint.",
-              serves:
-                "No requirement asks for them, and identity arrives in the token from outside this API.",
-            },
+            prompt: "Rate a member",
+            cells: { answer: "None.", serves: "None" },
           },
         ],
       },
       markingNotes: [
-        "`POST /tools/{toolId}/borrow-requests` is accepted for asking to borrow.",
-        "Endpoints named after verbs, such as `POST /acceptRequest`, fail the row.",
-        "An endpoint with no requirement behind it, such as `GET /members/{id}/ratings`, is marked down for subskill 4.",
+        "`POST /tools/{toolId}/borrow-requests` is also right for asking to borrow, and 204 for accepting or declining.",
+        "An endpoint named after a verb, such as `POST /acceptRequest`, hides the thing it changes.",
+        "Category is a field of a tool, unless categories carry data of their own.",
+        "The full API would also refuse a member who does not own the tool, with 403, and dates that clash with an accepted request, with 409.",
       ],
     },
   ],
@@ -1185,11 +1180,11 @@ export default {
         steps: [
           { caption: "The book-swap design from preset A.", views: [swapApp(allA, dbA(), null)] },
           {
-            caption: "A new non-functional requirement: survive one server failing.",
+            caption: "A new non-functional requirement: survive a crash of the service.",
             ask: {
               kind: "value",
               prompt: "Which part of the diagram does N2 rule out?",
-              answer: "A single swap service, which is a single point of failure.",
+              answer: "A single swap service: if it crashes, nothing answers.",
             },
             views: [swapApp(allB, dbA(), null, [5])],
           },
@@ -1266,52 +1261,26 @@ export default {
         id: "bike-hire-requirements",
         subskill: "functional",
         question:
-          "An interviewer asks for the requirements of a bike-hire app. Which answer is best?",
+          "An interviewer asks what a bike-hire app should do. Which answer gives the best three functional requirements?",
         options: [
           {
             correct: false,
-            text: "Twelve features, from ride history to referral codes, so that nothing is missed.",
-            wrongIdea: "A longer list of requirements is a better answer.",
+            text: "Users can find a free bike, get a map that loads fast, and trust the app to stay up",
+            wrongIdea: '"Fast" and "always up" are things a user can do.',
+          },
+          {
+            correct: false,
+            text: "Users can see their past rides, rate a bike, and invite a friend for credit",
+            wrongIdea: "Any three features will do, even if nobody can hire a bike with them.",
           },
           {
             correct: true,
-            text: "Users can find a bike at a dock, unlock it, and end the ride and pay. Repairs and promotions are out of scope.",
+            text: "Users can find a free bike, unlock it, and end the ride and pay",
           },
           {
             correct: false,
-            text: "The system is scalable, fast and secure.",
-            wrongIdea: '"Scalable" and "fast" are requirements.',
-          },
-          {
-            correct: false,
-            text: "Rides go in a relational database, with one service per city.",
-            wrongIdea: "A design choice is a requirement.",
-          },
-        ],
-      },
-      {
-        id: "why-out-of-scope",
-        subskill: "functional",
-        question: "Why say out loud what is out of scope?",
-        options: [
-          {
-            correct: false,
-            text: "To show breadth: the more features named, the stronger the answer.",
-            wrongIdea: "A longer list of requirements is a better answer.",
-          },
-          {
-            correct: true,
-            text: "It agrees the boundary with the interviewer, so the time goes on the core and nothing is missed by surprise.",
-          },
-          {
-            correct: false,
-            text: "So that every out-of-scope item can get a simpler endpoint later in the interview.",
-            wrongIdea: "A longer list of requirements is a better answer.",
-          },
-          {
-            correct: false,
-            text: "It is not needed: a good answer covers every feature anyway.",
-            wrongIdea: "A longer list of requirements is a better answer.",
+            text: "Users can open a map service, call a payment provider, and read rides from a database",
+            wrongIdea: "The parts of a design are its requirements.",
           },
         ],
       },
@@ -1319,53 +1288,27 @@ export default {
         id: "food-order-nfr",
         subskill: "non-functional",
         question:
-          "Which non-functional requirement for a food-ordering app is precise enough to test a design against?",
+          "Which of these is a non-functional requirement that the design of a food-ordering app can be tested against?",
         options: [
           {
             correct: false,
-            text: "The system is scalable.",
-            wrongIdea: '"Scalable" and "fast" are requirements.',
+            text: "The system scales to 100 times its load with no change to the design",
+            wrongIdea:
+              '"Scalable" is a requirement once it has a multiple, even if nobody says what load it multiplies.',
           },
           {
             correct: true,
-            text: "An order reaches the restaurant's screen within 6 seconds for 95 percent of orders.",
+            text: "An order reaches the restaurant within 6 seconds, 95 percent of the time",
           },
           {
             correct: false,
-            text: "The app is fast.",
-            wrongIdea: '"Scalable" and "fast" are requirements.',
+            text: "Customers can order any of their last 8 meals again in 2 taps",
+            wrongIdea: "A feature with numbers in it is a non-functional requirement.",
           },
           {
             correct: false,
-            text: "Users can track their order.",
-            wrongIdea: "Something users can do is a functional requirement.",
-          },
-        ],
-      },
-      {
-        id: "same-nfrs-everywhere",
-        subskill: "non-functional",
-        question:
-          'A candidate writes "highly available and low latency" as the requirements of every design. What is wrong?',
-        options: [
-          {
-            correct: false,
-            text: "Nothing: these are the standard requirements.",
-            wrongIdea: '"Scalable" and "fast" are requirements.',
-          },
-          {
-            correct: true,
-            text: "Neither has a number or a reason particular to the system, so neither can drive a decision.",
-          },
-          {
-            correct: false,
-            text: "The list is too short: secure, robust and elastic belong there too.",
-            wrongIdea: "A longer list of requirements is a better answer.",
-          },
-          {
-            correct: false,
-            text: "Availability need not be stated, because the first design already runs on many replicas.",
-            wrongIdea: "The first design should already be scaled out.",
+            text: "Orders are kept on 3 database replicas and served from 2 regions",
+            wrongIdea: "The number of machines is a requirement, and not a way to meet one.",
           },
         ],
       },
@@ -1388,26 +1331,27 @@ export default {
       {
         id: "when-to-estimate",
         subskill: "estimation",
-        question: "When is an estimate worth making in the interview?",
+        question:
+          "A candidate is designing a photo-sharing app. Which estimate is the best use of a minute?",
         options: [
           {
             correct: true,
-            text: "When its result could change a decision, such as whether one database can take the writes.",
+            text: "The size of a year's photos, to see whether one server's disks can hold them",
           },
           {
             correct: false,
-            text: "Always, for every number available: more estimates show more rigour.",
-            wrongIdea: "Every estimate is worth making, whether or not it changes a decision.",
+            text: "The reads, writes, bandwidth and memory, to have every number on the board",
+            wrongIdea: "More estimates show more rigour, whether or not they change a decision.",
           },
           {
             correct: false,
-            text: "Never: the first design should be scaled out anyway, so the numbers do not matter.",
-            wrongIdea: "The first design should already be scaled out.",
+            text: "The peak traffic once the sharded design is drawn, to show that it copes",
+            wrongIdea: "An estimate is there to confirm a design that is already scaled out.",
           },
           {
             correct: false,
-            text: "Only at the end, to show the design was big enough.",
-            wrongIdea: "Estimates decorate a finished design instead of shaping it.",
+            text: "The exact bytes in a row of the users table, to make later sums more accurate",
+            wrongIdea: "An estimate has to be exact to be useful.",
           },
         ],
       },
@@ -1438,105 +1382,76 @@ export default {
       {
         id: "where-the-api-comes-from",
         subskill: "entities-and-api",
-        question: "Where should the endpoints of the API come from?",
+        question:
+          "A choir library has two requirements: singers can add a score, and anyone can search scores by composer. Its database has the tables `scores`, `composers` and `score_composers`. Which API fits the requirements?",
         options: [
           {
             correct: false,
-            text: "From the database tables, one set of endpoints per table.",
-            wrongIdea: "Exposes the storage instead of what users need.",
+            text: "`POST /scores`, `POST /composers` and `POST /score-composers`",
+            wrongIdea: "An API has a set of endpoints for each database table.",
           },
           {
             correct: false,
-            text: "From the components of the design, one endpoint per service.",
-            wrongIdea: "Puts the design before the API.",
-          },
-          {
-            correct: true,
-            text: "From the functional requirements, with the core entities as the nouns.",
+            text: "`POST /upload-service` and `GET /search-service`",
+            wrongIdea: "An API has an endpoint for each service in the design.",
           },
           {
             correct: false,
-            text: "As many endpoints as possible, so that the API is complete.",
-            wrongIdea: "A longer list of requirements is a better answer.",
+            text: "`POST /scores`, `GET /scores/{id}`, `PUT /scores/{id}` and `DELETE /scores/{id}`",
+            wrongIdea: "Every resource needs the full set of endpoints, whatever was asked for.",
           },
+          { correct: true, text: "`POST /scores` and `GET /scores?composer=holst`" },
         ],
       },
       {
         id: "first-design",
         subskill: "high-level-design",
-        question: "What should the first high-level design look like?",
-        options: [
-          {
-            correct: false,
-            text: "The final design, with caches, queues and shards from the start.",
-            wrongIdea: "The first design should already be scaled out.",
-          },
-          {
-            correct: true,
-            text: "The fewest components that serve each endpoint, drawn one endpoint at a time.",
-          },
-          {
-            correct: false,
-            text: "Every component the candidate knows, to show breadth.",
-            wrongIdea: "The first design should already be scaled out.",
-          },
-          {
-            correct: false,
-            text: "The parts the candidate wants to discuss in the deep dives, drawn before the API.",
-            wrongIdea: "Deep dives are chosen without reference to the requirements.",
-          },
-        ],
-      },
-      {
-        id: "walk-through",
-        subskill: "high-level-design",
         question:
-          "A design shows a client, a load balancer, an order service and a database. Which answer walks through `GET /orders/{orderId}`?",
+          "A parking app's API has three endpoints: find a space, start a session, and pay. What should the candidate draw first?",
         options: [
           {
-            correct: true,
-            text: "The balancer picks an instance; the service checks the token, reads the order by primary key, checks the caller owns it, and returns 200.",
-          },
-          {
             correct: false,
-            text: "The system uses microservices and a message bus so that it scales.",
+            text: "A load balancer, a cache and database replicas, with the three endpoints behind them",
             wrongIdea: "The first design should already be scaled out.",
           },
           {
-            correct: false,
-            text: "The read is fast and highly available.",
-            wrongIdea: '"Scalable" and "fast" are requirements.',
+            correct: true,
+            text: "A client, a service and a database that can find a space, before the other two endpoints",
           },
           {
             correct: false,
-            text: "There is an orders table in the database.",
-            wrongIdea: "Names a part without following the call.",
+            text: "A service and a database for each endpoint, with a queue between each pair of services",
+            wrongIdea: "Each endpoint needs a service of its own.",
+          },
+          {
+            correct: false,
+            text: "The whole payment path, with its retries and refunds, before the other two endpoints",
+            wrongIdea: "The hardest part comes first, before there is a design to put it in.",
           },
         ],
       },
       {
         id: "choosing-deep-dives",
         subskill: "deep-dives",
-        question: "Near the end of the interview, how should the deep dives be chosen?",
+        question:
+          "The first design serves every endpoint, and there is time to go deeper on one thing. What should the candidate pick?",
         options: [
           {
             correct: false,
-            text: "Talk about the technology the candidate knows best.",
-            wrongIdea: "Deep dives are chosen without reference to the requirements.",
-          },
-          {
-            correct: true,
-            text: "Take the non-functional requirements that are hardest to meet and go deeper on those.",
+            text: "The component that the most requests pass through",
+            wrongIdea:
+              "The busiest part is the one most in need of work, whatever the requirements say.",
           },
           {
             correct: false,
-            text: "Add sharding and caching, since every system needs them in the end.",
-            wrongIdea: "The first design should already be scaled out.",
+            text: "The part of the design that the candidate knows best",
+            wrongIdea: "Deep dives are chosen without reference to the requirements.",
           },
+          { correct: true, text: "The requirement that the design is furthest from meeting" },
           {
             correct: false,
-            text: "Touch every component for a minute each.",
-            wrongIdea: "Deep dives are chosen without reference to the requirements.",
+            text: "The component that has been described in the least detail",
+            wrongIdea: "Deep dives are there to cover every component evenly.",
           },
         ],
       },
@@ -1544,23 +1459,26 @@ export default {
         id: "note-deep-dive",
         subskill: "deep-dives",
         question:
-          'A note-taking app\'s requirements say a note is never lost once the user sees "saved", and a note opens within 1 second. Which deep dive fits best?',
+          'A note-taking app requires that a note is never lost once the user sees "saved", and that a note opens within 1 second. In the first design the service keeps each save in memory, answers "saved", and writes to the database every few seconds. A note opens in 0.2 seconds. Which deep dive comes first?',
         options: [
           {
             correct: false,
-            text: "Which programming language the service is written in",
-            wrongIdea: "Deep dives are chosen without reference to the requirements.",
+            text: "Caching the notes people open most, so that they open sooner",
+            wrongIdea: "A requirement that is already met deserves the next deep dive.",
           },
-          { correct: true, text: 'How a save is made durable before "saved" is shown' },
           {
-            correct: false,
-            text: "Splitting the service into microservices",
-            wrongIdea: "Deep dives are chosen without reference to the requirements.",
+            correct: true,
+            text: "Writing each save to the database first, so that a crash loses none",
           },
           {
             correct: false,
-            text: "Sharding the notes table on day one",
+            text: "Sharding the notes table, so that more people can save at once",
             wrongIdea: "The first design should already be scaled out.",
+          },
+          {
+            correct: false,
+            text: "Keeping each version of a note, so that a save can be undone",
+            wrongIdea: "A deep dive is the place to add a feature nobody asked for.",
           },
         ],
       },
@@ -1572,7 +1490,7 @@ export default {
           {
             id: "functional",
             label: "Functional requirements",
-            asks: 'The top three, as "users can" statements.',
+            asks: 'The top three, as "users can" statements that say what, not how.',
             subskills: ["functional"],
           },
           {
@@ -1683,11 +1601,10 @@ export default {
         form: "requirements",
         prompt: "Write the requirements for a URL shortener in five minutes.",
         judgeLooksFor: [
-          "Three users-can statements: create a short link for a long URL, open a short link and land on the long URL, and one more such as a custom alias or an expiry.",
+          "Three users-can statements with no design in them: create a short link for a long URL, open a short link and land on the long URL, and one more such as a custom alias or an expiry.",
           "Named out-of-scope items, such as accounts or click analytics.",
-          "Non-functional requirements with numbers: a redirect within about 100 ms, redirects that stay up, and short codes that never collide.",
-          "Reads far outnumber writes, stated as a ratio and kept as the reason for a later deep dive.",
-          "No design inside the requirements.",
+          "Non-functional requirements with a number and a reason, such as a redirect within about 100 ms because it delays every page it leads to.",
+          "An estimate that would change a decision, such as how many redirects there are for each new link, or a sentence saying that none is needed.",
         ],
       },
       {
@@ -1700,32 +1617,32 @@ export default {
           "About 2,000 writes a second on average, from 100,000 seconds a day, or about 2,300 with 86,400.",
           "A peak, such as two or three times the average.",
           "A stated size per post, such as 1 KB, giving 200 GB a day and about 73 TB a year.",
-          "A decision drawn from the numbers, such as whether one database takes the writes and whether the data outgrows one machine within a year.",
+          "What the numbers change and what they do not, such as whether one database takes the writes and whether the data outgrows one machine within a year.",
         ],
       },
       {
         id: "paste-sharing",
         form: "first-design",
         prompt:
-          "A paste-sharing service has these requirements: users can save a block of text and get a link to it; anyone with the link can read the text; a paste can be set to expire after a chosen time. List the entities, write the API, and list the components of a first design with the calls between them.",
+          "A paste-sharing service has these requirements: users can save a block of text and get a link to it; anyone with the link can read the text; a paste can be set to expire after a chosen time. List the entities, write the API, list the components of a first design with the calls between them, and follow each endpoint across them.",
         judgeLooksFor: [
-          "A paste as the core entity, with its code, text, creation time and expiry; a user only if the player adds accounts.",
-          "`POST /pastes` returning 201 with the code or link, and `GET /pastes/{code}` returning 200, or 404 or 410 once it has expired.",
-          "A client, one service and one database keyed by the paste's code.",
-          "Expiry checked on read, with old pastes removed later by a job.",
-          "No cache, queue or shards unless a stated requirement calls for one.",
+          "A paste as the core entity, and a user only if the answer adds accounts.",
+          "`POST /pastes` returning 201 and `GET /pastes/{code}` returning 200, each with the requirement it serves.",
+          "A client, one service and one database, with no cache, queue or shards unless a stated requirement calls for one.",
+          "The steps of a save: the service makes a code, stores the text with its expiry under that code, and returns the link.",
+          "The steps of a read: the service looks the paste up by its code, checks that it has not expired, and returns the text.",
         ],
       },
       {
         id: "over-built-diagram",
         form: "critique",
         prompt:
-          "A team holiday-booking tool has these requirements: staff can request days off, managers can approve or decline, everyone can see the team calendar; the company has 400 staff; the tool stays up when one server fails. The proposed diagram has a client, a load balancer, two app instances, three caches (one each for requests, approvals and calendar reads), and a database split into four shards by staff ID. Name the parts that the requirements do not justify.",
+          "A team holiday-booking tool has these requirements: staff can request days off; managers can approve or decline; everyone can see the team calendar. The company has 400 staff, and the tool may be down for an hour at a time. The proposed diagram has a client, a load balancer, two app instances, three caches (one each for requests, approvals and calendar reads), and a database split into four shards by staff ID. Name the parts that the requirements do not justify.",
         judgeLooksFor: [
-          "All three caches: 400 staff make a tiny read load, and caches add staleness to approvals.",
-          "The shards: the data of 400 staff fits on one database, and sharding by staff ID turns the team calendar into a query across every shard.",
-          "The load balancer and two instances stay, justified by the failure requirement.",
-          "A first design of one service tier and one database, with each part tied to a requirement.",
+          "All three caches: 400 staff make a tiny read load, and a cache can show an approval that has since changed.",
+          "The shards: the data of 400 staff fits on one database, and splitting it by staff ID turns the team calendar into a query across every shard.",
+          "The load balancer and the second instance: the tool may be down for an hour, so nothing asks for a spare.",
+          "What stays is the client, one app instance and one database, which together serve all three requirements.",
         ],
       },
     ],

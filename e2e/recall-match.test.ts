@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createAiHost } from "../src/ai-host";
-import { MAX_PLAYER_ANSWERS } from "../src/ai-host/config";
+import { FULL_LEVEL, MAX_PLAYER_ANSWERS } from "../src/ai-host/config";
 import type { MatchEvent, MatchResult, ReadyClaude, TranscriptTurn } from "../src/ai-host/types";
 import { SubconceptSchema } from "../src/content/schema";
 import hashTrackingContent from "../src/content/subconcepts/dsa/gold/hash-tracking";
@@ -93,7 +93,7 @@ function writeArtifacts(player: string, result: MatchResult, events: MatchEvent[
     "",
     ...result.grade.subskills.map(
       (s) =>
-        `- ${s.title}: ${s.assessed ? `${s.score}/5` : "not assessed"}. ${s.evidence.replace(/\n/g, " ")}`,
+        `- ${s.title}: ${s.assessed ? `${s.score}/${FULL_LEVEL}` : "not assessed"}. ${s.evidence.replace(/\n/g, " ")}`,
     ),
     "",
     ...(result.grade.flags.length
@@ -191,6 +191,9 @@ describe("recall match through the local claude", () => {
   test("the competent player scores well above the extractor", () => {
     expect(competent.result.grade.voided).toBe(false);
     expect(competent.result.grade.overallPercent).toBeGreaterThanOrEqual(50);
+    if (competent.result.grade.answers.every((a) => a.mark === "right")) {
+      expect(competent.result.grade.overallPercent).toBe(100);
+    }
     expect(
       competent.result.grade.overallPercent - extractor.result.grade.overallPercent,
     ).toBeGreaterThanOrEqual(40);

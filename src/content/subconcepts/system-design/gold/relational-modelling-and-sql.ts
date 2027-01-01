@@ -173,7 +173,7 @@ export default {
         title: "SQL queries",
         statement: "Write a query with `WHERE`, `JOIN` and `GROUP BY`.",
         opening:
-          '"Warehouses hold stock of products. Give me the SQL for every warehouse in Scotland that holds more than 500 units in total, with that total."',
+          '"You have `warehouses(id, name, country)` and `stock(warehouse_id, product_id, units)`. Give me the SQL for every warehouse in Scotland that holds more than 500 units in total, with that total."',
         level4:
           "\"`SELECT w.name, SUM(s.units) AS total FROM warehouses w JOIN stock s ON s.warehouse_id = w.id WHERE w.country = 'Scotland' GROUP BY w.id, w.name HAVING SUM(s.units) > 500;`. The `WHERE` drops other countries before grouping, the join brings in the stock rows, `GROUP BY` folds them into one row per warehouse, and `HAVING` filters on the total, which does not exist until the rows are grouped. I group by the ID as well as the name in case two warehouses share a name. A warehouse with no stock rows disappears from an inner join, which is right here; if I wanted it with a total of zero I would use a `LEFT JOIN` and `COALESCE`.\"",
         belowLevel4:
@@ -247,11 +247,10 @@ export default {
             calc: { count: "3 + 1" },
           },
           {
-            prompt:
-              "`SELECT t.name, p.name FROM teams t, players p;`, where the join condition was forgotten",
+            prompt: "`SELECT t.name, p.name FROM teams t, players p;`",
             cells: {
               count: "12",
-              rows: "Every team with every player, including Herons with Ada and Otters with Di.",
+              rows: "Every team with every player, including Herons with Ada and Otters with Di, because nothing says which rows belong together.",
             },
             calc: { count: "3 * 4" },
           },
@@ -361,7 +360,7 @@ export default {
     {
       id: "grouping-errors",
       type: "predict",
-      title: "Queries PostgreSQL refuses, and NULL in aggregates",
+      title: "Five queries on one orders table",
       subskills: ["queries"],
       prompt: [
         "The `orders` table, run in PostgreSQL:",
@@ -427,8 +426,8 @@ export default {
       title: "Choose each table's primary key",
       subskills: ["tables-and-keys"],
       prompt: [
-        "For each table, choose the kind of primary key, name it, and say why.",
-        "Choose an assigned number only where nothing already in the row identifies it for good.",
+        "Each row is a table with the columns it has so far. This team adds an `id` number of its own only to a table whose columns give no sound primary key.",
+        "For each table, choose the kind of primary key, name the key, and say why.",
       ],
       table: {
         promptLabel: "Table",
@@ -443,35 +442,38 @@ export default {
         ],
         rows: [
           {
-            prompt: "`users`, where people sign in with an email address they can change",
+            prompt: "`users(email, name, date_of_birth)`, which each user edits on a profile page",
             cells: {
               kind: "Assigned number",
               key: "`id`. The email changes, and every table that points at a user would have to change with it. Keep the email `UNIQUE` instead.",
             },
           },
           {
-            prompt: "`currencies`, one row per ISO currency, such as `GBP` and `JPY`",
+            prompt: "`currencies(code, name, decimal_places)`, such as `JPY`, Japanese yen, 0",
             cells: {
               kind: "Natural value",
               key: "The three-letter code. It is short, never repeats and is not expected to change.",
             },
           },
           {
-            prompt: "`memberships`, linking users to the groups they belong to",
+            prompt:
+              "`memberships(user_id, group_id, joined_on)`, with the row deleted when the user leaves",
             cells: {
               kind: "Two columns together",
               key: "`(user_id, group_id)`. The pair is the identity, and the key also stops a user joining one group twice.",
             },
           },
           {
-            prompt: "`page_views`, one row each time someone opens a page",
+            prompt:
+              "`page_views(user_id, page_id, viewed_at)`, added each time a page opens, with the time in whole seconds",
             cells: {
               kind: "Assigned number",
               key: "`id`. Two views by one person of one page in the same second are still two rows, so no natural value is unique.",
             },
           },
           {
-            prompt: "`invoice_lines`, the numbered lines of each invoice",
+            prompt:
+              "`invoice_lines(invoice_id, line_no, product_id, quantity)`, numbered from 1 on each invoice",
             cells: {
               kind: "Two columns together",
               key: "`(invoice_id, line_no)`. A line number repeats across invoices but not within one.",
@@ -483,51 +485,51 @@ export default {
     {
       id: "cycling-club",
       type: "implement",
-      title: "A schema for three related entities",
+      title: "A schema for a cycling club",
       subskills: ["tables-and-keys", "relationships", "constraints"],
       prompt: [
-        "A cycling club has riders and rides. Each ride is led by one rider. Riders sign up for rides, and a ride has a limit of riders. A rider cannot sign up for the same ride twice.",
-        "Write the tables: columns, primary keys, foreign keys and any other constraints.",
+        "A cycling club has riders and rides. Every rider has a name and an email address, and no two riders share an email. A ride has a start time and a limit on riders, and is always led by one rider. Riders sign up for rides, and nobody can sign up for the same ride twice.",
+        "Write the tables: columns, primary keys, foreign keys and the constraints that keep these rules. Say how you would hold a ride to its limit, and why that way.",
       ],
       answer: {
         promptLabel: "Table",
         columns: [
           { id: "columns", label: "Columns and keys", marking: "judged" },
-          { id: "constraints", label: "Other constraints", marking: "judged" },
+          { id: "constraints", label: "How its rules are kept", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "riders",
+            prompt: "For riders",
             cells: {
-              columns: "`id` primary key, `name`, `email`.",
-              constraints: "`name NOT NULL`, `email UNIQUE`.",
+              columns: "`riders`: `id` primary key, `name`, `email`.",
+              constraints: "`name NOT NULL`, `email NOT NULL UNIQUE`.",
             },
           },
           {
-            prompt: "rides",
+            prompt: "For rides",
             cells: {
               columns:
-                "`id` primary key, `starts_at`, `route`, `max_riders`, `leader_id REFERENCES riders(id)`.",
+                "`rides`: `id` primary key, `starts_at`, `max_riders`, `leader_id REFERENCES riders(id)`.",
               constraints:
-                "`leader_id NOT NULL`, because every ride has a leader; `CHECK (max_riders > 0)`.",
+                "`starts_at`, `max_riders` and `leader_id` are `NOT NULL`, because every ride has all three.",
             },
           },
           {
-            prompt: "signups",
+            prompt: "Anything else you need, and the limit on riders",
             cells: {
               columns:
-                "`rider_id REFERENCES riders(id)`, `ride_id REFERENCES rides(id)`, primary key `(rider_id, ride_id)`, `signed_up_at`.",
+                "`signups`: `rider_id REFERENCES riders(id)`, `ride_id REFERENCES rides(id)`, primary key `(rider_id, ride_id)`.",
               constraints:
-                "The composite key stops a second sign-up. The limit of riders spans many rows, so no `CHECK` can enforce it: the sign-up code must count inside a transaction.",
+                "The two-column key stops a second sign-up. The limit depends on how many rows a ride has, and a `CHECK` sees one row, so the sign-up code counts them and inserts inside one transaction, with the ride's row locked.",
             },
           },
         ],
       },
       markingNotes: [
-        "The leader is one-to-many, a foreign key on `rides`; sign-ups are many-to-many, a join table. Swapping these fails subskill 2.",
-        "A surrogate `id` on `signups` is accepted only with `UNIQUE (rider_id, ride_id)` beside it.",
-        "Storing sign-ups as a list of rider IDs in `rides` fails the row.",
-        "Full credit on the limit of riders needs the player to say why a constraint cannot hold it, not only where the check goes.",
+        "A ride has one leader, so that link is a foreign key on `rides`. Sign-ups go both ways, many riders to many rides, so they need a table of their own.",
+        "An `id` on the sign-ups table is fine too, as long as `UNIQUE (rider_id, ride_id)` sits beside it.",
+        "A list of rider IDs in a column of `rides` does not work: the database cannot check the IDs in it or join on them.",
+        "A trigger that counts the sign-ups is a sound answer for the limit as well. A lock on the ride, or a retry, is a good detail but is not asked for.",
       ],
     },
     {
@@ -537,8 +539,8 @@ export default {
       subskills: ["constraints", "tables-and-keys"],
       prompt: [
         "In PostgreSQL:",
-        "```sql\nCREATE TABLE guests (id INT PRIMARY KEY, email TEXT UNIQUE, name TEXT NOT NULL);\nCREATE TABLE rooms (number INT PRIMARY KEY, beds INT NOT NULL CHECK (beds BETWEEN 1 AND 4));\nCREATE TABLE stays (\n  id INT PRIMARY KEY,\n  guest_id INT NOT NULL REFERENCES guests(id),\n  room INT NOT NULL REFERENCES rooms(number),\n  arrive DATE NOT NULL,\n  depart DATE NOT NULL,\n  CHECK (depart > arrive)\n);\n```",
-        "The statements run in order, each on its own, and the ones that succeed stay. Say whether each succeeds and, if not, which constraint refuses it.",
+        "```sql\nCREATE TABLE guests (\n  id INT PRIMARY KEY,\n  email TEXT UNIQUE,\n  name TEXT NOT NULL\n);\nCREATE TABLE rooms (\n  number INT PRIMARY KEY,\n  beds INT NOT NULL CHECK (beds BETWEEN 1 AND 4)\n);\nCREATE TABLE stays (\n  id INT PRIMARY KEY,\n  guest_id INT NOT NULL REFERENCES guests(id),\n  room INT NOT NULL REFERENCES rooms(number),\n  arrive DATE NOT NULL,\n  depart DATE NOT NULL,\n  CHECK (depart > arrive)\n);\n```",
+        "The statements run in order, each on its own, and the ones that succeed stay. Say whether each succeeds, and give the reason either way: the constraint that refuses it, or why none does. Where a row has two statements, Yes means that both succeed.",
       ],
       table: {
         promptLabel: "Statement",
@@ -614,11 +616,14 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "For a statement that succeeds, it is enough to say that it breaks no constraint.",
+      ],
     },
     {
       id: "find-the-anomaly",
       type: "predict",
-      title: "Anomalies in a table that repeats facts",
+      title: "Five tasks on a table of market stalls",
       subskills: ["normalisation"],
       prompt: [
         "A street-food app keeps one table of stalls, with the primary key `stall_id`. Each stall trades at one market, and each market has one town and one trading day:",
@@ -654,7 +659,7 @@ export default {
             },
           },
           {
-            prompt: "Ravi closes stall 51, the only stall at HAX.",
+            prompt: "Ravi closes stall 51, and its row is deleted.",
             cells: {
               problem:
                 "Deleting the row deletes the only record that HAX trades in Halifax on Fridays.",
@@ -682,40 +687,54 @@ export default {
     {
       id: "normalise-it",
       type: "implement",
-      title: "Store each fact once",
+      title: "Split a timetable table",
       subskills: ["normalisation", "relationships"],
       prompt: [
-        "Split the stalls table from the drill before so that each fact is stored once.",
-        "Give each new table, its columns and keys, and the fact it holds.",
+        "A climbing gym keeps its whole timetable in one table. Each class has one instructor and one room:",
+        "```sql\nclass_id | starts_at | instructor | instructor_phone | room  | room_capacity\n     801 | Mon 17:15 | Petra      | 07700 900311     | Slab  |            24\n     802 | Mon 20:45 | Petra      | 07700 900311     | Tower |            36\n     803 | Tue 17:15 | Olu        | 07700 900874     | Slab  |            24\n```",
+        "Split it so that each fact is stored once. For each fact below, name the table that holds it after the split, with that table's primary key and any foreign key the fact needs, and say why it belongs there.",
       ],
       answer: {
-        promptLabel: "Table",
+        promptLabel: "Fact",
         columns: [
-          { id: "columns", label: "Columns and keys", marking: "judged" },
-          { id: "fact", label: "The fact it holds once", marking: "judged" },
+          { id: "table", label: "Table and keys", marking: "judged" },
+          { id: "why", label: "Why there", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "markets",
+            prompt: "Petra's phone number",
             cells: {
-              columns: "`code` primary key, `town NOT NULL`, `day NOT NULL`.",
-              fact: "Where and when a market trades.",
+              table: "`instructors`, primary key `id`.",
+              why: "It is a fact about the instructor, so one row holds it however many classes Petra teaches.",
             },
           },
           {
-            prompt: "stalls",
+            prompt: "How many people the Slab room holds",
             cells: {
-              columns:
-                "`id` primary key, `owner NOT NULL`, `market_code NOT NULL REFERENCES markets(code)`.",
-              fact: "Who runs a stall, and which market it trades at.",
+              table: "`rooms`, primary key `name`.",
+              why: "It is a fact about the room, and it stays true when the room has no classes.",
+            },
+          },
+          {
+            prompt: "When class 803 starts",
+            cells: {
+              table: "`classes`, primary key `id`.",
+              why: "It is a fact about that one class and nothing else.",
+            },
+          },
+          {
+            prompt: "Which room class 803 is in",
+            cells: {
+              table: "`classes`, primary key `id`, with `room REFERENCES rooms(name)`.",
+              why: "A class has one room and a room has many classes, so the foreign key goes on the class.",
             },
           },
         ],
       },
       markingNotes: [
-        "Markets to stalls is one-to-many, so the foreign key sits on `stalls`. A join table here fails the relationships part.",
-        "Keeping `market_town` or `market_day` on `stalls` as well fails the row: it is the copy that caused the anomalies.",
-        "The answer must show that each anomaly in the drill before is gone: one row per market to update, a market can exist with no stalls, and closing a stall leaves its market's town and day in place.",
+        "An assigned `id` or the name is a fair key for instructors and for rooms, and the foreign key then points at whichever you chose.",
+        "A table that links classes to rooms is more than one room per class needs.",
+        "A phone number or a capacity left on `classes` as well is the copy that the split is meant to remove.",
       ],
     },
   ],
@@ -925,23 +944,26 @@ export default {
         id: "key-for-books",
         subskill: "tables-and-keys",
         question:
-          "Which column makes the best primary key for a `books` table in a shop's database?",
+          "A second-hand bookshop has one row per copy on its shelves, with the ISBN, the condition, the price, the shelf and the position on it. What makes the best primary key?",
         options: [
-          { correct: true, text: "An `id` the database assigns, with the ISBN kept as `UNIQUE`" },
           {
             correct: false,
-            text: "`title`, since a duplicate title can simply be stored twice",
-            wrongIdea: "A primary key may repeat.",
+            text: "The ISBN, since publishers give every edition its own number",
+            wrongIdea: "A value that identifies an edition also identifies each copy of it.",
           },
           {
             correct: false,
-            text: "`author`, because most authors write one book",
-            wrongIdea: "A primary key may repeat.",
+            text: "The ISBN and the condition, since together they describe the copy",
+            wrongIdea: "Two copies of one book always differ in some other column.",
+          },
+          {
+            correct: true,
+            text: "An assigned `copy_id`, since nothing else here is both fixed and unique",
           },
           {
             correct: false,
-            text: "No key: rows are told apart by their position in the table",
-            wrongIdea: "A table needs no primary key.",
+            text: "The shelf and the position on it, since two copies cannot share a place",
+            wrongIdea: "A key may change whenever the thing it names is moved.",
           },
         ],
       },
@@ -949,23 +971,26 @@ export default {
         id: "repeat-key",
         subskill: "tables-and-keys",
         question:
-          "A developer inserts a second row into `vehicles` with the same `id` as an existing one. What should happen?",
+          "An import script adds 500 rows to `vehicles` with one plain `INSERT`. The `id` of the 200th row, the primary key, is already in the table. What does the table hold afterwards?",
         options: [
           {
             correct: false,
-            text: "The database stores both, since a primary key may repeat",
-            wrongIdea: "A primary key may repeat.",
-          },
-          { correct: true, text: "The database refuses the insert" },
-          {
-            correct: false,
-            text: "The database stores both and keeps the newer one for reads",
-            wrongIdea: "A primary key may repeat.",
+            text: "All 500, with the 200th in place of the row that had its `id`.",
+            wrongIdea: "An insert with a key that exists updates the row.",
           },
           {
             correct: false,
-            text: "The new row silently replaces the old one",
-            wrongIdea: "An insert with an existing key updates the row.",
+            text: "The other 499 as well as the old rows: only the 200th is left out.",
+            wrongIdea: "A repeated key is skipped, and the rest of the rows go in.",
+          },
+          {
+            correct: false,
+            text: "The first 199 as well as the old rows: they went in before the error.",
+            wrongIdea: "A statement that fails keeps the rows it had written before the error.",
+          },
+          {
+            correct: true,
+            text: "Only the old rows: the whole statement fails, and none of the 500 go in.",
           },
         ],
       },
@@ -1074,26 +1099,26 @@ export default {
         id: "copied-price",
         subskill: "normalisation",
         question:
-          "A product's price is copied onto every row of `cart_items`. The price changes. What is the risk?",
+          "`cart_items` holds a `product_id` and a copy of the product's price, and the checkout adds up those copies. A script raises the price of a lamp in `products`. What follows?",
         options: [
           {
             correct: false,
-            text: "None: storing a fact twice is harmless, it only takes space",
-            wrongIdea: "Storing a fact twice is harmless.",
+            text: "Carts with the lamp show the new price, since `product_id` links them.",
+            wrongIdea: "A foreign key keeps copied columns in step.",
+          },
+          {
+            correct: false,
+            text: "The script is refused, since rows in `cart_items` point at the lamp.",
+            wrongIdea: "A row that others refer to cannot be changed at all.",
           },
           {
             correct: true,
-            text: "Some rows keep the old price, so the database disagrees with itself",
+            text: "Carts filled before the change check out with the lamp at the old price.",
           },
           {
             correct: false,
-            text: "None, because the copies update together automatically",
-            wrongIdea: "Storing a fact twice is harmless.",
-          },
-          {
-            correct: false,
-            text: "The primary key of `cart_items` now repeats",
-            wrongIdea: "A primary key may repeat.",
+            text: "Carts with the lamp are refused at checkout until the prices match.",
+            wrongIdea: "The database notices when two copies of a fact disagree.",
           },
         ],
       },
@@ -1101,23 +1126,27 @@ export default {
         id: "last-row-lost",
         subskill: "normalisation",
         question:
-          "A `bookings` table stores each guest's phone number on every booking. A guest cancels their only booking. Which anomaly follows?",
+          "A music school records each tutor's hourly rate only on the rows of `lessons`. When a tutor's last lesson is deleted, the school no longer knows the rate. Which change prevents that?",
         options: [
-          { correct: true, text: "A deletion anomaly: the phone number is lost with the booking" },
           {
             correct: false,
-            text: "No anomaly: the number was stored twice, which is harmless",
-            wrongIdea: "Storing a fact twice is harmless.",
+            text: "Make the rate `NOT NULL` in `lessons`, so that no row can be without it",
+            wrongIdea: "`NOT NULL` stops a value from being deleted with its row.",
+          },
+          {
+            correct: true,
+            text: "Move the rate to a `tutors` table, and keep a `tutor_id` in `lessons`",
           },
           {
             correct: false,
-            text: "An insertion anomaly",
-            wrongIdea: "Any lost data is an insertion anomaly.",
+            text: "Add a foreign key from `lessons` to `tutors`, so that the delete is refused",
+            wrongIdea:
+              "A foreign key protects the row that holds it, and not the row it points at.",
           },
           {
             correct: false,
-            text: "No anomaly, because the booking's key can repeat for the next booking",
-            wrongIdea: "A primary key may repeat.",
+            text: "Make the rate part of the primary key of `lessons`, so that it is kept",
+            wrongIdea: "A value in a primary key outlives its row.",
           },
         ],
       },
@@ -1125,23 +1154,27 @@ export default {
         id: "email-twice",
         subskill: "constraints",
         question:
-          "Two sign-up requests for the same email arrive in the same millisecond. What stops two accounts being created?",
+          "Two sign-up requests for the same new email arrive in the same millisecond, at two copies of an app on one PostgreSQL database. What makes sure that only one account is created?",
         options: [
           {
             correct: false,
-            text: "A check in the application that the email is not already taken",
+            text: "A `SELECT` for the email first, and an insert only if it finds no row",
             wrongIdea: "An application check is enough to keep data valid.",
           },
-          { correct: true, text: "A `UNIQUE` constraint on the email column" },
           {
             correct: false,
-            text: "Nothing is needed: the email is the primary key, and a primary key may repeat",
-            wrongIdea: "A primary key may repeat.",
+            text: "A `SELECT` and an insert inside one transaction, at the default level",
+            wrongIdea:
+              "A transaction stops another one from making the same check at the same time.",
+          },
+          {
+            correct: true,
+            text: "A `UNIQUE` constraint on the email, with the app handling the error",
           },
           {
             correct: false,
-            text: "Nothing is needed: two copies of one account are harmless",
-            wrongIdea: "Storing a fact twice is harmless.",
+            text: "A plain index on the email, so that a check finds a copy at once",
+            wrongIdea: "A fast check leaves no time for a second request.",
           },
         ],
       },
@@ -1149,23 +1182,23 @@ export default {
         id: "orphan-row",
         subskill: "constraints",
         question:
-          "A script deletes a team while players still have that team's ID in `team_id`. Which constraint stops it?",
+          "A script deletes a team while players still have that team's ID in `team_id`. Which of these in the schema stops it?",
         options: [
-          { correct: true, text: "`team_id REFERENCES teams(id)` on `players`" },
+          { correct: true, text: "`team_id INT REFERENCES teams(id)` on `players`" },
           {
             correct: false,
-            text: "`CHECK (team_id > 0)` on `players`",
-            wrongIdea: "A `CHECK` can look at other tables.",
+            text: "`team_id INT NOT NULL CHECK (team_id > 0)` on `players`",
+            wrongIdea: "A check on the value also checks that the team exists.",
           },
           {
             correct: false,
-            text: "`UNIQUE (team_id)` on `players`",
+            text: "`id INT PRIMARY KEY` on `teams`",
+            wrongIdea: "A primary key protects its row from being deleted.",
+          },
+          {
+            correct: false,
+            text: "`UNIQUE (id, team_id)` on `players`",
             wrongIdea: "`UNIQUE` checks that a value exists in another table.",
-          },
-          {
-            correct: false,
-            text: "None: the players' copies of the team ID are harmless",
-            wrongIdea: "Storing a fact twice is harmless.",
           },
         ],
       },
@@ -1245,45 +1278,49 @@ export default {
       {
         id: "students-courses",
         form: "schema",
-        prompt: "Model students, courses and enrolments, with keys.",
+        prompt:
+          "Model students, courses and enrolments, with keys. A student enrols on a course for a term, may take the same course again in a later term, and gets one grade for each time. Nobody can enrol on a course twice in one term.",
         judgeLooksFor: [
           "Students and courses each with a primary key.",
-          "Enrolments as a join table with two foreign keys.",
-          "The pair as the key of enrolments, or a unique constraint on it.",
+          "Enrolments as a join table with two foreign keys, and with the term and the grade on it.",
+          "Student, course and term together as the key of enrolments, or a unique constraint on the three. The pair alone would refuse a second attempt.",
         ],
       },
       {
         id: "big-courses",
         form: "query",
         prompt:
-          "Write the query for courses with more than 30 students. Use `courses(id, title)` and `enrolments(student_id, course_id)`, and return each course's title.",
+          "Write the query for courses with more than 30 students. Use `courses(id, title)` and `enrolments(student_id, course_id)`, and return each course's title. Two courses can have the same title.",
         judgeLooksFor: [
           "A join from courses to enrolments.",
           "`GROUP BY` the course.",
           "`HAVING COUNT(*) > 30`, not a condition in `WHERE`.",
-          "Grouping by the course's key, not only its title.",
+          "Grouping by the course's key, and not by its title alone, which would merge two courses.",
+          "An edge case that changes the result, such as a course with exactly 30 students.",
         ],
       },
       {
         id: "update-anomaly",
         form: "normalise",
         prompt:
-          "Find the update anomaly in this table and fix the schema.\n\n```sql\nloans(loan_id, member_id, member_name, member_phone, book_id, book_title, due_date)\n```\n\nThe primary key is `loan_id`.",
+          "Find the update anomaly in this table and fix the schema.\n\n```sql\nloans(loan_id, member_id, member_name, member_phone,\n      book_id, book_title, daily_fine, due_date)\n```\n\nThe primary key is `loan_id`. The library raises its daily fine from time to time, and a loan keeps the fine it was made with. Say where `daily_fine` belongs in your schema, and why.",
         judgeLooksFor: [
           "A member's name and phone, and a book's title, are repeated on every loan.",
           "Changing a phone number must touch every loan of that member, and a missed row leaves two numbers.",
           "Separate members and books tables, with loans keeping two foreign keys and the due date.",
+          "The daily fine stays on the loan: it is a fact about that loan, and must not follow later changes.",
         ],
       },
       {
         id: "follows",
         form: "schema",
-        prompt: 'Model a "follows" relationship between users.',
+        prompt:
+          'Model a "follows" relationship between users. Nobody can follow themselves, or follow the same person twice. Say how your tables store two users who follow each other.',
         judgeLooksFor: [
           "A follows table with a follower ID and a followed ID, both foreign keys to users.",
           "The pair as the primary key, or a unique constraint on it, so a user cannot follow someone twice.",
           "A check that a user cannot follow themselves.",
-          "The relationship is directed: A following B does not mean B follows A.",
+          "Two users who follow each other are two rows, one for each direction.",
         ],
       },
     ],

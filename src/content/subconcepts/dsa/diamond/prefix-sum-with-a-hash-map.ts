@@ -105,11 +105,11 @@ export default {
         statement:
           "Transform the input so that the same idea applies: map 0 to -1, or take remainders.",
         opening:
-          '"A door log records each swipe as in or out. Count the runs with as many ins as outs. Then, from a list of refunds and sales, count the runs whose total is a multiple of 11. How do you bend both into the same loop?"',
+          '"From a list of refunds and sales, count the runs of consecutive entries whose total is a multiple of 11. What do you change so that your usual prefix-sum loop does the counting?"',
         level4:
-          '"For the door log I score in as +1 and out as -1. A run with as many ins as outs sums to 0, so I count earlier running sums equal to the current one, with the same {0: 1} seed. For the multiples of 11 I keep the running sum modulo 11 and look up the same remainder: two prefixes with equal remainders differ by a multiple of 11. In Python `%` always gives 0 to 10 for a positive divisor, even for a negative running sum; in a language where the remainder of a negative number is negative, I add 11 and take the remainder again, or -4 and 7 land under different keys. Both stay O(n) time; the remainder version holds at most 11 keys. Without the change of values I would be stuck with an O(n squared) check of every run."',
+          '"I keep the running sum modulo 11 and look up the same remainder, with the same {0: 1} seed: two prefixes with equal remainders differ by a multiple of 11. In Python `%` always gives 0 to 10 for a positive divisor, even for a negative running sum; in a language where the remainder of a negative number is negative, I add 11 and take the remainder again, or -4 and 7 land under different keys. It stays O(n) time, with at most 11 keys. The same trick of changing the values first counts runs with as many of one kind as another: score one kind +1 and the other -1, and look for a sum of 0."',
         belowLevel4:
-          "The player tries to count ins and outs separately for every run, or forgets that a negative remainder needs normalising outside Python.",
+          "The player looks up multiples of 11 one by one or checks every run, or forgets that a negative remainder needs normalising outside Python.",
       },
       {
         id: "window-fails",
@@ -180,7 +180,7 @@ export default {
         },
         {
           question:
-            "The last push returns 2. Which runs of trips does it count, by index of the first and last trip?",
+            "Which runs of trips does the last push count? Give the index of the first and the last trip of each.",
           answer:
             "The floor is 4 and the lookup asks for 2, which was the floor after trip 1 and after trip 3. So the runs are trips 2 to 5 (2 - 2 + 1 + 1) and trips 4 to 5 (1 + 1).",
           check: { kind: "judged" },
@@ -193,9 +193,10 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "What does one `push` cost, and how many keys can `seen` hold after n pushes?",
+          question:
+            "At most how many keys can `seen` hold after n pushes, and when does that happen?",
           answer:
-            "O(1) on average, one lookup and one store. At most n + 1 keys, one per distinct floor plus the seed, so O(n) space.",
+            "n + 1: the seed, and one for each push when every push ends on a floor not seen before.",
           check: { kind: "judged" },
         },
       ],
@@ -231,7 +232,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `running` each time line 9 runs?",
+          question: "List `running` each time line 9 runs, in order.",
+          format: "Values, separated by commas",
           answer: "3, 0, 4, 3 and 4.",
           check: {
             kind: "value",
@@ -239,11 +241,6 @@ export default {
             expected: "[3, 0, 4, 3, 4]",
             at: { line: 9, hit: "all" },
           },
-        },
-        {
-          question: "How many times does line 8 run?",
-          answer: "4: once for each stretch found.",
-          check: { kind: "runs", line: 8, expected: 4 },
         },
         {
           question: "What is printed?",
@@ -255,15 +252,15 @@ export default {
         },
         {
           question:
-            "When `end` is 4, the lookup finds positions 0 and 2. Which stretches are they, and why does position p mean the stretch starts at index p?",
+            "Line 8 pairs a position from `where` with `end`. Why is the position itself the first index of the stretch?",
           answer:
-            "(0, 4) and (2, 4). Position p is the sum of the first p values, indices 0 to p - 1, so subtracting it leaves the values from index p onward.",
+            "Position p is the sum of the first p values, indices 0 to p - 1, so subtracting it leaves the values from index p onward.",
           check: { kind: "judged" },
         },
         {
-          question: "Why does the key 0 hold two positions, and which of them is the seed?",
+          question: "At the end, what does each position listed under the key 0 stand for?",
           answer:
-            "Position 0 is the seed, the empty prefix before any value. Position 2 is there because 3 - 3 brings the running sum back to 0.",
+            "Position 0 is the seed, the empty prefix before any value. Position 2 is the sum of the first two values, 3 - 3, which is 0 again.",
           check: { kind: "judged" },
         },
       ],
@@ -314,10 +311,15 @@ export default {
           check: { kind: "runs", line: 10, expected: 15 },
         },
         {
+          question: "For n values, what is the time of the two nested loops in Big-O?",
+          answer: "O(n squared): line 10 runs (n + 1) times n / 2 times.",
+          check: { kind: "judged" },
+        },
+        {
           question:
-            "For n values, how many comparisons is that, and how does a dictionary of earlier prefix sums replace the inner loop?",
+            "Suppose you only need the number of pairs. What would you keep in a dictionary, and what would you look up in it for each j, so that the inner loop can go?",
           answer:
-            "(n + 1) times n / 2, so O(n squared). For each j the inner loop only asks how many earlier prefixes equal `prefix[j] - 2`; a dictionary from prefix sum to count answers that in one lookup, so the whole scan is O(n).",
+            "Keep how many times each earlier prefix sum has occurred. For each j, look up `prefix[j] - 2`: its count is the number of pairs that end at j.",
           check: { kind: "judged" },
         },
       ],
@@ -325,10 +327,10 @@ export default {
     {
       id: "store-first",
       type: "predict",
-      title: "FloorWatch with the store first",
+      title: "Back on the same floor",
       subskills: ["lookup-then-store"],
       prompt: [
-        "This `FloorWatch` should count the runs of trips, ending with the current trip, that leave the lift on the floor where the run began. Two lines of `push` have been swapped.",
+        "A lift logs how many floors it moves on each trip, down as a negative number. With a target of 0, `push` should return how many runs of trips, ending with this one, leave the lift on the floor where the run began.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -351,17 +353,17 @@ export default {
       expected: { kind: "prints", stdout: "[1, 2, 1, 3]\n" },
       explanation: [
         "With a target of 0 the lookup asks for the current floor, and the store has just added it, so every push counts the empty run that starts and ends at this trip.",
-        "Each answer is one too high: the right counts are `[0, 1, 0, 2]`. Swapping lines 9 and 10 back fixes it.",
-        "With any target other than 0 the swap does no harm, because `self.floor - self.target` is never the floor just stored. That is why the bug hides until someone asks for a target of 0.",
+        "Each answer is one too high: the right counts are `[0, 1, 0, 2]`. Swapping lines 9 and 10 fixes it.",
+        "With any target other than 0 this order does no harm, because `self.floor - self.target` is never the floor just stored. That is why the bug hides until someone asks for a target of 0.",
       ],
     },
     {
       id: "no-seed",
       type: "predict",
-      title: "Level stretches without the seed",
+      title: "Level stretches in a season",
       subskills: ["seed-zero", "transform"],
       prompt: [
-        'A team\'s results are a string of W and L. `level_stretches` counts the runs of consecutive games with as many wins as losses. `1 if r == "W" else -1` is 1 for a win and -1 otherwise.',
+        'A team\'s results are a string of W and L. `level_stretches` should count the runs of consecutive games with as many wins as losses. `1 if r == "W" else -1` is 1 for a win and -1 otherwise.',
         "Give the output without running the code.",
       ],
       program: py`
@@ -396,11 +398,11 @@ export default {
     {
       id: "swings",
       type: "implement",
-      title: "The lookup-then-store step in swings",
+      title: "The loop body of swings",
       subskills: ["lookup-then-store", "seed-zero"],
       prompt: [
         "A thermostat logs the change in temperature each hour, as whole degrees that may be negative. `swings(changes, k)` counts the runs of consecutive hours whose total change is exactly k degrees up or exactly k degrees down. k is never negative, and when k is 0 each run counts once.",
-        "Everything is written except the body of the loop after the running sum is updated. Replace `pass` with the lookup and the store. Read `changes` once, from front to back: one test passes an iterator.",
+        "Everything is written except the body of the loop after the running sum is updated. Replace `pass` with the lines that use `seen` and keep it up to date. Read `changes` once, from front to back: one test passes an iterator.",
       ],
       starter: py`
         def swings(changes, k):
@@ -516,10 +518,10 @@ export default {
     {
       id: "window-on-negatives",
       type: "predict",
-      title: "A sliding window that meets a negative",
+      title: "Spans that reach a target",
       subskills: ["window-fails"],
       prompt: [
-        "`window_spans` tries to list the runs of consecutive values that add up to `target`, as (first index, last index), with a sliding window. It grows the window on the right, and shrinks it on the left while the total is too big.",
+        "`window_spans` should list the runs of consecutive values that add up to `target`, as (first index, last index).",
         "Give the output without running the code.",
       ],
       program: py`
@@ -573,13 +575,10 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `running` after the first change?",
-          answer: "`2`. In Python the remainder takes the sign of the divisor, so -3 % 5 is 2.",
-          check: { kind: "value", expr: "running", expected: "2", at: { line: 7, hit: 1 } },
-        },
-        {
-          question: "What is `running` each time line 7 runs?",
-          answer: "2, 0, 4, 3 and 0.",
+          question: "List `running` each time line 7 runs, in order.",
+          format: "Values, separated by commas",
+          answer:
+            "2, 0, 4, 3 and 0. In Python the remainder takes the sign of the divisor, so -3 % 5 is 2.",
           check: {
             kind: "value",
             expr: "running",
@@ -603,7 +602,7 @@ export default {
           check: { kind: "stdout", expected: "3\n" },
         },
         {
-          question: "Which three runs does the count stand for?",
+          question: "Which runs of changes does the count stand for?",
           answer:
             "`[-3, 8]`, which is 5; `[4, -1, 2]`, which is 5; and all five changes, which is 10. Each pair of equal remainders marks one of them.",
           check: { kind: "judged" },
@@ -645,7 +644,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `lead` each time line 7 runs?",
+          question: "List `lead` each time line 7 runs, in order.",
+          format: "Values, separated by commas",
           answer: "-1, -2, -1, -2, -1, 0 and 1.",
           check: {
             kind: "value",

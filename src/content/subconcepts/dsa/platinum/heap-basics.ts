@@ -155,24 +155,26 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `heap` after each push?",
-          answer: "`[8]`, `[3, 8]`, `[3, 8, 6]`, `[1, 3, 6, 8]`, then `[1, 3, 6, 8, 9]`.",
+          question: "What is `heap` just after 6 is pushed, and just after 1 is pushed?",
+          format: "[...], [...]",
+          answer: "`[3, 8, 6]`, then `[1, 3, 6, 8]`.",
           check: {
             kind: "value",
             expr: "heap[:]",
-            expected: "[[8], [3, 8], [3, 8, 6], [1, 3, 6, 8], [1, 3, 6, 8, 9]]",
-            at: { line: 5, moment: "after", hit: "all" },
+            expected: "[[3, 8, 6], [1, 3, 6, 8]]",
+            at: { line: 5, moment: "after", when: "x in (6, 1)", hit: "all" },
           },
         },
         {
-          question: "When 1 is pushed, which values does it pass on its way to the root?",
-          answer: "It starts at index 3, below 8, swaps with 8, then with 3 at index 0.",
+          question: "When 1 is pushed, which values does it swap with, in order?",
+          answer: "8, then 3.",
           check: { kind: "judged" },
         },
         {
-          question: "Is `[1, 3, 6, 8, 9]` a sorted list by chance or by rule?",
+          question:
+            "After all five pushes, is the list sorted? Would it be sorted for any five numbers, and how do you know?",
           answer:
-            "By chance. The heap only promises each parent is no larger than its children; `[3, 8, 6]` two pushes earlier was a heap and not sorted.",
+            "It is, as `[1, 3, 6, 8, 9]`, but only by chance. The heap promises only that no parent is larger than its children: `[3, 8, 6]`, after the third push, was a heap and not sorted.",
           check: { kind: "judged" },
         },
         {
@@ -181,16 +183,14 @@ export default {
           check: { kind: "stdout", expected: "1 [3, 8, 6, 9]\n" },
         },
         {
-          question:
-            "After the pop, which value moved to the root first, and at which index did it end up? Give the value, then the index.",
-          answer:
-            "9, the last value, moved to index 0 and sank below 3 and then below 8, ending at index 3.",
-          check: {
-            kind: "value",
-            expr: "(9, heap.index(9))",
-            expected: "(9, 3)",
-            at: { line: 7 },
-          },
+          question: "During the pop, which value is moved to index 0 first?",
+          answer: "9, the last value in the list.",
+          check: { kind: "value", expr: "heap[-1]", expected: "9", at: { line: 6 } },
+        },
+        {
+          question: "At which index is that value once the pop has finished?",
+          answer: "Index 3: it sank below 3 and then below 8.",
+          check: { kind: "value", expr: "heap.index(9)", expected: "3", at: { line: 7 } },
         },
       ],
     },
@@ -287,7 +287,8 @@ export default {
           check: { kind: "stdout", expected: "[2, 5, 3, 9, 6, 8, 4]\n[1, 2, 3, 5, 6, 8, 4, 9]\n" },
         },
         {
-          question: "Which values are the children of index 1 in the final heap?",
+          question: "In the final heap, which two values are the children of the value at index 1?",
+          format: "Two values, in either order",
           answer:
             "Indices 3 and 4 hold 5 and 6. The heap property only compares a parent with its children, never one child with the other.",
           check: {
@@ -352,14 +353,14 @@ export default {
           question:
             "A heap holds a million values. At most how many swaps can one push make, and why?",
           answer:
-            "About 20: a value climbs at most one level per swap, and a heap of n values has about log2 n levels. So a push is O(log n), and a pop, which sinks one value, is too.",
+            "About 20: a value climbs one level per swap, and a heap of n values has about log2 n levels.",
           check: { kind: "judged" },
         },
         {
           question:
-            "You keep the 15 largest of n values with a heap held at 15. What is the total cost, against sorting all n?",
+            "You keep the k largest of n values with a heap held at k. In Big-O, how long does that take, and how long does sorting all n take?",
           answer:
-            "Each value costs at most a push and a pop on a heap of 15, O(log 15), so the scan is O(n log k). Sorting is O(n log n), which is worse whenever k is much smaller than n.",
+            "The heap takes O(n log k), because each value costs at most a push and a pop on a heap of about k values. Sorting takes O(n log n).",
           check: { kind: "judged" },
         },
       ],
@@ -367,10 +368,10 @@ export default {
     {
       id: "wrong-heap-kind",
       type: "predict",
-      title: "Keeping three scores with a max-heap",
+      title: "Keeping three scores",
       subskills: ["size-k"],
       prompt: [
-        "The program is meant to keep the three highest scores. It pushes negated scores, so `keep` acts as a max-heap. `abs(x)` drops the minus sign.",
+        "The program is meant to keep the three highest scores. `abs(x)` is `x` without its minus sign, if it has one.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -386,12 +387,12 @@ export default {
       `,
       expected: { kind: "prints", stdout: "[12, 30, 41]\n" },
       explanation: [
-        "In a max-heap the root is the largest score kept, so every pop throws out the best score so far. What survives is the three lowest.",
+        "The scores are pushed negated, so `keep` acts as a max-heap: its root is the largest score kept, and every pop throws out the best score so far. What survives is the three lowest.",
         "To keep the k largest, the value to throw out is the weakest one kept, which is the root of a min-heap.",
       ],
       followUps: [
         {
-          question: "Change line 6 so that the program keeps the three highest scores.",
+          question: "Change one line so that the program keeps the three highest scores.",
           line: 6,
           replacement: "heapq.heappush(keep, s)",
           expected: { kind: "prints", stdout: "[77, 88, 95]\n" },
@@ -553,7 +554,7 @@ export default {
     {
       id: "quietest-callers",
       type: "trace",
-      title: "Count first, then a heap of negated totals",
+      title: "quietest_callers on six calls",
       subskills: ["tuples", "size-k"],
       prompt: [
         "A phone system logs each call as `(caller, minutes)`. A cheaper plan goes to the quietest callers: `quietest_callers(calls, k)` returns the k callers with the fewest minutes in total, fewest first.",
@@ -617,9 +618,15 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "For n calls from m different callers, what is the cost?",
+          question:
+            "For n calls from m different callers, what is the time in Big-O? Give the cost of each of the three stages.",
           answer:
-            "O(n) to build the totals, then O(m log k) for the heap, O(k log k) for the last sort, and O(m + k) extra space.",
+            "O(n) to build the totals, O(m log k) for the heap, and O(k log k) for the last sort.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "How much extra space does it use, in Big-O, and for what?",
+          answer: "O(m + k): a total for each of the m callers, and a heap of about k entries.",
           check: { kind: "judged" },
         },
       ],

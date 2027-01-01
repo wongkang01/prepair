@@ -187,7 +187,7 @@ export default {
     {
       id: "two-aliases-one-copy",
       type: "trace",
-      title: "Two aliases and one copy",
+      title: "Team, squad and backup",
       subskills: ["two-names", "copy"],
       prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:single-function",
@@ -203,15 +203,19 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `team` and `backup` after line 4?",
-          answer:
-            "`team` is `['ash', 'bo', 'cal']`, because `squad` is another name for the same list. `backup` is still `['ash', 'bo']`.",
+          question: "What is `team` after line 4?",
+          answer: "`['ash', 'bo', 'cal']`, because `squad` is another name for the same list.",
           check: {
             kind: "value",
-            expr: "(team, backup)",
-            expected: "(['ash', 'bo', 'cal'], ['ash', 'bo'])",
+            expr: "team",
+            expected: "['ash', 'bo', 'cal']",
             at: { line: 5 },
           },
+        },
+        {
+          question: "What is `backup` after line 4?",
+          answer: "Still `['ash', 'bo']`: the slice on line 3 built a separate list.",
+          check: { kind: "value", expr: "backup", expected: "['ash', 'bo']", at: { line: 5 } },
         },
         {
           question: "What is `squad` after line 5?",
@@ -224,16 +228,14 @@ export default {
           },
         },
         {
-          question: "Just before line 7, is `squad is team` True or False? And just after?",
-          answer:
-            "True before: one list, two names. False after: line 7 points `squad` at a new list.",
-          check: {
-            kind: "value",
-            expr: "squad is team",
-            expected: "False",
-            accept: ["(True, False)"],
-            at: { line: 8 },
-          },
+          question: "Is `squad is team` True just before line 7?",
+          answer: "Yes: one list, two names.",
+          check: { kind: "value", expr: "squad is team", expected: "True", at: { line: 7 } },
+        },
+        {
+          question: "Is `squad is team` True just after line 7?",
+          answer: "No. Line 7 points `squad` at a new list, and `team` stays where it was.",
+          check: { kind: "value", expr: "squad is team", expected: "False", at: { line: 8 } },
         },
         {
           question: "What is printed?",
@@ -244,9 +246,9 @@ export default {
           },
         },
         {
-          question: "How many list objects exist just before line 7, and how many just after?",
-          answer:
-            "Two before: the one `team` and `squad` share, and `backup`. Three after, because line 7 builds a new list.",
+          question:
+            "How many list objects exist just before line 7, and which names refer to each?",
+          answer: "Two. `team` and `squad` refer to one, and `backup` refers to the other.",
           check: { kind: "judged" },
         },
       ],
@@ -257,7 +259,7 @@ export default {
       title: "Three ways to add to a list",
       subskills: ["rebind-or-mutate"],
       prompt: [
-        "You met `+=` on numbers in DSA-B1.3. Line 6 uses it on a list: work out what it does.",
+        "`+=` works on lists as well as on numbers.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:single-function",
@@ -274,28 +276,15 @@ export default {
       `,
       checkpoints: [
         {
-          question:
-            "After line 3, what are `a` and `b`, and are they the same list? Give the lists, then yes or no.",
-          answer:
-            "`a` is `[1, 2, 3]` and `b` is `[1, 2]`. They are different lists: `+` built a new one and only `a` moved to it.",
-          check: {
-            kind: "value",
-            expr: "(a, b, a is b)",
-            expected: "([1, 2, 3], [1, 2], False)",
-            at: { line: 4 },
-          },
+          question: "Are `a` and `b` the same list after line 3?",
+          answer: "No. `+` built a new list, `[1, 2, 3]`, and only `a` moved to it.",
+          check: { kind: "value", expr: "a is b", expected: "False", at: { line: 4 } },
         },
         {
-          question:
-            "After line 6, what is `b`, and is `c` still the same list as `b`? Give the list, then yes or no.",
+          question: "Are `b` and `c` the same list after line 6?",
           answer:
-            "`b` is `[1, 2, 4]`, and `c is b` is True. On a list, `+=` extends the list in place instead of building a new one.",
-          check: {
-            kind: "value",
-            expr: "(b, c is b)",
-            expected: "([1, 2, 4], True)",
-            at: { line: 7 },
-          },
+            "Yes. On a list, `+=` extends the list in place instead of building a new one, so both names now see `[1, 2, 4]`.",
+          check: { kind: "value", expr: "c is b", expected: "True", at: { line: 7 } },
         },
         {
           question: "What is printed?",
@@ -308,8 +297,7 @@ export default {
           },
         },
         {
-          question:
-            "Lines 3 and 6 both look like adding a list. Which one rebinds a name, and which one mutates an object?",
+          question: "Does line 3 rebind a name or mutate a list? And line 6?",
           answer:
             "Line 3 rebinds: `a = a + [3]` builds a new list and moves `a`. Line 6 mutates: `c += [4]` changes the list `c` and `b` share.",
           check: { kind: "judged" },
@@ -365,7 +353,7 @@ export default {
       title: "add_bonus(scores, 5)",
       subskills: ["caller-sees"],
       prompt: [
-        "`def` defines a function. `add_bonus(scores, 5)` runs its body with `marks` and `bonus` set from the call, and `return` hands a value back. Functions come in DSA-B3.1.",
+        "`add_bonus(scores, 5)` runs the lines under `def` with `marks` and `bonus` set from the call, and `return` hands a value back.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:single-function",
@@ -382,7 +370,7 @@ export default {
       `,
       checkpoints: [
         {
-          question: "When line 2 is about to run, is `marks` the same list as `scores`?",
+          question: "Is `marks` the same list as `scores` when line 2 is about to run?",
           answer: "Yes. The call bound `marks` to the very list `scores` refers to.",
           check: {
             kind: "value",
@@ -392,14 +380,13 @@ export default {
           },
         },
         {
-          question: "After line 3, is `marks` still the same list as `scores`?",
+          question: "Is `marks` the same list as `scores` after line 3?",
           answer:
             "No. `marks + [0]` built a new list, and only the local name `marks` moved to it.",
           check: {
             kind: "value",
-            expr: "(marks is scores, marks)",
-            expected: "(False, [50, 60, 5, 0])",
-            accept: ["False"],
+            expr: "marks is scores",
+            expected: "False",
             at: { line: 4 },
           },
         },
@@ -473,7 +460,7 @@ export default {
     {
       id: "plan-the-week",
       type: "predict",
-      title: "Copies and an alias",
+      title: "Planning the week",
       subskills: ["copy"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -504,7 +491,7 @@ export default {
     {
       id: "log-and-view",
       type: "trace",
-      title: "An alias that stops being one",
+      title: "A log and its view",
       subskills: ["two-names", "copy"],
       prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:single-function",
@@ -520,7 +507,8 @@ export default {
       checkpoints: [
         {
           question: "Each time line 4 is about to run, is `view` the same list as `log`?",
-          answer: "True, True, then False: line 6 on the second turn moved `view` to a copy.",
+          answer: "Yes, yes, then no: line 6 on the second turn moved `view` to a copy.",
+          format: "Yes or no for each turn, in order",
           check: {
             kind: "value",
             expr: "view is log",
@@ -529,13 +517,12 @@ export default {
           },
         },
         {
-          question:
-            "What are `log` and `view` just after line 6 runs, and are they the same list? Give the lists, then yes or no.",
-          answer: "Both are `[0, 10]`, but they are now two separate lists.",
+          question: "Is `view == log` True just after line 6 runs?",
+          answer: "Yes. They are two separate lists now, but both hold `[0, 10]`.",
           check: {
             kind: "value",
-            expr: "(log, view, view is log)",
-            expected: "([0, 10], [0, 10], False)",
+            expr: "view == log",
+            expected: "True",
             at: { line: 6, moment: "after" },
           },
         },
@@ -1173,75 +1160,6 @@ export default {
 
   exercises: [
     {
-      id: "without-first",
-      kind: "code",
-      title: "without_first(items)",
-      subskills: ["copy", "caller-sees"],
-      statement: [
-        "A race list puts last year's winner first. The results page wants everyone after the winner, but the full list is used again later.",
-        "Write `without_first(items)`, which returns a new list of every item but the first, and does not change `items`. An empty list gives an empty list.",
-      ],
-      starter: py`
-        def without_first(items):
-            pass
-      `,
-      tests: [
-        {
-          setup: "xs = [4, 5, 6]\nout = without_first(xs)",
-          call: "(out, xs)",
-          expected: "([5, 6], [4, 5, 6])",
-        },
-        { call: "without_first([])", expected: "[]" },
-        { call: 'without_first(["solo"])', expected: "[]" },
-        {
-          setup: "xs = [1, 2]\nout = without_first(xs)\nout.append(3)",
-          call: "xs",
-          expected: "[1, 2]",
-        },
-      ],
-      reference: py`
-        def without_first(items):
-            return items[1:]
-      `,
-      alsoAccepted: [
-        py`
-          def without_first(items):
-              out = list(items)
-              if len(out) > 0:
-                  out.pop(0)
-              return out
-        `,
-      ],
-      wrong: [
-        {
-          why: "Pops from `items` itself, so the caller loses its first item.",
-          code: py`
-            def without_first(items):
-                if len(items) > 0:
-                    items.pop(0)
-                return items
-          `,
-        },
-        {
-          why: "Copies through an alias, `out = items`, so the pop still reaches the caller's list.",
-          code: py`
-            def without_first(items):
-                out = items
-                if len(out) > 0:
-                    out.pop(0)
-                return out
-          `,
-        },
-        {
-          why: "Slices from 2, which is off by one and drops the second item as well.",
-          code: py`
-            def without_first(items):
-                return items[2:]
-          `,
-        },
-      ],
-    },
-    {
       id: "clear-in-place",
       kind: "code",
       title: "clear_in_place(items)",
@@ -1322,8 +1240,8 @@ export default {
       judgeLooksFor: [
         "`b = a` builds no new list: it binds `b` to the same object `a` refers to, so `a is b` is True.",
         "`sort` mutates the list in place; it does not rebind `b`, so every name that refers to the list sees the new order.",
-        "A copy first, `b = a[:]` or `b = list(a)`, then `b.sort()`, leaves `a` alone.",
-        "`sorted(a)` builds a new sorted list and leaves `a` alone (DSA-S1.3); accept it as one of the two ways.",
+        "One way to sort that leaves `a` alone, such as `b = a[:]` and then `b.sort()`.",
+        "A second way, such as `b = list(a)` and then `b.sort()`, or `sorted(a)`, which builds a new sorted list.",
       ],
     },
   ],

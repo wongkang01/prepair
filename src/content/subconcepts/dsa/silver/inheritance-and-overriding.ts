@@ -151,9 +151,9 @@ export default {
         statement:
           "Decide between is-a (inheritance) and has-a (composition) for a described relationship.",
         opening:
-          '"Should an `Itinerary` class inherit from `list`, or hold one? And should `Lecturer` inherit from `Employee`?"',
+          '"An `Itinerary` must keep its stops in date order. Callers add a stop, and ask for the next one. Should the class inherit from `list`, or hold one? Why?"',
         level4:
-          '"A lecturer is a kind of employee: anything code does with an employee works on a lecturer, so inheritance fits, and the payroll loop takes lecturers unchanged. An itinerary is not a kind of list; it has one. Inheriting would hand callers every list method, so they could insert, sort or clear stops in ways that break the itinerary\'s rules. Holding `self._stops` and exposing only `add_stop` and `next_stop` keeps the interface small and the invariant mine. My test: could the new class stand in for the parent everywhere the parent is used? If not, compose. The cost of composing is one short method for each call I pass on."',
+          '"Hold one. An itinerary is not a kind of list; it has one. Inheriting would hand callers every list method, so they could append a stop at the end, sort by name or clear the list, and the date order would be gone. Holding `self._stops` and exposing only `add_stop` and `next_stop` keeps the interface small, and only my own methods can break the order. My test: could the new class stand in for the parent everywhere the parent is used? A lecturer passes that test against an employee, so there I would inherit. The cost of composing is one short method for each call I pass on."',
         belowLevel4:
           "The player inherits to reuse code whenever two classes share some methods, without asking whether one is a kind of the other.",
       },
@@ -209,32 +209,34 @@ export default {
       `,
       checkpoints: [
         {
-          question:
-            'Name two classes for `SmokeAlarm("loft")`: the one whose `__init__` runs, then the class of `self` inside it.',
-          answer: "`Alarm.__init__`, inherited, with `self` a `SmokeAlarm`.",
+          question: 'Which class is the `__init__` written in that runs for `SmokeAlarm("loft")`?',
+          format: "A class name",
+          answer: "`Alarm`. `SmokeAlarm` has no `__init__` of its own, so it inherits this one.",
           check: {
             kind: "value",
-            expr: "type(self).__name__",
-            expected: "'SmokeAlarm'",
-            accept: ["('Alarm.__init__', 'SmokeAlarm')", "('Alarm', 'SmokeAlarm')"],
+            expr: "next(c.__name__ for c in type(self).__mro__ if '__init__' in vars(c))",
+            expected: "'Alarm'",
+            accept: ["'class Alarm'", "'Alarm class'", "'Alarm.__init__'"],
             at: { line: 5, when: "room == 'loft'" },
           },
         },
         {
           question:
-            "`report` is written in `Alarm`. When it runs for the kitchen alarm, which class is `self.volume` found on, and what is it?",
+            '`report` is written in `Alarm`. When it runs for the alarm in room "kitchen", which class is `self.volume` found on, and what is its value?',
+          format: "class, value",
           answer: "On `SmokeAlarm`, the first class up the chain that sets it: 2.",
           check: {
             kind: "value",
-            expr: "self.volume",
-            expected: "2",
-            accept: ["('SmokeAlarm', 2)", "('SmokeAlarm class', 2)", "('SmokeAlarm.volume', 2)"],
+            expr: "(next(c.__name__ for c in type(self).__mro__ if 'volume' in vars(c)), self.volume)",
+            expected: "('SmokeAlarm', 2)",
+            accept: ["('SmokeAlarm class', 2)", "('SmokeAlarm.volume', 2)"],
             at: { line: 11, when: "self.room == 'kitchen'" },
           },
         },
         {
           question:
-            "What is the call stack when line 18 runs for the kitchen alarm, outermost first? Give the function names, separated by commas, starting with `module`.",
+            'What is the call stack when line 18 runs for the alarm in room "kitchen", outermost first? Give the function names, separated by commas, starting with `module`.',
+          format: "Function names, separated by commas",
           answer:
             "The module, then `report`, then `KitchenAlarm.sound`, then `SmokeAlarm.sound`, reached through `super()`.",
           check: {
@@ -309,18 +311,20 @@ export default {
       checkpoints: [
         {
           question: "On line 20, `Base.label` runs for `x`. Which class is `self.colour` found on?",
+          format: "A class name",
           answer: "On `Mid`: `x` has no attribute of its own yet, and `Leaf` sets no colour.",
           check: {
             kind: "value",
-            expr: "(type(self).__name__, self.colour)",
-            expected: "('Leaf', 'blue')",
-            accept: ["'Mid'", "('Mid', 'blue')", "'class Mid'", "'Mid class'", "'Mid.colour'"],
+            expr: "next(c.__name__ for c in type(self).__mro__ if 'colour' in vars(c))",
+            expected: "'Mid'",
+            accept: ["'class Mid'", "'Mid class'", "'Mid.colour'", "('Mid', 'blue')"],
             at: { line: 6, hit: 1 },
           },
         },
         {
           question:
             "What is the call stack when line 6 runs for `x`, outermost first? Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer: "The module, then `Leaf.label`, then `Base.label`, reached through `super()`.",
           check: {
             kind: "value",
@@ -333,29 +337,47 @@ export default {
         {
           question:
             "Line 21 sets `Mid.size`. Name the classes that hold a `size` of their own afterwards.",
+          format: "class names, separated by commas",
           answer: "`Base` with 1 and `Mid` with 5. `Leaf` has none; it reads `Mid`'s.",
           check: {
             kind: "value",
-            expr: "('size' in vars(Base), 'size' in vars(Mid), 'size' in vars(Leaf))",
-            expected: "(True, True, False)",
-            accept: ["('Base', 'Mid')", "('Mid', 'Base')"],
+            expr: "sorted(c.__name__ for c in (Base, Mid, Leaf) if 'size' in vars(c))",
+            expected: "['Base', 'Mid']",
+            accept: ["['Mid', 'Base']"],
             at: { line: 22 },
           },
         },
         {
-          question: "After line 22, where is `x.colour` found, and does `y.colour` change?",
-          answer: "On `x` itself, red. `y` still finds blue on `Mid`.",
+          question: "After line 22, on which object or class is `x.colour` found?",
+          format: "An object or a class",
+          answer: "On `x` itself. The assignment gave `x` an attribute of its own.",
           check: {
             kind: "value",
-            expr: "(x.colour, y.colour, Mid.colour)",
-            expected: "('red', 'blue', 'blue')",
+            expr: "'x' if 'colour' in vars(x) else 'Mid'",
+            expected: "'x'",
             accept: [
-              "('x', False)",
-              "('x itself', False)",
-              "('instance', False)",
-              "('instance x', False)",
-              "('x.colour', False)",
+              "'x itself'",
+              "'on x'",
+              "'on x itself'",
+              "'x.colour'",
+              "'instance'",
+              "'the instance'",
+              "'instance x'",
+              "'the instance x'",
+              "'object x'",
+              "'the object x'",
+              "('x', 'red')",
             ],
+            at: { line: 23 },
+          },
+        },
+        {
+          question: "Does line 22 change what `y.colour` gives?",
+          answer: "No. `y` still finds blue on `Mid`, which line 22 never touches.",
+          check: {
+            kind: "value",
+            expr: "y.colour != 'blue'",
+            expected: "False",
             at: { line: 23 },
           },
         },
@@ -369,7 +391,7 @@ export default {
     {
       id: "three-greeters",
       type: "predict",
-      title: "Inherited, replaced, extended",
+      title: "Three greeters",
       subskills: ["override-or-extend"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -415,7 +437,7 @@ export default {
     {
       id: "missing-super-init",
       type: "predict",
-      title: "A child __init__ without super()",
+      title: "An online course",
       subskills: ["which-init"],
       prompt: [
         "Give the output without running the code. If the program stops with an error, give what was printed before it and the error's type.",
@@ -466,7 +488,7 @@ export default {
     {
       id: "abstract-gauge",
       type: "predict",
-      title: "A subclass that misses an abstract method",
+      title: "Two gauges",
       subskills: ["abstract-base"],
       prompt: [
         "Give the output without running the code. If the program stops with an error, give what was printed before it and the error's type.",
@@ -490,26 +512,26 @@ export default {
                 return 21
 
 
-        class Broken(Gauge):
+        class Manual(Gauge):
             def report(self):
-                return "no reading"
+                return "by hand"
 
 
         print(Thermo().report())
-        b = Broken()
-        print(b.report())
+        m = Manual()
+        print(m.report())
       `,
       expected: { kind: "raises", exception: "TypeError", stdout: "reading 21\n" },
       explanation: [
         "`Thermo` provides `read`, so it can be made, and it inherits `report`, which calls its `read`.",
-        "`Broken` overrides `report` but still lacks `read`, so `Broken()` raises `TypeError` before `report` could ever be called.",
+        "`Manual` overrides `report` but still lacks `read`, so `Manual()` raises `TypeError` before `report` could ever be called.",
       ],
       followUps: [
         {
           question: "Line 19 becomes `def read(self):`. What is printed now?",
           line: 19,
           replacement: "def read(self):",
-          expected: { kind: "prints", stdout: "reading 21\nreading no reading\n" },
+          expected: { kind: "prints", stdout: "reading 21\nreading by hand\n" },
         },
       ],
     },
@@ -600,7 +622,7 @@ export default {
     {
       id: "deck-of-cards",
       type: "predict",
-      title: "Inheriting from list against holding one",
+      title: "Two decks of cards",
       subskills: ["is-a-or-has-a"],
       prompt: [
         "Give the output without running the code. If the program stops with an error, give what was printed before it and the error's type.",
@@ -612,7 +634,7 @@ export default {
                 return self.pop()
 
 
-        class SafeDeck:
+        class Pack:
             def __init__(self, cards):
                 self._cards = list(cards)
 
@@ -627,14 +649,14 @@ export default {
         d.append("A")
         print(len(d), d.count("A"))
         print(d.deal())
-        s = SafeDeck(["A", "K", "Q"])
-        print(s.deal(), s.size())
-        s.append("A")
+        p = Pack(["A", "K", "Q"])
+        print(p.deal(), p.size())
+        p.append("A")
       `,
       expected: { kind: "raises", exception: "AttributeError", stdout: "4 2\nA\nQ 2\n" },
       explanation: [
         "`Deck` is a kind of list, so every list method comes with it, including `append`, which puts a second ace in the deck.",
-        "`SafeDeck` has a list. Callers get only `deal` and `size`, so `s.append` does not exist, and no caller can add a card.",
+        "`Pack` has a list. Callers get only `deal` and `size`, so `p.append` does not exist, and no caller can add a card that way.",
       ],
     },
     {
@@ -1051,10 +1073,9 @@ export default {
       title: "A boat with a new motor",
       subskills: ["is-a-or-has-a", "polymorphism"],
       prompt: [
-        "A boatyard builds boats and changes their motors. The two motor classes are given, and every motor has a `run()` method that returns the sound it makes. Finish `Boat`.",
+        "A boatyard builds boats and changes their motors. The two motor classes are given, and every motor has a `run()` method that returns the sound it makes. Write `Boat`.",
         "`Boat(motor)` makes a boat with that motor object in it. `boat.fit(motor)` takes the old motor out and puts the new one in. `boat.go()` runs the motor that is in the boat at that moment, once, and returns what its `run()` returns.",
         "The yard will buy motor classes that are not written yet. They will have a `run()` method and may have nothing else in common with these two. `Boat` must work with them unchanged.",
-        "A boat is not a motor, so `Boat` must not have a `run` method.",
       ],
       starter: py`
         class PetrolMotor:
@@ -1068,14 +1089,7 @@ export default {
 
 
         class Boat:
-            def __init__(self, motor):
-                pass
-
-            def fit(self, motor):
-                pass
-
-            def go(self):
-                pass
+            pass
       `,
       tests: [
         {
@@ -1098,7 +1112,6 @@ export default {
           call: "[b.go(), b.go(), b.go()]",
           expected: "['chuff 1', 'chuff 2', 'chuff 3']",
         },
-        { call: "hasattr(Boat(PetrolMotor()), 'run')", expected: "False" },
       ],
       reference: py`
         class PetrolMotor:
@@ -1168,7 +1181,7 @@ export default {
       ],
       wrong: [
         {
-          why: "Makes a boat a kind of petrol motor, so it roars whatever motor is fitted and has a `run` of its own.",
+          why: "Makes a boat a kind of petrol motor, so `go` finds the boat's own `run` and roars whatever motor is fitted.",
           code: py`
             class PetrolMotor:
                 def run(self):
@@ -2718,35 +2731,35 @@ export default {
       title: "total_area(shapes), then a triangle",
       subskills: ["polymorphism", "abstract-base"],
       statement: [
-        "`Shape`, `Circle` and `Rectangle` are given.",
+        "`Shape(width, height)` is a shape that just fits in a box of that size. Each subclass provides `share()`, the part of its box that the shape fills, from 0 to 1, and `area()` uses it. `Tile` fills its whole box. `Corner` is an L shape that fills three quarters of its box.",
         "Write `total_area(shapes)`, which returns the sum of the areas of the shapes in the list, 0 for an empty list. It must work for any subclass of `Shape`, including ones written later, so it may not use `isinstance` or `type`.",
-        "Then write `Triangle(base, height)`, whose area is half of base times height, without changing `total_area`.",
+        "Then write `Triangle(base, height)`, whose area is half of base times height, without changing `total_area` or `Shape`.",
       ],
       starter: py`
         from abc import ABC, abstractmethod
 
 
         class Shape(ABC):
-            @abstractmethod
-            def area(self):
-                pass
-
-
-        class Circle(Shape):
-            def __init__(self, radius):
-                self.radius = radius
-
-            def area(self):
-                return 3.14 * self.radius * self.radius
-
-
-        class Rectangle(Shape):
             def __init__(self, width, height):
                 self.width = width
                 self.height = height
 
+            @abstractmethod
+            def share(self):
+                pass
+
             def area(self):
-                return self.width * self.height
+                return self.width * self.height * self.share()
+
+
+        class Tile(Shape):
+            def share(self):
+                return 1
+
+
+        class Corner(Shape):
+            def share(self):
+                return 0.75
 
 
         def total_area(shapes):
@@ -2759,14 +2772,14 @@ export default {
       forbidden: ["isinstance", "type"],
       tests: [
         { call: "total_area([])", expected: "0" },
-        { call: "total_area([Rectangle(2, 3), Rectangle(1, 1)])", expected: "7" },
+        { call: "total_area([Tile(2, 3), Tile(1, 1)])", expected: "7" },
+        { call: "total_area([Tile(2, 3), Corner(6, 4)])", expected: "24.0" },
         { call: "Triangle(4, 5).area()", expected: "10.0" },
-        { call: "total_area([Rectangle(2, 3), Triangle(4, 5)])", expected: "16.0" },
+        { call: "total_area([Tile(2, 3), Triangle(4, 5)])", expected: "16.0" },
         {
-          setup:
-            "class Square(Shape):\n    def __init__(self, side):\n        self.side = side\n\n    def area(self):\n        return self.side * self.side",
-          call: "total_area([Square(3), Square(1)])",
-          expected: "10",
+          setup: "class Stripe(Shape):\n    def share(self):\n        return 0.25",
+          call: "total_area([Stripe(8, 3), Stripe(4, 2)])",
+          expected: "8.0",
         },
       ],
       reference: py`
@@ -2774,26 +2787,26 @@ export default {
 
 
         class Shape(ABC):
-            @abstractmethod
-            def area(self):
-                pass
-
-
-        class Circle(Shape):
-            def __init__(self, radius):
-                self.radius = radius
-
-            def area(self):
-                return 3.14 * self.radius * self.radius
-
-
-        class Rectangle(Shape):
             def __init__(self, width, height):
                 self.width = width
                 self.height = height
 
+            @abstractmethod
+            def share(self):
+                pass
+
             def area(self):
-                return self.width * self.height
+                return self.width * self.height * self.share()
+
+
+        class Tile(Shape):
+            def share(self):
+                return 1
+
+
+        class Corner(Shape):
+            def share(self):
+                return 0.75
 
 
         def total_area(shapes):
@@ -2804,12 +2817,8 @@ export default {
 
 
         class Triangle(Shape):
-            def __init__(self, base, height):
-                self.base = base
-                self.height = height
-
-            def area(self):
-                return self.base * self.height / 2
+            def share(self):
+                return 0.5
       `,
       alsoAccepted: [
         py`
@@ -2817,26 +2826,26 @@ export default {
 
 
           class Shape(ABC):
-              @abstractmethod
-              def area(self):
-                  pass
-
-
-          class Circle(Shape):
-              def __init__(self, radius):
-                  self.radius = radius
-
-              def area(self):
-                  return 3.14 * self.radius * self.radius
-
-
-          class Rectangle(Shape):
               def __init__(self, width, height):
                   self.width = width
                   self.height = height
 
+              @abstractmethod
+              def share(self):
+                  pass
+
               def area(self):
-                  return self.width * self.height
+                  return self.width * self.height * self.share()
+
+
+          class Tile(Shape):
+              def share(self):
+                  return 1
+
+
+          class Corner(Shape):
+              def share(self):
+                  return 0.75
 
 
           def total_area(shapes):
@@ -2845,8 +2854,52 @@ export default {
 
           class Triangle(Shape):
               def __init__(self, base, height):
+                  super().__init__(base, height)
+
+              def share(self):
+                  return 1 / 2
+        `,
+        py`
+          from abc import ABC, abstractmethod
+
+
+          class Shape(ABC):
+              def __init__(self, width, height):
+                  self.width = width
+                  self.height = height
+
+              @abstractmethod
+              def share(self):
+                  pass
+
+              def area(self):
+                  return self.width * self.height * self.share()
+
+
+          class Tile(Shape):
+              def share(self):
+                  return 1
+
+
+          class Corner(Shape):
+              def share(self):
+                  return 0.75
+
+
+          def total_area(shapes):
+              total = 0
+              for shape in shapes:
+                  total = total + shape.area()
+              return total
+
+
+          class Triangle(Shape):
+              def __init__(self, base, height):
                   self.base = base
                   self.height = height
+
+              def share(self):
+                  return 0.5
 
               def area(self):
                   return self.base * self.height / 2
@@ -2860,76 +2913,73 @@ export default {
 
 
             class Shape(ABC):
-                @abstractmethod
-                def area(self):
-                    pass
-
-
-            class Circle(Shape):
-                def __init__(self, radius):
-                    self.radius = radius
-
-                def area(self):
-                    return 3.14 * self.radius * self.radius
-
-
-            class Rectangle(Shape):
                 def __init__(self, width, height):
                     self.width = width
                     self.height = height
 
+                @abstractmethod
+                def share(self):
+                    pass
+
                 def area(self):
-                    return self.width * self.height
+                    return self.width * self.height * self.share()
+
+
+            class Tile(Shape):
+                def share(self):
+                    return 1
+
+
+            class Corner(Shape):
+                def share(self):
+                    return 0.75
 
 
             def total_area(shapes):
                 total = 0
                 for shape in shapes:
-                    if isinstance(shape, Rectangle):
-                        total = total + shape.width * shape.height
-                    elif isinstance(shape, Circle):
-                        total = total + 3.14 * shape.radius * shape.radius
+                    box = shape.width * shape.height
+                    if isinstance(shape, Tile):
+                        total = total + box
+                    elif isinstance(shape, Corner):
+                        total = total + box * 0.75
                     elif isinstance(shape, Triangle):
-                        total = total + shape.base * shape.height / 2
+                        total = total + box / 2
                 return total
 
 
             class Triangle(Shape):
-                def __init__(self, base, height):
-                    self.base = base
-                    self.height = height
-
-                def area(self):
-                    return self.base * self.height / 2
+                def share(self):
+                    return 0.5
           `,
         },
         {
-          why: "Forgets the half in the triangle's area.",
+          why: "Writes `area` but not `share`, so `Triangle` is still abstract and cannot be made.",
           code: py`
             from abc import ABC, abstractmethod
 
 
             class Shape(ABC):
-                @abstractmethod
-                def area(self):
-                    pass
-
-
-            class Circle(Shape):
-                def __init__(self, radius):
-                    self.radius = radius
-
-                def area(self):
-                    return 3.14 * self.radius * self.radius
-
-
-            class Rectangle(Shape):
                 def __init__(self, width, height):
                     self.width = width
                     self.height = height
 
+                @abstractmethod
+                def share(self):
+                    pass
+
                 def area(self):
-                    return self.width * self.height
+                    return self.width * self.height * self.share()
+
+
+            class Tile(Shape):
+                def share(self):
+                    return 1
+
+
+            class Corner(Shape):
+                def share(self):
+                    return 0.75
 
 
             def total_area(shapes):
@@ -2940,12 +2990,49 @@ export default {
 
 
             class Triangle(Shape):
-                def __init__(self, base, height):
-                    self.base = base
+                def area(self):
+                    return self.width * self.height / 2
+          `,
+        },
+        {
+          why: "Says that a triangle fills its whole box, so its area is twice what it should be.",
+          code: py`
+            from abc import ABC, abstractmethod
+
+
+            class Shape(ABC):
+                def __init__(self, width, height):
+                    self.width = width
                     self.height = height
 
+                @abstractmethod
+                def share(self):
+                    pass
+
                 def area(self):
-                    return self.base * self.height
+                    return self.width * self.height * self.share()
+
+
+            class Tile(Shape):
+                def share(self):
+                    return 1
+
+
+            class Corner(Shape):
+                def share(self):
+                    return 0.75
+
+
+            def total_area(shapes):
+                total = 0
+                for shape in shapes:
+                    total = total + shape.area()
+                return total
+
+
+            class Triangle(Shape):
+                def share(self):
+                    return 1
           `,
         },
         {
@@ -2955,26 +3042,26 @@ export default {
 
 
             class Shape(ABC):
-                @abstractmethod
-                def area(self):
-                    pass
-
-
-            class Circle(Shape):
-                def __init__(self, radius):
-                    self.radius = radius
-
-                def area(self):
-                    return 3.14 * self.radius * self.radius
-
-
-            class Rectangle(Shape):
                 def __init__(self, width, height):
                     self.width = width
                     self.height = height
 
+                @abstractmethod
+                def share(self):
+                    pass
+
                 def area(self):
-                    return self.width * self.height
+                    return self.width * self.height * self.share()
+
+
+            class Tile(Shape):
+                def share(self):
+                    return 1
+
+
+            class Corner(Shape):
+                def share(self):
+                    return 0.75
 
 
             def total_area(shapes):
@@ -2985,12 +3072,8 @@ export default {
 
 
             class Triangle(Shape):
-                def __init__(self, base, height):
-                    self.base = base
-                    self.height = height
-
-                def area(self):
-                    return self.base * self.height / 2
+                def share(self):
+                    return 0.5
           `,
         },
       ],

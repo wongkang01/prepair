@@ -4,11 +4,11 @@
 import { createHash } from "node:crypto";
 import { forbiddenMessage } from "../content/forbidden";
 import { normaliseExact, type Outcome, type Program, type Subconcept } from "../content/schema";
-import { replaceLine } from "./edit";
+import { printsConstants, replaceLine } from "./edit";
 import type { ContentItem } from "./items";
-import { editLines } from "./items";
+import { editLines, freeBrackets, NO_VALUE } from "./items";
 import type { JobOutcome, PythonPool, RunJob } from "./pool";
-import type { HiddenTest, PyFile } from "./protocol";
+import type { HiddenTest, PyFile, TypedValue } from "./protocol";
 import type {
   Answer,
   AnswerJudge,
@@ -208,6 +208,9 @@ function asPrinted(line: string): string {
   return out;
 }
 
+/** "Prints nothing" in words, for a program whose output is empty. */
+const SAYS_NOTHING = /^\(?(?:it )?(?:prints? )?(?:nothing(?: is)?(?: printed)?|no output)\)?\.?$/i;
+
 /**
  * A typed output against the recorded one: right as stdoutEqual compares them, or right with a
  * note when only the separators print writes, or the spacing and quote marks inside a printed
@@ -215,6 +218,7 @@ function asPrinted(line: string): string {
  */
 export function typedOutput(typed: string, expected: string): { right: boolean; note?: string } {
   if (stdoutEqual(typed, expected)) return { right: true };
+  if (stdoutEqual("", expected) && SAYS_NOTHING.test(typed.trim())) return { right: true };
   const lines = (s: string) =>
     s
       .replace(/\r\n/g, "\n")
@@ -413,6 +417,17 @@ function verdictPart(p: PendingJudge, v: JudgeVerdict): PartResult {
   return part(p.part.id, v.mark, { feedback: v.feedback, recorded: p.recorded, credit: share });
 }
 
+/** The program of a trace as the player sees it, with its line numbers, for the judge. */
+function programForJudge(item: ContentItem): string[] {
+  if (item.kind !== "trace") return [];
+  const files =
+    typeof item.program === "string" ? [{ path: "main.py", code: item.program }] : item.program;
+  return files.map(({ path, code }) => {
+    const lines = code.replace(/\n$/, "").split("\n");
+    return [`${path}, with line numbers:`, ...lines.map((l, i) => `${i + 1}  ${l}`)].join("\n");
+  });
+}
+
 /** Marks judged parts in one request. Empty answers are wrong without asking, and an answer
  * judged before is not asked again. */
 async function judgeParts(ctx: MarkContext, item: ContentItem, pending: PendingJudge[]) {
@@ -443,7 +458,7 @@ async function judgeParts(ctx: MarkContext, item: ContentItem, pending: PendingJ
           ctx.judge,
           {
             subconcept: { id: s.id, name: s.name, track: s.track, tier: s.tier },
-            item: { title: item.title, prompt: item.prompt },
+            item: { title: item.title, prompt: [...item.prompt, ...programForJudge(item)] },
             parts: asked.map((p) => p.part),
           },
           ctx.judgeTimeoutMs,
@@ -484,7 +499,7 @@ async function markTrace(
   answer: AnswerOf<"trace">,
 ): Promise<Marked> {
   const parts: (PartResult | null)[] = item.checkpoints.map(() => null);
-  const values: { index: number; typed: string; expected: string; accept: string[] }[] = [];
+  const values: (TypedValue & { index: number })[] = [];
   const judged: PendingJudge[] = [];
   item.checkpoints.forEach((c, i) => {
     const id = `checkpoint-${i + 1}`;
@@ -514,13 +529,20 @@ async function markTrace(
         recorded: c.answer,
       });
     } else if (check.kind === "value") {
-      values.push({ index: i, typed, expected: check.expected, accept: check.accept ?? [] });
+      values.push({
+        index: i,
+        typed,
+        expected: check.expected,
+        accept: check.accept ?? [],
+        freeBrackets: freeBrackets(check),
+      });
     } else if (check.kind === "runs") {
       values.push({
         index: i,
         typed: typedCount(typed),
         expected: String(check.expected),
         accept: [],
+        freeBrackets: 0,
       });
     } else {
       judged.push({
@@ -534,7 +556,7 @@ async function markTrace(
       run(
         {
           kind: "values",
-          items: values.map(({ typed, expected, accept }) => ({ typed, expected, accept })),
+          items: values.map(({ index: _, ...value }) => value),
         },
         VALUES_MS,
       ),
@@ -605,6 +627,12 @@ async function markPredict(
     if (given.replacement.replace(/\n+$/, "").split("\n").length > allowed) {
       return part(id, "wrong", {
         feedback: `Replace the line with at most ${allowed} lines.`,
+        recorded,
+      });
+    }
+    if (printsConstants(given.replacement, f.replacement)) {
+      return part(id, "wrong", {
+        feedback: "Change what the program does. Printing the wanted output does not count.",
         recorded,
       });
     }
@@ -1041,34 +1069,6 @@ const HEDGES = new Set(
 const COMPARISONS = new Set(
   "over under above below than less more fewer least most up to minus".split(" "),
 );
-
-/** Ways of writing "no value", equal where the recorded cell is one of them. */
-const NO_VALUE = new Set([
-  "none",
-  "nothing",
-  "nobody",
-  "null",
-  "n/a",
-  "na",
-  "-",
-  "--",
-  "gone",
-  "not set",
-  "not set yet",
-  "not read",
-  "not read yet",
-  "not sent",
-  "not sent yet",
-  "unset",
-  "undefined",
-  "absent",
-  "empty",
-  "no value",
-  "no key",
-  "none yet",
-  "not used",
-  "unused",
-]);
 
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
 

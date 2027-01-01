@@ -1,10 +1,13 @@
 // Checks that need more than the schema: agreement with src/content/map.ts and CURRICULUM.md,
 // references to other subconcepts, the links a content file may use, and authoring rules such as
 // no em dashes, which the app does not need checked at runtime.
+import type { z } from "zod";
 import { CURRICULUM_MAP } from "../../src/content/map";
 import {
+  type AnswerTableSchema,
   contentPath,
   normaliseExact,
+  type SdSubconcept,
   type Subconcept,
   TIERS,
   type Tier,
@@ -115,8 +118,61 @@ export function linkAgreement(s: Subconcept, all: ReadonlyMap<string, Subconcept
 }
 
 /**
- * Authoring rules the app does not depend on: no em dash or unfinished TODO anywhere, and no
- * `accept` entry that already matches its exact cell.
+ * How far the right option's length may stand out from the wrong ones before it gives itself
+ * away: longer than the longest, or shorter than the shortest, by these shares and by more than
+ * OPTION_SLACK characters.
+ */
+export const OPTION_LONGER = 1.25;
+export const OPTION_SHORTER = 0.6;
+export const OPTION_SLACK = 12;
+
+const codeNames = (text: string): string[] =>
+  [...text.matchAll(/`([^`]+)`/g)].flatMap((m) => (m[1] ? [m[1]] : []));
+
+/** What gives a multiple-choice answer away without knowing the topic, or null. */
+export function giveAway(
+  question: SdSubconcept["questions"]["multipleChoice"][number],
+): string | null {
+  const right = question.options.find((o) => o.correct)?.text ?? "";
+  const wrong = question.options.filter((o) => !o.correct).map((o) => o.text);
+  const longest = Math.max(...wrong.map((t) => t.length));
+  const shortest = Math.min(...wrong.map((t) => t.length));
+  if (right.length > longest * OPTION_LONGER && right.length - longest > OPTION_SLACK) {
+    return `the right option stands out as the longest (${right.length} characters, the wrong ones at most ${longest})`;
+  }
+  if (right.length < shortest * OPTION_SHORTER && shortest - right.length > OPTION_SLACK) {
+    return `the right option stands out as the shortest (${right.length} characters, the wrong ones at least ${shortest})`;
+  }
+  const only = codeNames(question.question).find(
+    (name) => right.includes(name) && !wrong.some((t) => t.includes(name)),
+  );
+  return only ? `only the right option repeats \`${only}\` from the question` : null;
+}
+
+/** An internal subconcept code, such as DSA-B4.1, which means nothing to a player. */
+const INTERNAL_CODE = /\b(?:DSA|SD)-[A-Z]\d+\.\d+\b/;
+
+/** What is wrong with an answer table's columns for a player: a fixed answer, or no question. */
+function columnFaults(
+  table: z.infer<typeof AnswerTableSchema>,
+): { column: string; message: string }[] {
+  return table.columns.flatMap(({ id, label, marking }) => {
+    const cells = new Set(table.rows.map((row) => row.cells[id]));
+    const faults: { column: string; message: string }[] = [];
+    if (marking !== "judged" && table.rows.length > 2 && cells.size === 1) {
+      faults.push({ column: id, message: "has the same answer in every row" });
+    }
+    if (/^notes?$/i.test(label.trim())) {
+      faults.push({ column: id, message: "is headed Note, which asks the player nothing" });
+    }
+    return faults;
+  });
+}
+
+/**
+ * Authoring rules the app does not depend on: no em dash, internal code or unfinished TODO
+ * anywhere, no multiple-choice answer or table column that gives itself away, and no `accept`
+ * entry that already matches its exact cell.
  */
 export function authoringChecks(s: Subconcept): Failure[] {
   const failures: Failure[] = [];
@@ -125,6 +181,13 @@ export function authoringChecks(s: Subconcept): Failure[] {
       const field = fieldPath(s, path);
       if (value.includes("\u2014")) failures.push({ field, message: "contains an em dash" });
       if (value.startsWith("TODO")) failures.push({ field, message: "is still TODO" });
+      const code = path[0] === "code" ? null : INTERNAL_CODE.exec(value);
+      if (code) {
+        failures.push({
+          field,
+          message: `names ${code[0]}, a code players never see: use its name`,
+        });
+      }
     } else if (Array.isArray(value)) {
       for (const [i, v] of value.entries()) walk(v, [...path, i]);
     } else if (value && typeof value === "object") {
@@ -133,9 +196,16 @@ export function authoringChecks(s: Subconcept): Failure[] {
   };
   walk(s, []);
   if (s.track === "system-design") {
+    for (const question of s.questions.multipleChoice) {
+      const message = giveAway(question);
+      if (message) failures.push({ field: `questions.multipleChoice[${question.id}]`, message });
+    }
     for (const drill of s.drills) {
       const key = drill.type === "implement" ? "answer" : "table";
       const table = drill.type === "implement" ? drill.answer : drill.table;
+      for (const { column, message } of columnFaults(table)) {
+        failures.push({ field: `drills[${drill.id}].${key}.columns[${column}]`, message });
+      }
       table.rows.forEach((row, r) => {
         for (const [id, answers] of Object.entries(row.accept)) {
           if (table.columns.find((c) => c.id === id)?.marking !== "exact") continue;

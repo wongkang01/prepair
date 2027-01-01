@@ -13,6 +13,7 @@ dicts become arrays of [key, value] pairs, a float JSON cannot hold exactly (a w
 as 3.0, or inf and nan) becomes {"float": repr}, and anything else becomes its repr.
 """
 
+import _thread
 import ast
 import builtins
 import contextlib
@@ -25,6 +26,7 @@ import os
 import signal
 import symtable
 import sys
+import threading
 import types
 
 TEST_SECONDS = 2.0
@@ -39,7 +41,24 @@ def _on_alarm(signum, frame):
     raise Timeout()
 
 
-signal.signal(signal.SIGALRM, _on_alarm)
+# Windows has no alarm signal: there a timer thread sends the interrupt instead.
+_ALARM = getattr(signal, "SIGALRM", signal.SIGINT)
+_timer = None
+signal.signal(_ALARM, _on_alarm)
+
+
+def set_alarm(seconds):
+    """Raises Timeout in the main thread after `seconds`; 0 calls it off."""
+    global _timer
+    if hasattr(signal, "setitimer"):
+        signal.setitimer(signal.ITIMER_REAL, seconds)
+        return
+    if _timer:
+        _timer.cancel()
+    _timer = threading.Timer(seconds, _thread.interrupt_main, [_ALARM]) if seconds else None
+    if _timer:
+        _timer.daemon = True
+        _timer.start()
 
 
 def value(v, depth=0):
@@ -522,7 +541,7 @@ def tests_job(job, root):
                 del sys.modules[name]
         ns = {"__builtins__": builtins, "__name__": "__test__"}
         sink = io.StringIO()
-        signal.setitimer(signal.ITIMER_REAL, TEST_SECONDS)
+        set_alarm(TEST_SECONDS)
         try:
             with contextlib.redirect_stdout(sink):
                 if job["single"]:
@@ -530,7 +549,7 @@ def tests_job(job, root):
                 if test.get("setup"):
                     exec(test["setup"], ns)
                 got = eval(test["call"], ns)
-            signal.setitimer(signal.ITIMER_REAL, 0)
+            set_alarm(0)
             if "raises" in test:
                 results.append({"ok": False, "detail": f"returned {got!r} instead of raising"})
             else:
@@ -543,7 +562,7 @@ def tests_job(job, root):
         except Timeout:
             results.append({"ok": False, "detail": f"took longer than {TEST_SECONDS} seconds"})
         except BaseException as e:
-            signal.setitimer(signal.ITIMER_REAL, 0)
+            set_alarm(0)
             ok = "raises" in test and test["raises"] in raised_as(type(e))
             results.append({"ok": ok, "detail": f"raised {type(e).__name__}: {e}"})
         # A solution that must fail stops at its first failure, so a starter that loops for

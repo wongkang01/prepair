@@ -89,7 +89,7 @@ export default {
         title: "Raise with a message",
         statement: "Raise a built-in exception with a useful message.",
         opening:
-          '"A function takes a discount percentage and is called with 140. What should it do, and what should the message say?"',
+          '"A function takes a discount percentage, which must be from 0 to 100, and is called with 140. What should it do, and what should the message tell the caller?"',
         level4:
           "\"It should raise `ValueError`, because the argument is the right type but outside the allowed range, with a message that names the rule and the value it got, such as `discount must be 0 to 100, got 140`. If it were given the text `'ten'`, `TypeError` would be the better class. I check before I change anything, so a failed call leaves the object as it was. Returning `None` or `-1` instead would let the bad value travel on silently, and the caller would fail later, far from the cause. The check is one comparison, so it costs nothing next to the work. The edge cases are 0 and 100, which are allowed.\"",
         belowLevel4:
@@ -123,9 +123,9 @@ export default {
         title: "Unwinding frames",
         statement: "Predict how an uncaught exception unwinds through several frames and classes.",
         opening:
-          '"`main` calls `sync`, `sync` calls `Remote.fetch`, and `fetch` raises `TimeoutError`. Only `main` has an `except TimeoutError`. Which lines after each call still run?"',
+          "\"`sync` runs `data = remote.fetch()` and then `save(data)`. `main` has a `try` block that runs `sync()` and then `print('synced')`, an `except TimeoutError` that runs `print('offline')`, and, after the whole statement, `print('bye')`. `fetch` raises `TimeoutError`. What runs from that moment on, in order?\"",
         level4:
-          '"None of them in `fetch`, `sync` or the rest of the `try` block in `main`. The exception ends `fetch` at the `raise`, then ends `sync` at the line that called `fetch`, so nothing after that call in `sync` runs, and nothing is assigned. In `main` the rest of the `try` block is skipped and the `except` block runs, and then `main` carries on after the whole statement. Only a `finally` on the way would run as its frame is left. The traceback would list the three frames, outermost first. With three frames the exception passes three call lines; a deeper chain just has more."',
+          "\"Only `print('offline')` and then `print('bye')`. The exception ends `fetch` at the `raise`, then ends `sync` at the line that called `fetch`, so nothing is assigned to `data` and `save` is never called. In `main` the rest of the `try` block is skipped, so `synced` is not printed. The `except` clause matches and its block runs, and then `main` carries on after the whole statement. A `finally` on the way would also run as its frame is left. If no frame had a matching handler, the program would stop, and the traceback would list the frames, outermost first.\"",
         belowLevel4:
           "The player expects the lines after the failing call in a middle frame to run, or thinks a handler in a caller resumes the code that raised.",
         followUps: [
@@ -153,10 +153,10 @@ export default {
     {
       id: "lend",
       type: "trace",
-      title: "A loan that fails two calls deep",
+      title: "A library desk and its shelf",
       subskills: ["unwinding"],
       prompt: [
-        "`run` calls `Desk.lend`, which calls `Shelf.take`. Only `run` has a handler. `titles.remove(x)` deletes the first `x` from the list.",
+        "`run` calls `Desk.lend`, which calls `Shelf.take`. `titles.remove(x)` deletes the first `x` from the list.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:multi-class",
@@ -202,6 +202,7 @@ export default {
         {
           question:
             "Which frames are active, outermost first, when the first `raise` runs? Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer: "The module, `run`, `lend` and `take`.",
           check: {
             kind: "value",
@@ -217,7 +218,7 @@ export default {
           check: { kind: "runs", line: 20, expected: 2 },
         },
         {
-          question: "What is in `desk.log` when the handler for Kim runs?",
+          question: "What is in `desk.log` when line 30 runs for the first time?",
           answer:
             "`['ask Dune', 'lent Dune', 'ask Kim']`: `lend` wrote its first line for Kim, then lost control to the exception.",
           check: {
@@ -251,7 +252,7 @@ export default {
         {
           question: "If the `try` and `except` were removed from `run`, what would be printed?",
           answer:
-            "Nothing. The `ValueError` for Kim would leave `take`, `lend`, `run` and the module, and the program would stop before either `print` finished.",
+            "Nothing, apart from the traceback. The `ValueError` for Kim would leave `take`, `lend`, `run` and the module, and the program would stop before either `print` finished.",
           check: { kind: "judged" },
         },
       ],
@@ -296,7 +297,7 @@ export default {
     {
       id: "else-unprotected",
       type: "predict",
-      title: "An error raised in else",
+      title: "load on three lists",
       subskills: ["try-flow"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -306,26 +307,34 @@ export default {
             except IndexError:
                 return "empty"
             else:
-                return 60 // first
+                return parts[first]
 
 
-        print(load([4]))
+        print(load([1, 43]))
         print(load([]))
-        print(load([0]))
+        print(load([2, 58]))
       `,
-      expected: { kind: "raises", exception: "ZeroDivisionError", stdout: "15\nempty\n" },
+      expected: { kind: "raises", exception: "IndexError", stdout: "43\nempty\n" },
       explanation: [
         "`load([])` raises `IndexError` in the `try` block, which the handler turns into `empty`.",
-        "`load([0])` reads 0 without trouble, so `else` runs, and `60 // 0` raises `ZeroDivisionError`. The `except` clause guards only the `try` block, and names a different class anyway, so nothing catches it.",
+        "`load([2, 58])` reads 2 without trouble, so `else` runs, and `parts[2]` raises `IndexError` because the list has only two items. The `except` clause guards only the `try` block, so the same error raised in `else` leaves the function and stops the program.",
+      ],
+      followUps: [
+        {
+          question: "Line 3 becomes `return parts[parts[0]]`. What is printed now?",
+          line: 3,
+          replacement: "return parts[parts[0]]",
+          expected: { kind: "prints", stdout: "43\nempty\nempty\n" },
+        },
       ],
     },
     {
       id: "till",
       type: "trace",
-      title: "Closing the till on every path",
+      title: "A till and three baskets",
       subskills: ["try-flow", "unwinding"],
       prompt: [
-        "`ring_up` opens a till, adds up a basket, and must close the till whatever happens. The caller catches the error for a bad basket.",
+        "`ring_up` opens a till and adds up one basket of prices.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:multi-class",
@@ -385,7 +394,7 @@ export default {
           check: { kind: "runs", line: 26, expected: 3 },
         },
         {
-          question: "Is the till open when the caller's `except` block runs for the second basket?",
+          question: "Is the till open when line 35 runs?",
           answer: "No. `finally` closed it while the exception was leaving `ring_up`.",
           check: {
             kind: "value",
@@ -401,9 +410,9 @@ export default {
         },
         {
           question:
-            "Suppose `ring_up` had no `try` or `finally`, and called `till.stop()` just before `return total`. What would `till.events` and `till.open` be at the end?",
+            "Suppose `ring_up` had no `try` or `finally`, and called `till.stop()` just before `return total`. What would `till.events` be at the end?",
           answer:
-            "`['open', 'total 7', 'close', 'open', 'open', 'total 0', 'close']` and `False`: the second basket never reaches `stop`, so there is no `close` after its `open`, and the till sat open until the third basket.",
+            "`['open', 'total 7', 'close', 'open', 'open', 'total 0', 'close']`. The second basket never reaches `stop`, so no `close` follows its `open`.",
           check: { kind: "judged" },
         },
       ],
@@ -411,10 +420,10 @@ export default {
     {
       id: "uncaught",
       type: "predict",
-      title: "An error nobody catches",
+      title: "A report over two meters",
       subskills: ["unwinding"],
       prompt: [
-        "`Report.lines` asks each meter for its average. Neither class has a handler.",
+        "`Report.lines` asks each meter for its average.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -457,14 +466,15 @@ export default {
       followUps: [
         {
           question:
-            'Look at the changed program, where line 20 is wrapped in a `try` with an `except ZeroDivisionError:` that appends `name + " no readings"`. What is printed?',
+            'Line 20 goes inside a `try` block, followed by `finally:` with `print("next")`. What happens now?',
           line: 20,
           replacement:
-            'try:\n    out.append(name + " " + str(self.meters[name].average()))\nexcept ZeroDivisionError:\n    out.append(name + " no readings")',
+            'try:\n    out.append(name + " " + str(self.meters[name].average()))\nfinally:\n    print("next")',
           expected: {
-            kind: "prints",
+            kind: "raises",
+            exception: "ZeroDivisionError",
             stdout:
-              "report north\naverage start\naverage end\nreport south\naverage start\n['north 5.0', 'south no readings']\ndone\n",
+              "report north\naverage start\naverage end\nnext\nreport south\naverage start\nnext\n",
           },
         },
       ],
@@ -472,7 +482,7 @@ export default {
     {
       id: "handler-order",
       type: "predict",
-      title: "A parent class caught first",
+      title: "Four purchases in a small shop",
       subskills: ["custom"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -526,7 +536,7 @@ export default {
     {
       id: "overdraft",
       type: "trace",
-      title: "A custom error that carries a number",
+      title: "An account and four bills",
       subskills: ["custom", "raise-builtin"],
       prompt: [
         "`OverdraftError` passes its message to `Exception` with `super().__init__` and keeps the shortfall as an attribute.",
@@ -598,170 +608,6 @@ export default {
           answer:
             "Only an overdraft is an expected outcome for a bill. `except Exception` would also hide a bug, such as a `TypeError` from a bill written as text.",
           check: { kind: "judged" },
-        },
-      ],
-    },
-    {
-      id: "pop-empty",
-      type: "implement",
-      title: "pop that raises EmptyStackError",
-      subskills: ["custom", "raise-builtin"],
-      prompt: [
-        "`EmptyStackError` is defined for you. Write the body of `Stack.pop`: return and remove the top item, or, when the stack is empty, raise `EmptyStackError` with a message that says what was attempted.",
-      ],
-      starter: py`
-        class EmptyStackError(Exception):
-            pass
-
-
-        class Stack:
-            def __init__(self):
-                self.items = []
-
-            def push(self, x):
-                self.items.append(x)
-
-            def pop(self):
-                pass
-      `,
-      tests: [
-        {
-          setup: "s = Stack()\ns.push(1)\ns.push(2)",
-          call: "[s.pop(), s.pop()]",
-          expected: "[2, 1]",
-        },
-        { setup: "s = Stack()", call: "s.pop()", raises: "EmptyStackError" },
-        {
-          setup: "s = Stack()\ns.push(5)\ns.pop()",
-          call: "s.pop()",
-          raises: "EmptyStackError",
-        },
-        {
-          setup: "s = Stack()\ntry:\n    s.pop()\nexcept EmptyStackError as e:\n    msg = str(e)",
-          call: "len(msg) > 0",
-          expected: "True",
-        },
-        {
-          setup: "s = Stack()\ntry:\n    s.pop()\nexcept EmptyStackError:\n    pass\ns.push(8)",
-          call: "s.pop()",
-          expected: "8",
-        },
-      ],
-      reference: py`
-        class EmptyStackError(Exception):
-            pass
-
-
-        class Stack:
-            def __init__(self):
-                self.items = []
-
-            def push(self, x):
-                self.items.append(x)
-
-            def pop(self):
-                if not self.items:
-                    raise EmptyStackError("pop from an empty stack")
-                return self.items.pop()
-      `,
-      alsoAccepted: [
-        py`
-          class EmptyStackError(Exception):
-              pass
-
-
-          class Stack:
-              def __init__(self):
-                  self.items = []
-
-              def push(self, x):
-                  self.items.append(x)
-
-              def pop(self):
-                  try:
-                      return self.items.pop()
-                  except IndexError:
-                      raise EmptyStackError("pop from an empty stack")
-        `,
-      ],
-      wrong: [
-        {
-          why: "Returns `None` for an empty stack, so the caller cannot tell an empty stack from a stack whose top is `None`.",
-          code: py`
-            class EmptyStackError(Exception):
-                pass
-
-
-            class Stack:
-                def __init__(self):
-                    self.items = []
-
-                def push(self, x):
-                    self.items.append(x)
-
-                def pop(self):
-                    if not self.items:
-                        return None
-                    return self.items.pop()
-          `,
-        },
-        {
-          why: "Lets the list's own `IndexError` escape, so a caller catching `EmptyStackError` never sees it.",
-          code: py`
-            class EmptyStackError(Exception):
-                pass
-
-
-            class Stack:
-                def __init__(self):
-                    self.items = []
-
-                def push(self, x):
-                    self.items.append(x)
-
-                def pop(self):
-                    return self.items.pop()
-          `,
-        },
-        {
-          why: "Raises the class with no message, so the error says nothing about what was attempted.",
-          code: py`
-            class EmptyStackError(Exception):
-                pass
-
-
-            class Stack:
-                def __init__(self):
-                    self.items = []
-
-                def push(self, x):
-                    self.items.append(x)
-
-                def pop(self):
-                    if not self.items:
-                        raise EmptyStackError
-                    return self.items.pop()
-          `,
-        },
-        {
-          why: "Tests `self.items is None`, which is never true for a list, so an empty pop still fails with `IndexError`.",
-          code: py`
-            class EmptyStackError(Exception):
-                pass
-
-
-            class Stack:
-                def __init__(self):
-                    self.items = []
-
-                def push(self, x):
-                    self.items.append(x)
-
-                def pop(self):
-                    if self.items is None:
-                        raise EmptyStackError("pop from an empty stack")
-                    return self.items.pop()
-          `,
         },
       ],
     },
@@ -873,8 +719,8 @@ export default {
       subskills: ["raise-builtin"],
       prompt: [
         "Write the two functions.",
-        "`seats_left(wanted, free)`: a coach has `free` empty seats and someone books `wanted` of them, both whole numbers of 0 or more. Return how many seats are still empty after the booking. Booking every empty seat is allowed. Booking more than that is a mistake that must not go unnoticed: the call should fail with a `ValueError` whose message contains the number of seats asked for.",
-        "`town_for(towns, postcode)`: `towns` is a dictionary from postcode to town, and people type postcodes into a search box. Return the town. Many postcodes are not in the dictionary. That is an everyday result and not a mistake, so return `None` for them.",
+        "`seats_left(wanted, free)`: a coach has `free` empty seats and someone books `wanted` of them, both whole numbers of 0 or more. Booking every empty seat is allowed. The booking page runs `free = seats_left(wanted, free)` to learn how many seats are still empty, and its next line prints the ticket. The page checks nothing itself. When more seats are wanted than are free, the call must fail with an error, so that no ticket is printed, and the error's message must contain the number of seats asked for.",
+        '`town_for(towns, postcode)`: `towns` is a dictionary from postcode to town, and people type postcodes into a search box. The search page runs `town = town_for(towns, typed)` and shows the town, or the words "No town found" when `town is None`. Many of the postcodes people type are not in the dictionary, and the page must carry on after those.',
       ],
       starter: py`
         def seats_left(wanted, free):
@@ -890,12 +736,13 @@ export default {
         { call: "seats_left(0, 0)", expected: "0" },
         {
           setup:
-            "try:\n    seats_left(11, 10)\n    failed = False\nexcept ValueError:\n    failed = True",
+            "try:\n    seats_left(11, 10)\n    failed = False\nexcept Exception:\n    failed = True",
           call: "failed",
           expected: "True",
         },
         {
-          setup: "try:\n    seats_left(57, 4)\nexcept ValueError as e:\n    msg = str(e)",
+          setup:
+            "try:\n    seats_left(57, 4)\n    msg = ''\nexcept Exception as e:\n    msg = str(e)",
           call: "'57' in msg",
           expected: "True",
         },
@@ -940,6 +787,20 @@ export default {
                   return towns[postcode]
               except KeyError:
                   return None
+        `,
+        py`
+          class CoachFull(Exception):
+              pass
+
+
+          def seats_left(wanted, free):
+              if wanted > free:
+                  raise CoachFull("cannot book " + str(wanted) + " seats")
+              return free - wanted
+
+
+          def town_for(towns, postcode):
+              return towns.get(postcode)
         `,
       ],
       wrong: [

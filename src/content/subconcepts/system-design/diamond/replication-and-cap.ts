@@ -238,7 +238,7 @@ export default {
       },
       {
         kind: "text",
-        text: "A network partition cuts replicas off from each other while they keep running. A cut-off replica must either refuse what it cannot confirm, keeping consistency, or answer from its own copy, keeping availability. That is the choice the CAP theorem names, and it is made per feature: a forum can keep showing threads while refusing password changes.",
+        text: "A network partition cuts replicas off from each other while they keep running. A cut-off replica must either refuse what it cannot confirm, keeping consistency, or answer from its own copy, keeping availability. That is the choice the CAP theorem names, and it is made per feature: a library can keep showing its catalogue while refusing new loans.",
       },
       {
         kind: "text",
@@ -278,15 +278,15 @@ export default {
         title: "Replication lag",
         statement: "Explain replication lag and what a reader of a follower can see.",
         opening:
-          '"A follower is 700 ms behind. A user changes their avatar, and the next page load, 200 ms later, reads from that follower. What do they see, and what else can readers of that follower see?"',
+          '"A follower is 700 ms behind. A user changes their avatar, and the next page load, 200 ms later, reads from that follower. What do they see, and what do other users who read from that follower see?"',
         level4:
-          '"They see the old avatar, because the change reaches that follower about half a second after the page load. That breaks read-your-writes. Every reader of that follower sees the database as it was 700 ms ago, which is fine for most pages. Two more traps: a user whose reads land on different followers can watch data go backwards, and lag is not fixed. A burst of writes, a long query on the follower or a slow link can stretch it to seconds or minutes, so I would watch it and stop sending reads to a follower that falls too far behind. For the avatar I would send that user\'s reads to the leader for a short time after they write."',
+          '"They see the old avatar, because the change reaches that follower about half a second after the page load. That breaks read-your-writes. Everyone else who reads from that follower sees the old avatar too, and the rest of the database as it was 700 ms ago, which is fine for most pages. Two more traps: a user whose reads land on different followers can watch data go backwards, and lag is not fixed. A burst of writes, a long query on the follower or a slow link can stretch it to seconds or minutes, so I would watch it and stop sending reads to a follower that falls too far behind. For the avatar I would send that user\'s reads to the leader for a short time after they write."',
         belowLevel4:
           "The player assumes followers are current, or treats lag as a small fixed number.",
       },
       {
         id: "partition",
-        title: "The partition choice",
+        title: "During a partition",
         statement:
           "State the choice a network partition forces: refuse requests or serve possibly stale data.",
         opening:
@@ -312,13 +312,23 @@ export default {
           '"The menu and order tracking stay available: a menu a few minutes old or a courier dot a few seconds behind costs little, while an error page loses the order. Payment needs consistency: charging a card twice, or taking an order for a restaurant that has just closed, costs money and trust, so I would rather show an error and let the user try again. The basket sits between. Only its owner writes it, so I keep it available and give that user read-your-writes. The product does not make one choice; each feature makes its own, by weighing what a wrong answer costs the business against what an error costs."',
         belowLevel4:
           "The player picks one answer for the whole app, or chooses without saying what a stale or refused answer costs.",
+        followUps: [
+          {
+            when: "The player makes one choice for the whole app.",
+            ask: '"A hotel app shows room photos and takes bookings for the last room. During the partition, what does an error cost on each of those two?"',
+          },
+          {
+            when: "The player chooses without naming a cost.",
+            ask: '"Take order tracking. What does an old position cost the customer, and what does an error cost them?"',
+          },
+        ],
       },
       {
         id: "levels",
         title: "Consistency levels",
         statement: "Name the levels between strong and eventual consistency.",
         opening:
-          '"Strong and eventual are the two ends. Name the levels in between, and give me a feature that needs each."',
+          '"Strong and eventual are the two ends. Pick two levels in between, say what each one promises, and name a feature that needs it."',
         level4:
           '"Read-your-writes: after I post, I see my post, which a profile edit needs. Monotonic reads: I never see data go backwards, which a live score needs when reads hit different followers. Causal: an answer never appears before the question it answers, which comment threads need. Bounded staleness: data is never more than a set time old, such as a price feed allowed to lag by a few seconds. Each is cheaper than strong consistency because it constrains only some readers or some orderings, so most can still be served by followers. I keep strong for things like claiming a unique username, and eventual for counters such as views."',
         belowLevel4:
@@ -336,14 +346,19 @@ export default {
       prompt: [
         "A profile service has a leader and two followers, F1 and F2, with asynchronous replication. F1 applies each write 100 ms after the leader commits it. F2 shares its disk with a backup job and applies each write 2,000 ms after the leader commits it.",
         "At the start, every copy says member 58's display name is Moss. At t = 0 ms the leader commits a change to Moss Rivera, and at t = 2,500 ms it commits a change to Mo Rivera.",
-        "For each read, give the name returned, whether it is the newest name, and how long until that copy catches up.",
+        "For each read, give the name returned, whether it is the newest name, and how many milliseconds after the read that copy catches up with the leader as it is then. Where the copy is current, write Current.",
       ],
       table: {
         promptLabel: "Read",
         columns: [
           { id: "name", label: "Name returned", marking: "exact" },
           { id: "newest", label: "Newest?", marking: "choice", options: ["Yes", "No"] },
-          { id: "catches-up", label: "Catches up", marking: "judged" },
+          {
+            id: "catches-up",
+            label: "Catches up in (ms)",
+            marking: "exact",
+            format: "A number, or Current",
+          },
         ],
         rows: [
           {
@@ -351,20 +366,20 @@ export default {
             cells: {
               name: "Moss",
               newest: "No",
-              "catches-up": "In 50 ms, when F1 applies the change at 100 ms.",
+              "catches-up": "50",
             },
             calc: { "catches-up": "100 - 50" },
           },
           {
             prompt: "t = 150 ms, from F1",
-            cells: { name: "Moss Rivera", newest: "Yes", "catches-up": "It is current." },
+            cells: { name: "Moss Rivera", newest: "Yes", "catches-up": "Current" },
           },
           {
             prompt: "t = 400 ms, from F2",
             cells: {
               name: "Moss",
               newest: "No",
-              "catches-up": "In 1,600 ms, when F2 applies the change at 2,000 ms.",
+              "catches-up": "1,600",
             },
             calc: { "catches-up": "2000 - 400" },
           },
@@ -373,7 +388,7 @@ export default {
             cells: {
               name: "Moss Rivera",
               newest: "Yes",
-              "catches-up": "The leader is always current.",
+              "catches-up": "Current",
             },
           },
           {
@@ -381,34 +396,25 @@ export default {
             cells: {
               name: "Moss Rivera",
               newest: "No",
-              "catches-up":
-                "In 1,900 ms. The second change, committed at 2,500 ms, reaches F2 at 4,500 ms.",
+              "catches-up": "1,900",
             },
-            calc: { "catches-up": ["2500 + 2000", "2500 + 2000 - 2600"] },
+            calc: { "catches-up": "2500 + 2000 - 2600" },
           },
           {
-            prompt: "t = 2,650 ms, from F1",
-            cells: {
-              name: "Mo Rivera",
-              newest: "Yes",
-              "catches-up": "It is current: F1 applied the second change at 2,600 ms.",
-            },
-            calc: { "catches-up": "2500 + 100" },
+            prompt: "t = 2,700 ms, from F1, as member 58 opens the profile",
+            cells: { name: "Mo Rivera", newest: "Yes", "catches-up": "Current" },
           },
           {
-            prompt:
-              "Member 58 reloads her profile twice. The first read reaches F1 at t = 2,700 ms, the second reaches F2 at t = 2,750 ms. Give both names as `first, then second`, and say whether the second is the newest.",
-            cells: {
-              name: "Mo Rivera, then Moss Rivera",
-              newest: "No",
-              "catches-up":
-                "Her own name goes backwards between two reloads, because the reads hit copies with different lag. F2 shows Mo Rivera only at 4,500 ms. Sending all of one user's reads to the same copy prevents it.",
-            },
-            accept: { name: ["Mo Rivera then Moss Rivera"] },
-            calc: { "catches-up": "2500 + 2000" },
+            prompt: "t = 2,750 ms, from F2, as member 58 reloads the page",
+            cells: { name: "Moss Rivera", newest: "No", "catches-up": "1,750" },
+            calc: { "catches-up": "2500 + 2000 - 2750" },
           },
         ],
       },
+      markingNotes: [
+        "F1 applies the two changes at 100 ms and 2,600 ms, and F2 applies them at 2,000 ms and 4,500 ms. The leader is always current.",
+        "In the last two reads the member's own name goes backwards, though neither follower ever did.",
+      ],
     },
     {
       id: "sync-or-async",
@@ -416,48 +422,38 @@ export default {
       title: "Synchronous or asynchronous",
       subskills: ["leader-follower"],
       prompt: [
-        "A leader commits each write locally in 4 ms, then sends it to both followers at once. F1 is in the same zone, and its confirmation reaches the leader 2 ms after the leader sends. F2 is in another region, and its confirmation arrives 140 ms after the leader sends.",
-        "For each setup, give how long the client waits for OK, counted from when the leader receives the write, or write `Never` if writes stop. Then say whether an acknowledged write survives if the leader dies the instant it sends OK, taking with it every write no follower has confirmed. Last, say what happens to writes while F2's region is cut off.",
+        "A leader commits each write locally in 4 ms, then sends it to both followers at once. F1 is in the same zone, and its confirmation reaches the leader 2 ms after the leader sends. F2 is in another region, and its confirmation arrives 140 ms after the leader sends. A leader that is synchronous to a follower waits for it, however long that takes.",
+        "For each setup, give how long the client waits for OK, counted from when the leader receives the write, or write `Never` if no OK comes. Then say whether a write that got OK survives if the leader dies the instant it sends OK, taking with it every write no follower has confirmed. Last, say what happens to new writes while F2's region is cut off.",
       ],
       table: {
         promptLabel: "Setup",
         columns: [
-          { id: "ok", label: "OK after (ms)", marking: "exact" },
+          { id: "ok", label: "OK after (ms)", marking: "exact", format: "A number, or Never" },
           {
             id: "survives",
             label: "Survives the crash",
             marking: "choice",
-            options: ["Yes", "No"],
+            options: ["Yes", "No", "There is no such write"],
           },
-          { id: "cut-off", label: "While F2 is cut off", marking: "judged" },
+          { id: "cut-off", label: "New writes while F2 is cut off", marking: "judged" },
         ],
         rows: [
           {
             prompt: "Asynchronous to both followers",
-            cells: {
-              ok: "4",
-              survives: "No",
-              "cut-off":
-                "Writes carry on at the same speed. F2 falls behind and catches up when the link returns.",
-            },
+            cells: { ok: "4", survives: "No", "cut-off": "They carry on at the same speed." },
             calc: { ok: "4" },
           },
           {
             prompt: "Synchronous to F1, asynchronous to F2",
-            cells: {
-              ok: "6",
-              survives: "Yes",
-              "cut-off": "Writes carry on at 6 ms each. F2 catches up later.",
-            },
-            calc: { ok: "4 + 2", "cut-off": "4 + 2" },
+            cells: { ok: "6", survives: "Yes", "cut-off": "They carry on at the same speed." },
+            calc: { ok: "4 + 2" },
           },
           {
             prompt: "Synchronous to both followers",
             cells: {
               ok: "144",
               survives: "Yes",
-              "cut-off":
-                "Every write waits for F2, which cannot answer, so writes stop until F2 returns or is taken out of the synchronous set.",
+              "cut-off": "They stop: each one waits for F2, which cannot answer.",
             },
             calc: { ok: "4 + 140" },
           },
@@ -466,22 +462,25 @@ export default {
             cells: {
               ok: "144",
               survives: "Yes",
-              "cut-off":
-                "Writes stop, as with both. This setup waits on the slow, distant follower and gains nothing over making F1 the synchronous one.",
+              "cut-off": "They stop: each one waits for F2, which cannot answer.",
             },
             calc: { ok: "4 + 140" },
           },
           {
-            prompt: "Synchronous to F1, asynchronous to F2, and F1 has just crashed",
+            prompt: "Synchronous to F1, asynchronous to F2, after F1 has crashed",
             cells: {
               ok: "Never",
-              survives: "Yes",
-              "cut-off":
-                "Writes have already stopped, because nothing can confirm them. Nothing acknowledged is lost. Some databases let the leader fall back to asynchronous after a timeout, which keeps writes going but drops the guarantee.",
+              survives: "There is no such write",
+              "cut-off": "They have already stopped, because F1 cannot confirm them.",
             },
           },
         ],
       },
+      markingNotes: [
+        "Making only F2 synchronous costs as much as making both synchronous, and protects no better than making only F1 synchronous.",
+        "An asynchronous follower that is cut off falls behind, and catches up when the link returns.",
+        "Some databases let the leader stop waiting after a timeout. Writes then carry on, but one that got OK can be lost.",
+      ],
     },
     {
       id: "failover",
@@ -516,22 +515,22 @@ export default {
             calc: { answer: "4120 - 4118", why: ["4118 + 1", "4118 + 2"] },
           },
           {
-            prompt: "How many writes must Montreal copy from Lyon to catch up?",
+            prompt: "How many writes must the other follower copy from the new leader to catch up?",
             cells: { answer: "9", why: "Positions 4,110 to 4,118." },
             calc: { answer: "4118 - 4109", why: ["4109 + 1", "4118"] },
           },
           {
             prompt:
-              "Paris restarts, still holding its own writes 4,119 and 4,120. Must it keep them or discard them? Answer `Keep them` or `Discard them`.",
+              "The new leader takes over and accepts new writes. Then Paris restarts, still holding the writes that the new leader never received. Must Paris keep them or discard them? Answer `Keep them` or `Discard them`.",
             cells: {
               answer: "Discard them",
-              why: "Lyon has since given those positions to new writes. Paris rejoins as a follower and copies Lyon's log, so its own versions must go.",
+              why: "Lyon has given their log positions to new writes, and Paris must now follow Lyon's log.",
             },
             accept: { answer: ["Discard", "Discard those writes", "Throw them away", "Drop them"] },
           },
           {
             prompt:
-              "Had Lyon been a synchronous follower, how many acknowledged writes could have been lost?",
+              "Had the follower you chose been a synchronous one, how many acknowledged writes could have been lost?",
             cells: {
               answer: "0",
               why: "Paris would acknowledge a write only after Lyon confirmed it, so everything acknowledged would be on Lyon.",
@@ -541,15 +540,18 @@ export default {
           },
           {
             prompt:
-              "Suppose Paris was never dead, only cut off for 30 seconds, and it comes back still acting as leader after Lyon was promoted. What is the danger: stale reads, lost writes, or two leaders?",
+              "Suppose Paris was never dead, only cut off from the other two for 30 seconds, and one of them was promoted in that time. Nothing has told Paris. When the link returns, how many machines are accepting writes?",
             cells: {
-              answer: "Two leaders",
-              why: "Both accept writes and their logs split. The cluster must stop the old leader, for example by giving each new leader a higher term number that replicas check, so writes from an older term are refused.",
+              answer: "2",
+              why: "Paris still acts as leader and so does Lyon, so each takes writes the other does not have.",
             },
-            accept: { answer: ["Split brain", "Split-brain", "2 leaders"] },
+            calc: { answer: "1 + 1" },
           },
         ],
       },
+      markingNotes: [
+        "Two machines acting as leader at once is called split brain. A common guard gives each new leader a higher term number, and replicas refuse writes that carry an older term.",
+      ],
     },
     {
       id: "lag-under-load",
@@ -593,7 +595,7 @@ export default {
               "A buyer places the sale's last order just as it ends. How many seconds later does that order appear on the follower?",
             cells: {
               answer: "15",
-              why: "The follower must first apply the 30,000 writes ahead of it, at 2,000 a second. Writes that arrive after the order queue behind it and do not delay it.",
+              why: "The follower must first apply the 30,000 writes ahead of it, at 2,000 a second.",
             },
             calc: { answer: "(2500 - 2000) * 60 / 2000", why: "(2500 - 2000) * 60" },
           },
@@ -645,21 +647,21 @@ export default {
             prompt: "Consistency mode: a Frankfurt user edits a note at minute 2.",
             cells: {
               outcome: "Served",
-              sees: "The edit is saved on the leader and the Frankfurt follower. Singapore gets it when the link returns.",
+              sees: "The edit is saved, as on any other day.",
             },
           },
           {
             prompt: "Consistency mode: a Singapore user opens that note at minute 3.",
             cells: {
               outcome: "Refused",
-              sees: "An error. Singapore's copy may be stale, and it has no way to check.",
+              sees: "An error, and not the note.",
             },
           },
           {
             prompt: "Consistency mode: a Singapore user edits a different note at minute 4.",
             cells: {
               outcome: "Refused",
-              sees: "An error. Singapore cannot reach the leader to take the write.",
+              sees: "An error, and the edit is not saved.",
             },
           },
           {
@@ -667,7 +669,7 @@ export default {
               "Availability mode: a Singapore user opens the note that Frankfurt edited at minute 2.",
             cells: {
               outcome: "Served",
-              sees: "The note as it was before the partition, with no sign that an edit is missing.",
+              sees: "The note as it was before the partition, without the Frankfurt edit.",
             },
           },
           {
@@ -683,18 +685,23 @@ export default {
               "Availability mode: the link returns at minute 10 and the copies merge. The Frankfurt user who changed that title opens the note.",
             cells: {
               outcome: "Served",
-              sees: "Singapore's title, because it was written later. The Frankfurt edit is gone, though it was confirmed.",
+              sees: "Singapore's title, because it was written later.",
             },
           },
           {
             prompt: "Either mode: a Frankfurt user reads a note at minute 6.",
             cells: {
               outcome: "Served",
-              sees: "The latest Frankfurt version. The side that holds the leader carries on as normal.",
+              sees: "The latest version saved in Frankfurt.",
             },
           },
         ],
       },
+      markingNotes: [
+        "In consistency mode Singapore refuses even a read, because its copy may be old and it has no way to check.",
+        "The side that holds the leader carries on as normal in both modes.",
+        "The merge drops the Frankfurt title, though its user was told that it was saved.",
+      ],
     },
     {
       id: "what-was-chosen",
@@ -732,7 +739,7 @@ export default {
             cells: {
               choice: "Consistency",
               right: "Yes",
-              why: "A transfer checked against a stale balance could overdraw an account. One app, two choices.",
+              why: "A transfer checked against a stale balance could overdraw an account.",
             },
           },
           {
@@ -763,11 +770,11 @@ export default {
           },
           {
             prompt:
-              "A print shop in the cut-off region refuses orders for a limited run of 20 prints, but still shows the gallery.",
+              "A print shop in the cut-off region refuses orders for a limited run of 20 prints.",
             cells: {
               choice: "Consistency",
               right: "Yes",
-              why: "Two regions selling separately could sell more prints than exist. The gallery stays available, so the shop made the choice per feature.",
+              why: "Two regions selling separately could sell more prints than exist.",
             },
           },
         ],
@@ -780,7 +787,7 @@ export default {
       subskills: ["per-feature", "levels"],
       prompt: [
         "A bike-share app runs in two regions, and the link between them can fail.",
-        "For each feature, choose what it keeps during a partition, name the consistency level it needs, and give the business reason.",
+        "For each feature, choose what it keeps during a partition, name the consistency level it needs, and give the business reason: what a wrong answer would cost, or what an error would.",
       ],
       answer: {
         promptLabel: "Feature",
@@ -822,12 +829,12 @@ export default {
             },
           },
           {
-            prompt: "Charge the wallet when a ride ends",
+            prompt: "Pay the wallet's balance out to the rider's bank account",
             cells: {
               keeps: "Consistency",
               level: "Strong",
               reason:
-                "A charge taken twice, or a wallet spent below zero on both sides of a partition, costs money and trust.",
+                "The same balance paid out in both regions is money the company does not get back. A payout that waits a few minutes costs nothing.",
             },
           },
           {
@@ -859,10 +866,9 @@ export default {
         ],
       },
       markingNotes: [
-        "A row passes when the choice and the reason agree and the reason names what a wrong or a refused answer costs, even if the level differs.",
-        "Consistency for the bike map fails the row unless the player says why an error beats an old map.",
-        "Monotonic reads is accepted for the leaderboard when the player says ranks must not jump back and forth.",
-        "A player who chooses one mode for the whole app fails subskill 4.",
+        "Another level is right too when the reason calls for it, such as monotonic reads for a leaderboard whose ranks must not jump back and forth.",
+        "Any delay that suits the map is right, from a few seconds to about a minute.",
+        "A reason that names one of the two costs is enough.",
       ],
     },
     {
@@ -871,7 +877,7 @@ export default {
       title: "Which level would have prevented it",
       subskills: ["levels"],
       prompt: [
-        "Each report describes something users saw. Name the weakest consistency level that would have prevented it, and one way to provide that level.",
+        "Each report describes something users saw. Name the weakest consistency level that would have prevented it, and one way to provide that level. Where nothing needs preventing, say that there is nothing to provide.",
       ],
       table: {
         promptLabel: "Report",
@@ -917,7 +923,8 @@ export default {
             },
           },
           {
-            prompt: "A trading dashboard may show prices up to 20 seconds old, but never older.",
+            prompt:
+              "Traders find prices on their dashboard that are four minutes old. Up to 20 seconds would have been fine.",
             cells: {
               level: "Bounded staleness",
               how: "Stop serving reads from any follower whose lag passes 20 seconds, and send those reads elsewhere.",
@@ -933,7 +940,7 @@ export default {
           },
           {
             prompt: "A video's view count is a few minutes behind on some pages, and nobody minds.",
-            cells: { level: "Eventual is enough", how: "Nothing to fix." },
+            cells: { level: "Eventual is enough", how: "There is nothing to provide." },
           },
         ],
       },
@@ -1430,26 +1437,24 @@ export default {
         id: "where-writes-go",
         subskill: "leader-follower",
         question:
-          "In leader and follower replication, a client sends a write. Which statement is true?",
+          "A database has one leader and three followers, and replication is asynchronous. A client's write has just been answered with OK. Which copies are certain to hold it?",
         options: [
           {
-            correct: true,
-            text: "The leader commits it and passes it on, and an asynchronous follower applies it some time later.",
+            correct: false,
+            text: "The leader and one follower",
+            wrongIdea: "An OK means that at least one follower has confirmed the write.",
+          },
+          { correct: true, text: "The leader alone" },
+          {
+            correct: false,
+            text: "Most of the copies",
+            wrongIdea:
+              "An OK means that a majority of the copies have agreed, whatever the replication mode.",
           },
           {
             correct: false,
-            text: "Any copy can take it, and the others copy it later.",
-            wrongIdea: "Treats single-leader replication as if every copy took writes.",
-          },
-          {
-            correct: false,
-            text: "Once the leader says OK, every follower already has it.",
+            text: "All of the copies",
             wrongIdea: "Followers are always up to date.",
-          },
-          {
-            correct: false,
-            text: "The client sends it to each follower itself.",
-            wrongIdea: "Puts the leader's job on the client.",
           },
         ],
       },
@@ -1457,50 +1462,47 @@ export default {
         id: "one-sync-follower",
         subskill: "leader-follower",
         question:
-          "A leader has one synchronous follower nearby and two asynchronous followers far away. What does the synchronous follower give?",
+          "A leader waits for one nearby follower to confirm a write before it answers OK, and sends the write to two distant followers afterwards. Which promise can the team make?",
         options: [
           {
             correct: false,
-            text: "All three followers are always up to date.",
-            wrongIdea: "Followers are always up to date.",
-          },
-          {
-            correct: true,
-            text: "An acknowledged write survives the leader's loss, because that follower is known to hold it.",
+            text: "A write that got OK survives the loss of any two machines",
+            wrongIdea: "Every follower holds a write by the time the client hears OK.",
           },
           {
             correct: false,
-            text: "Reads from the distant followers are never stale.",
-            wrongIdea: "Followers are always up to date.",
+            text: "A write that got no answer is on none of the machines",
+            wrongIdea: "A write the client never heard about was not saved.",
           },
           {
             correct: false,
-            text: "Writes keep working, and every copy stays current, even while the distant followers are cut off.",
-            wrongIdea: "A system keeps both consistency and availability during a partition.",
+            text: "A read from a distant follower is at most one write behind",
+            wrongIdea: "Asynchronous followers trail the leader by a small, fixed amount.",
           },
+          { correct: true, text: "A write that got OK survives the loss of the leader" },
         ],
       },
       {
         id: "comment-after-reload",
         subskill: "lag",
         question:
-          "Replication lag is 450 ms. A user posts a comment, and the page reloads 130 ms later, reading from a follower. What does the user see?",
+          "A site reads from followers that run about 450 ms behind the leader. A user posts a comment and is told that it is saved. Who might load the page 130 ms later and not see it?",
         options: [
           {
             correct: false,
-            text: "Their comment, because followers are always current.",
-            wrongIdea: "Followers are always up to date.",
-          },
-          { correct: true, text: "The page without their comment." },
-          {
-            correct: false,
-            text: "Their comment, because a follower waits for writes it has not yet seen.",
-            wrongIdea: "Followers are always up to date.",
+            text: "Anyone except the user who posted it",
+            wrongIdea: "A writer always sees their own writes.",
           },
           {
             correct: false,
-            text: "An error, because the follower knows it is behind.",
-            wrongIdea: "Assumes a follower knows which writes it is missing.",
+            text: "Readers in another region",
+            wrongIdea: "Lag comes from distance, so a nearby follower has none.",
+          },
+          { correct: true, text: "Anyone, including the user who posted it" },
+          {
+            correct: false,
+            text: "Nobody, once the site has said it is saved",
+            wrongIdea: "An OK from the leader means that every copy has the write.",
           },
         ],
       },
@@ -1508,23 +1510,23 @@ export default {
         id: "goes-backwards",
         subskill: "lag",
         question:
-          "A user reloads a page twice, and the second load shows older data than the first. What is the likeliest cause?",
+          "A user loads a page twice, and the second load shows older data than the first. No machine has failed. Which explanation fits?",
         options: [
-          { correct: true, text: "The two reads went to followers with different lag." },
           {
             correct: false,
-            text: "The leader undid a write, since followers are always up to date.",
-            wrongIdea: "Followers are always up to date.",
+            text: "Both loads read from one follower, whose lag grew in between",
+            wrongIdea: "A follower that falls further behind shows older data than it did before.",
+          },
+          { correct: true, text: "The two loads read from followers with different lag" },
+          {
+            correct: false,
+            text: "The first load read from a follower and the second from the leader",
+            wrongIdea: "A follower can be ahead of its leader.",
           },
           {
             correct: false,
-            text: "The browser cached the second page, since followers are always up to date.",
-            wrongIdea: "Followers are always up to date.",
-          },
-          {
-            correct: false,
-            text: "The database lost a committed write.",
-            wrongIdea: "Blames durability for what the read path did.",
+            text: "Both loads read from the leader, which was busy with writes",
+            wrongIdea: "A busy leader answers reads with old data.",
           },
         ],
       },
@@ -1532,26 +1534,26 @@ export default {
         id: "partition-truth",
         subskill: "partition",
         question:
-          "A network partition cuts one replica off from the others. Which statement is true?",
+          "A follower can reach its users but has lost its link to the leader, which goes on taking writes. Here are four plans for reads until the link returns. Which one cannot work?",
         options: [
           {
             correct: false,
-            text: "A well-built system keeps serving fresh data on both sides.",
-            wrongIdea: "A system keeps both consistency and availability during a partition.",
+            text: "Answer every read, and say that the value may be out of date",
+            wrongIdea: "A follower may not answer at all once it has lost its leader.",
           },
           {
             correct: false,
-            text: "Whether to refuse or serve stale data is decided once, for the whole product.",
-            wrongIdea: "The choice is made once for the whole system.",
+            text: "Refuse every read, and ask the user to try again later",
+            wrongIdea: "Refusing requests is never a sound choice during a partition.",
           },
           {
             correct: true,
-            text: "For requests it cannot confirm, the cut-off replica must either refuse them or answer with possibly stale data.",
+            text: "Answer every read, and check first that the value is the latest",
           },
           {
             correct: false,
-            text: "Partitions happen only between regions, so one data centre can ignore them.",
-            wrongIdea: "Assumes links inside one data centre never fail.",
+            text: "Answer reads of the catalogue, and refuse reads of account balances",
+            wrongIdea: "The choice is made once for the whole system.",
           },
         ],
       },
@@ -1559,23 +1561,24 @@ export default {
         id: "cut-off-answers",
         subskill: "partition",
         question:
-          "During a partition, a cut-off replica keeps answering reads from its own copy. What has the system given up for those reads?",
+          "A leader replicates asynchronously to two followers. Users send each request to the nearest machine, and a follower passes writes on to the leader. For account balances the team chose consistency. One follower loses its link to the other two machines. Which balance requests must fail?",
         options: [
           {
             correct: false,
-            text: "Nothing, as long as replication was synchronous before the cut.",
-            wrongIdea: "A system keeps both consistency and availability during a partition.",
-          },
-          { correct: true, text: "Consistency: the answers may be stale." },
-          {
-            correct: false,
-            text: "Availability.",
-            wrongIdea: "Mixes up the two sides of the choice.",
+            text: "Those sent to the cut-off follower, writes but not reads",
+            wrongIdea: "A read can come from any copy without giving up consistency.",
           },
           {
             correct: false,
-            text: "Nothing, because its copy was current when the link failed.",
-            wrongIdea: "A system keeps both consistency and availability during a partition.",
+            text: "Those sent to any of the three machines, reads as well as writes",
+            wrongIdea: "Choosing consistency stops the whole system during a partition.",
+          },
+          { correct: true, text: "Those sent to the cut-off follower, reads as well as writes" },
+          {
+            correct: false,
+            text: "Those sent to the leader, writes but not reads",
+            wrongIdea:
+              "A leader must stop taking writes when one asynchronous follower cannot be reached.",
           },
         ],
       },
@@ -1583,76 +1586,23 @@ export default {
         id: "reviews-and-payment",
         subskill: "per-feature",
         question:
-          "A shop is planning for a partition between its two regions. Which pair fits product reviews and payment?",
+          "An online chemist runs in two regions, with the leader in one of them, and the link between them fails. Which feature should refuse requests in the cut-off region?",
         options: [
           {
             correct: false,
-            text: "Consistency for both, because one product makes one choice.",
-            wrongIdea: "The choice is made once for the whole system.",
+            text: "Reading a medicine's leaflet, which changes a few times a year",
+            wrongIdea: "Important information must be refused when it might be a few minutes old.",
           },
-          { correct: true, text: "Availability for reviews, consistency for payment." },
+          { correct: true, text: "Collecting a prescription, which can be used one time" },
           {
             correct: false,
-            text: "Availability for both, because one product makes one choice.",
-            wrongIdea: "The choice is made once for the whole system.",
-          },
-          {
-            correct: false,
-            text: "Consistency for reviews, availability for payment.",
-            wrongIdea: "Inverts what a wrong answer costs each feature.",
-          },
-        ],
-      },
-      {
-        id: "why-feed-available",
-        subskill: "per-feature",
-        question: "Why does a social feed usually choose availability during a partition?",
-        options: [
-          {
-            correct: true,
-            text: "A feed a minute old costs little, while an error page loses the visit.",
+            text: "Adding a medicine to a basket, which one customer uses",
+            wrongIdea: "Every write needs consistency, whoever else depends on it.",
           },
           {
             correct: false,
-            text: "With fast enough replication it can be available and consistent at once.",
-            wrongIdea: "A system keeps both consistency and availability during a partition.",
-          },
-          {
-            correct: false,
-            text: "The platform chose availability, so every feature follows.",
-            wrongIdea: "The choice is made once for the whole system.",
-          },
-          {
-            correct: false,
-            text: "Its followers are always current, so nothing is ever stale.",
-            wrongIdea: "Followers are always up to date.",
-          },
-        ],
-      },
-      {
-        id: "cp-company",
-        subskill: "per-feature",
-        question:
-          'An architect says: "We are a consistency-first company, so every service refuses requests during a partition." What is wrong with this?',
-        options: [
-          {
-            correct: false,
-            text: "Nothing. The choice is properly made once, for the whole company.",
-            wrongIdea: "The choice is made once for the whole system.",
-          },
-          {
-            correct: false,
-            text: "They should keep both consistency and availability instead.",
-            wrongIdea: "A system keeps both consistency and availability during a partition.",
-          },
-          {
-            correct: true,
-            text: "Each feature should choose, by what a stale answer and a refused request cost it.",
-          },
-          {
-            correct: false,
-            text: "Partitions cannot happen once replication is synchronous.",
-            wrongIdea: "Assumes synchronous replication prevents links from failing.",
+            text: "Reading a medicine's price, which is checked again at payment",
+            wrongIdea: "Anything to do with money needs consistency.",
           },
         ],
       },
@@ -1660,67 +1610,78 @@ export default {
         id: "own-edits",
         subskill: "levels",
         question:
-          "Which level guarantees that a user sees their own edits, while other users may still see older data?",
+          "A site promises its members read-your-writes, and no stronger consistency level. Which of these can still happen?",
         options: [
           {
             correct: false,
-            text: "Eventual",
-            wrongIdea:
-              "Eventual promises agreement only once writes stop, with no promise to the writer.",
+            text: "A member renames an album, and the next page shows the old name",
+            wrongIdea: "Read-your-writes covers new items but not changes to old ones.",
+          },
+          {
+            correct: true,
+            text: "A member reads a friend's comment, and the next page does not have it",
           },
           {
             correct: false,
-            text: "Monotonic reads",
-            wrongIdea: "Confuses never going backwards with seeing one's own writes.",
+            text: "A member deletes a friend's comment, and the next page shows it again",
+            wrongIdea: "Read-your-writes does not cover a delete.",
           },
-          { correct: true, text: "Read-your-writes" },
           {
             correct: false,
-            text: "Strong",
-            wrongIdea: "Strong makes every user see every write, which the question rules out.",
+            text: "A member accepts a friend's invitation, and the next page shows it as open",
+            wrongIdea: "Read-your-writes stops at data that someone else created.",
           },
         ],
       },
       {
         id: "strongest-first",
         subskill: "levels",
-        question: "Which list runs from strongest to weakest?",
+        question:
+          "Which list orders these consistency levels from the strongest promise to the weakest?",
         options: [
-          { correct: true, text: "Strong, causal, eventual" },
           {
             correct: false,
-            text: "Causal, strong, eventual",
-            wrongIdea: "Thinks ordering some writes is stronger than seeing every write.",
+            text: "Strong, read-your-writes, causal, eventual",
+            wrongIdea:
+              "Seeing your own writes is a stronger promise than seeing causes before their effects.",
           },
-          { correct: false, text: "Eventual, causal, strong", wrongIdea: "Reverses the scale." },
           {
             correct: false,
-            text: "Strong, eventual, causal",
-            wrongIdea: "Thinks eventual promises more than causal.",
+            text: "Causal, strong, read-your-writes, eventual",
+            wrongIdea:
+              "Keeping causes before effects is a stronger promise than seeing every write.",
           },
+          {
+            correct: false,
+            text: "Strong, causal, eventual, read-your-writes",
+            wrongIdea:
+              "Copies that agree in the end promise a writer more than read-your-writes does.",
+          },
+          { correct: true, text: "Strong, causal, read-your-writes, eventual" },
         ],
       },
       {
         id: "reply-first",
         subskill: "levels",
         question:
-          "In a comment thread, a reply sometimes appears before the comment it answers. Which level rules this out at the lowest cost?",
+          "A photo site reads from followers, and replicates an album's member list separately from its photos. A user removes a colleague from an album and then adds a private photo. The colleague reloads the album and sees the photo. Which is the weakest consistency level that rules this out?",
         options: [
           {
             correct: false,
             text: "Strong",
-            wrongIdea: "Pays for every read to see every write when only order is needed.",
+            wrongIdea: "Two changes stay in order only if every read sees every write.",
           },
           {
             correct: false,
             text: "Read-your-writes",
-            wrongIdea: "Covers only a user's own writes, and here two people wrote.",
+            wrongIdea: "What the user sees of their own changes is also what the colleague sees.",
           },
           { correct: true, text: "Causal" },
           {
             correct: false,
-            text: "None needed: followers are always current, so it cannot happen.",
-            wrongIdea: "Followers are always up to date.",
+            text: "Monotonic reads",
+            wrongIdea:
+              "A reader who never goes backwards also sees other people's changes in the order they were made.",
           },
         ],
       },
@@ -1738,7 +1699,7 @@ export default {
           {
             id: "reasons",
             label: "Business reason",
-            asks: "For each feature, what a stale answer would cost and what a refused request would cost.",
+            asks: "For each feature, what a stale answer or a refused request would cost.",
             subskills: ["per-feature"],
           },
           {
@@ -1784,7 +1745,7 @@ export default {
           {
             id: "consistency",
             label: "Consistency",
-            asks: "What each half does with reads and writes.",
+            asks: "What each half does with reads and writes, and how your system decides which half may carry on.",
             subskills: ["partition"],
           },
           {
@@ -1807,13 +1768,14 @@ export default {
         id: "ticketing-site",
         form: "feature-choices",
         prompt:
-          'A ticketing site has an event list, seat maps, seat holds during checkout, payment, and a "my tickets" page. For each feature, choose consistency or availability.',
+          'A ticketing site runs in two regions, and the link between them can fail. It has an event list, seat maps, seat holds during checkout, payment, and a "my tickets" page. For each feature, choose consistency or availability.',
         judgeLooksFor: [
-          "Consistency for seat holds and payment, because one seat must never be sold twice and a card must not be charged twice.",
-          "Availability for the event list, with the staleness stated.",
-          "Seat maps kept available but treated as a hint, with the hold as the real check.",
-          'Read-your-writes for "my tickets", so a buyer sees the ticket they just bought.',
-          "Choices made feature by feature, each with what a wrong or a refused answer costs.",
+          "Consistency for seat holds and payment, because selling one seat twice or charging a card twice costs more than an error.",
+          "Availability for the event list, because an old list costs little and an error loses the visit.",
+          "Availability for seat maps, because a hold checks the seat again before anything is sold.",
+          'Availability for "my tickets", with read-your-writes so that a buyer sees the ticket they just bought.',
+          "A level for each of the others: strong for holds and payment, and eventual or bounded staleness for the list and the maps.",
+          "What a cut-off user sees: older pages for the available features, and an error or a request to try later for holds and payment.",
         ],
       },
       {
@@ -1822,7 +1784,7 @@ export default {
         prompt:
           "Reads go to followers, and replication is asynchronous. Give two ways to let users read their own writes.",
         judgeLooksFor: [
-          "One way that works, such as reading from the leader for a while after a write, tracking the log position of the user's last write, or quorum reads.",
+          "One way that works, such as reading from the leader for a while after a write, tracking the log position of the user's last write, or always reading the user's own profile from the leader.",
           "A second, different way that works.",
           "The cost of each way given, such as more load on the leader or tracking positions per user.",
           "One real case that still shows a stale read, such as a second device or lag longer than the window.",
@@ -1832,9 +1794,9 @@ export default {
         id: "two-node-partition",
         form: "partition-halves",
         prompt:
-          "A two-node system, with one node in each data centre, loses the link between them. Describe what each half does under each choice.",
+          "A two-node system, with one node in each data centre, loses the link between them. Describe what each half does if the system keeps consistency, and what each half does if it keeps availability.",
         judgeLooksFor: [
-          "Consistency: at most one half keeps writing. Accept either design if the answer says which it assumes: a half chosen in advance, such as the one holding the leader, carries on while the other refuses reads and writes; or writes need both nodes, through synchronous copies or a majority of two, so both halves refuse writes until the link returns.",
+          "Consistency: at most one half keeps taking writes, with how that is decided. Either a half chosen in advance, such as the one with the leader, carries on while the other refuses reads and writes, or every write needs both nodes, so both halves refuse writes until the link returns.",
           "Availability: both halves serve reads from their own copy and accept writes.",
           "When the link returns under availability, conflicting writes must be merged, for example by keeping the later one, which loses the other.",
           "A choice for a named product, with a business reason.",

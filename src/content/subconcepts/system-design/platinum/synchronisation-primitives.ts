@@ -271,13 +271,13 @@ export default {
       subskills: ["mutex-or-semaphore"],
       prompt: [
         "Downloads are guarded by `threading.BoundedSemaphore(3)`. Each download acquires a permit before it starts and releases it when it ends. A bounded semaphore raises `ValueError` if a release would push its count above the starting value.",
-        "Five downloads, J, K, L, M and N, run in the order given. After each event, give the semaphore's count, once any waiting download that can go ahead has taken its permit, and say who is downloading.",
+        "Five downloads, J, K, L, M and N, run in the order given. After each event, give the semaphore's count, once any waiting download that can go ahead has taken its permit. Then say who is downloading, who is waiting, and whether a release raised an error.",
       ],
       table: {
         promptLabel: "Event",
         columns: [
           { id: "count", label: "Count afterwards", marking: "exact" },
-          { id: "state", label: "Downloading, and waiting", marking: "judged" },
+          { id: "state", label: "Downloading, waiting, any error", marking: "judged" },
         ],
         rows: [
           {
@@ -317,8 +317,7 @@ export default {
             prompt: "M finishes, and a bug makes it release twice.",
             cells: {
               count: "3",
-              state:
-                "No error yet: the count reaches 3, the starting value, while N still holds a permit.",
+              state: "N downloads. No error yet, because the count stops at 3, the starting value.",
             },
             calc: { count: "1 + 1 + 1", state: "1 + 1 + 1" },
           },
@@ -326,24 +325,9 @@ export default {
             prompt: "N finishes and releases.",
             cells: {
               count: "3",
-              state:
-                "`ValueError`. The error surfaces in N, the innocent caller, not in M, where the bug is.",
+              state: "Nobody downloads. N's release raises `ValueError`, though the bug was in M.",
             },
             calc: { count: "3" },
-          },
-          {
-            prompt:
-              "The same run with a plain `threading.Semaphore(3)`: the count after N releases.",
-            cells: {
-              count: "4",
-              state: "No error, and from now on four downloads can run at once.",
-            },
-            calc: { count: "3 + 1" },
-          },
-          {
-            prompt: "If a mutex guarded the downloads instead, how many could run at once?",
-            cells: { count: "1", state: "A mutex has no count: one holder at a time." },
-            calc: { count: "1" },
           },
         ],
       },
@@ -419,7 +403,7 @@ export default {
     {
       id: "if-or-while",
       type: "predict",
-      title: "An if where a while belongs",
+      title: "Two ways to wait for an item",
       subskills: ["condition-wait"],
       prompt: [
         "Consumers share a list `items` and a `threading.Condition` called `cond`. Version one waits with `if not items: cond.wait()`; version two with `while not items: cond.wait()`. After the wait, each takes `items.pop(0)`.",
@@ -505,10 +489,10 @@ export default {
           {
             prompt: "No jobs arrive for an hour.",
             cells: {
-              hand: "Each worker wakes 5 times a second to find nothing: 18,000 empty checks each.",
+              hand: "Each worker wakes 5 times a second to find the list empty.",
               queue: "The workers sleep in `get` and use no CPU.",
             },
-            calc: { hand: ["1000 / 200", "60 * 60 * 1000 / 200"] },
+            calc: { hand: "1000 / 200" },
           },
           {
             prompt: "Jobs arrive faster than the workers finish them, for an hour.",
@@ -520,10 +504,9 @@ export default {
             calc: { queue: "500" },
           },
           {
-            prompt:
-              "A new developer adds a second kind of worker and writes `if jobs: job = jobs.pop(0)` without taking the lock.",
+            prompt: "A new developer adds a second kind of worker and never thinks about locking.",
             cells: {
-              hand: "Two workers can both see one job and both pop: one gets `IndexError`. The rule lives in every caller.",
+              hand: "It checks the list and pops without the lock. Two workers can both see one job and both pop: one gets `IndexError`.",
               queue: "Nothing to get wrong: `get` does the check and the take under one lock.",
             },
           },
@@ -572,20 +555,19 @@ export default {
             cells: { blocked: "T1", after: "T1 to T2, because T2 holds Bo's inventory." },
           },
           {
-            prompt: "4. T2 asks for Ada's inventory.",
+            prompt: "4. T2 asks for Ada's inventory. Say too whether the trades can still finish.",
             cells: {
               blocked: "Both",
-              after:
-                "T1 to T2 and T2 to T1: a cycle. With plain locks this is a deadlock, and Ada and Bo keep 60 and 25 gems for good.",
+              after: "T1 to T2 and T2 to T1. That is a cycle, so neither trade ever finishes.",
             },
           },
           {
             prompt:
-              "5. With timeouts: T2's 1 s runs out first, so it releases Bo's inventory and starts its random wait.",
+              "5. With timeouts: T2's 1 s runs out first, so it releases Bo's inventory and starts its random wait. Say too which deadlock condition this breaks.",
             cells: {
               blocked: "No one",
               after:
-                "No edges. T1 gets Bo's inventory as soon as it is free. The timeout broke no preemption: T2 gave up a lock it held. Its random wait keeps the two trades from retrying in step.",
+                "No edges: T1 gets Bo's inventory as soon as it is free. This breaks no preemption, because T2 gave up a lock it held.",
             },
           },
           {
@@ -604,6 +586,9 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "Hold and wait is also right for row 5: T2 holds nothing while it waits to start again.",
+      ],
     },
     {
       id: "does-it-deadlock",
@@ -754,11 +739,12 @@ export default {
           },
           {
             prompt:
-              "A thread takes a single gate lock, then every lock it needs, then releases the gate.",
+              "Every thread takes one gate lock, then all the locks it needs, and then releases the gate.",
             cells: {
               condition: "Hold and wait",
-              why: "Taking all the locks happens as one step, so no thread holds some while waiting for the rest.",
+              why: "Only the thread at the gate is still collecting locks, so no two threads hold some and wait for each other's.",
             },
+            accept: { condition: ["Circular wait"] },
           },
           {
             prompt:
@@ -776,7 +762,8 @@ export default {
             },
           },
           {
-            prompt: "Each job lists every lock it will need and takes them all before it starts.",
+            prompt:
+              "Each job asks a lock manager for all its locks in one request. The manager grants the whole set together, or makes the job wait with none.",
             cells: {
               condition: "Hold and wait",
               why: "A job never holds one lock while it waits for another.",
@@ -784,6 +771,10 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "One sound reason is enough. For the global order, that no cycle of waits can form says it all.",
+        "Hold and wait is also right for the timeout, because the thread lets go of its first lock before it waits again. Circular wait is also right for the gate, because only one thread at a time is collecting locks.",
+      ],
     },
     {
       id: "ten-callers",
@@ -797,15 +788,15 @@ export default {
       answer: {
         promptLabel: "Part",
         columns: [
-          { id: "code", label: "Code", marking: "judged" },
+          { id: "code", label: "The code, or what happens", marking: "judged" },
           { id: "why", label: "Why", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "The guard",
+            prompt: "The guard, and where it is created",
             cells: {
               code: "`slots = threading.BoundedSemaphore(10)`, created once at module level",
-              why: "A semaphore counts ten permits; a lock would admit one. One shared object, or each call would get its own ten.",
+              why: "A semaphore counts ten permits, where a lock would admit one. All calls must share one object, or each would get its own ten.",
             },
           },
           {
@@ -819,37 +810,38 @@ export default {
             prompt: "Doing the work and giving the slot back",
             cells: {
               code: "`try:` render, then `finally: slots.release()`",
-              why: "The permit comes back even when the render raises. Without the `finally`, each failure loses a slot for good.",
+              why: "The slot comes back even when the render raises. Otherwise each failure loses one for good.",
             },
           },
           {
-            prompt: "The eleventh caller",
+            prompt: "What the eleventh caller does while ten renders run",
             cells: {
-              code: "Blocks in `acquire` until one of the ten releases, or for 2 s",
-              why: "That wait is the limit working, and the timeout bounds it.",
+              code: "Blocks in `acquire` until one of the ten releases, or gives up after 2 s",
+              why: "The count is 0, so there is no slot to take, and the timeout ends the wait.",
             },
           },
           {
-            prompt: "Why bounded",
+            prompt:
+              "What happens when a bug gives one slot back twice while other renders are running",
             cells: {
-              code: "`BoundedSemaphore`, not `Semaphore`",
-              why: "A stray extra release raises `ValueError` instead of quietly raising the limit to eleven.",
+              code: "No error at that moment: the count is one too high, so an eleventh render can start",
+              why: "A `BoundedSemaphore` raises `ValueError` only when a release would take the count above ten. That comes later, at the release of some other render that did nothing wrong. A plain `Semaphore` never raises.",
             },
           },
           {
-            prompt: "In words: which renders can this guard not limit?",
+            prompt: "Renders that this guard cannot limit",
             cells: {
               code: "Renders in other processes or on other servers",
-              why: "The count lives in one process's memory. A limit across machines needs a shared counter, which SD-M6.1 covers.",
+              why: "The count lives in one process's memory. A limit across machines needs a counter they all share.",
             },
           },
         ],
       },
       markingNotes: [
-        "`with slots:` alone is marked down on the taking row: it waits with no timeout, so the 2 s rule is lost.",
-        "A plain `Semaphore(10)` passes subskill 1 but is marked down on the bounded row.",
-        "A `Lock` or a counter checked with `if count < 10` fails subskill 1: the check and the increment can be split by another thread.",
-        "Releasing outside `finally` fails the work row.",
+        "`with slots:` waits with no timeout, so it loses the 2 s rule.",
+        "It is wrong to say that a `BoundedSemaphore` catches every double release, or catches it at once: while other slots are out, the count is still below ten.",
+        "A `Lock` admits one render instead of ten. With a counter and `if count < 10`, two threads can pass the check together unless a lock covers the check and the increment.",
+        "A release outside `finally` loses a slot each time a render fails.",
       ],
     },
   ],
@@ -1326,24 +1318,24 @@ export default {
         id: "connection-pool",
         subskill: "mutex-or-semaphore",
         question:
-          "A process may hold at most 8 database connections at once, shared by 40 threads. What guards the pool?",
+          "A process may hold at most 8 database connections at once, and its 40 threads share them. What should guard the pool?",
         options: [
           {
             correct: false,
-            text: "One mutex around the pool",
-            wrongIdea: "A mutex and a semaphore are interchangeable.",
-          },
-          { correct: true, text: "A counting semaphore that starts at 8" },
-          {
-            correct: false,
-            text: "A semaphore that starts at 1",
+            text: "A mutex that each thread holds for as long as it uses a connection",
             wrongIdea: "A mutex and a semaphore are interchangeable.",
           },
           {
             correct: false,
-            text: "Nothing: the database refuses a ninth connection",
-            wrongIdea: "Pushes the limit onto another system and turns it into errors.",
+            text: "A semaphore whose count starts at the number of threads",
+            wrongIdea: "A semaphore counts the threads that may ask, not those that may go ahead.",
           },
+          {
+            correct: false,
+            text: "A condition variable that each thread waits on before it connects",
+            wrongIdea: "A condition variable keeps the count for you.",
+          },
+          { correct: true, text: "A semaphore whose count starts at the number of connections" },
         ],
       },
       {
@@ -1352,21 +1344,21 @@ export default {
         question:
           "Many threads append lines to one log file, and no two lines may interleave. What fits best?",
         options: [
-          { correct: true, text: "A mutex around each append" },
+          { correct: true, text: "One mutex, held while a line is written" },
           {
             correct: false,
-            text: "A semaphore of 5, so five threads can write at once",
+            text: "A mutex for each thread, held while it writes",
+            wrongIdea: "Any lock protects the file, even one that no other thread ever takes.",
+          },
+          {
+            correct: false,
+            text: "A semaphore with one permit for each thread",
             wrongIdea: "A mutex and a semaphore are interchangeable.",
           },
           {
             correct: false,
-            text: "A condition variable with no lock",
-            wrongIdea: "A condition variable works without its lock.",
-          },
-          {
-            correct: false,
-            text: "Nothing: each write call is one step",
-            wrongIdea: "One call means one indivisible step.",
+            text: "One mutex, held while a line is put together",
+            wrongIdea: "Locking any part of the work protects all of it.",
           },
         ],
       },
@@ -1378,7 +1370,7 @@ export default {
           {
             correct: false,
             text: "It is kept, so no other thread can change the state",
-            wrongIdea: "Waiting holds the lock.",
+            wrongIdea: "A waiting thread holds on to its lock.",
           },
           { correct: true, text: "It is released, and taken back before the wait returns" },
           {
@@ -1388,8 +1380,8 @@ export default {
           },
           {
             correct: false,
-            text: "It does not matter, because a woken thread can assume its condition holds",
-            wrongIdea: "A woken thread can assume its condition holds.",
+            text: "It passes to the thread that will notify, which hands it back after",
+            wrongIdea: "A lock is handed from the waiting thread to the notifying one.",
           },
         ],
       },
@@ -1401,22 +1393,22 @@ export default {
         options: [
           {
             correct: true,
-            text: "Another thread may take the item between the wake-up and the consumer getting the lock back, and wake-ups can be spurious.",
+            text: "Another consumer may take the item before this one has the lock again",
           },
           {
             correct: false,
-            text: "It is only style: a woken thread can assume its condition holds.",
-            wrongIdea: "A woken thread can assume its condition holds.",
+            text: "The loop keeps hold of the lock, so nobody can take the item meanwhile",
+            wrongIdea: "A thread in a wait loop still holds the lock.",
           },
           {
             correct: false,
-            text: "A notify promises the item is still there, so `if` is enough; the loop guards against typos.",
-            wrongIdea: "A woken thread can assume its condition holds.",
+            text: "A single check would miss a notify sent just before the wait began",
+            wrongIdea: "The loop is there to catch a notify that came too early.",
           },
           {
             correct: false,
-            text: "The loop makes the wait return sooner.",
-            wrongIdea: "The loop is about speed.",
+            text: "A thread that has waited once cannot be woken again for a later item",
+            wrongIdea: "The loop is there so that the thread can be woken more than once.",
           },
         ],
       },
@@ -1447,26 +1439,27 @@ export default {
       {
         id: "why-queue",
         subskill: "use-a-queue",
-        question: "Why prefer `queue.Queue` to a list guarded by a lock and a condition variable?",
+        question:
+          "A team replaces its own list, lock and condition variable with `queue.Queue`. What does it gain?",
         options: [
           {
+            correct: false,
+            text: "Producers and consumers that never hold each other up, as it has no lock",
+            wrongIdea: "A thread-safe queue works without a lock.",
+          },
+          {
+            correct: false,
+            text: "Items that are still there after the process crashes and restarts",
+            wrongIdea: "A queue in memory keeps its items as a message broker can.",
+          },
+          {
             correct: true,
-            text: "It already does the locking and the looped waits, and with a `maxsize` it blocks producers when consumers fall behind.",
+            text: "Locking and looped waits that are already written and well tested",
           },
           {
             correct: false,
-            text: "It uses no lock at all, so it is faster.",
-            wrongIdea: "A thread-safe queue is lock-free.",
-          },
-          {
-            correct: false,
-            text: "A woken consumer can assume an item is there, which a list cannot promise.",
-            wrongIdea: "A woken thread can assume its condition holds.",
-          },
-          {
-            correct: false,
-            text: "It shares items between processes on different servers.",
-            wrongIdea: "Uses a building block for many machines inside one process.",
+            text: "An equal share of the items for each of the consumers",
+            wrongIdea: "A queue deals its items out in turn.",
           },
         ],
       },
@@ -1477,8 +1470,8 @@ export default {
         options: [
           {
             correct: false,
-            text: "Mutual exclusion and circular wait; the other two do not matter",
-            wrongIdea: "Two of the four conditions are enough for a deadlock.",
+            text: "Hold and wait, no preemption, priority inversion, and circular wait",
+            wrongIdea: "A deadlock needs threads of different priority.",
           },
           {
             correct: true,
@@ -1491,8 +1484,8 @@ export default {
           },
           {
             correct: false,
-            text: "A race condition, a lost update, a shared counter, and load",
-            wrongIdea: "Any concurrency bug is a deadlock.",
+            text: "Mutual exclusion, no preemption, a lost update, and circular wait",
+            wrongIdea: "A deadlock needs an update to be lost.",
           },
         ],
       },
@@ -1500,50 +1493,48 @@ export default {
         id: "ordered-locks",
         subskill: "four-conditions",
         question:
-          "Locks are exclusive, threads hold one lock while waiting for another, and nothing takes a lock away, but every thread takes its locks in one global order. Can they deadlock?",
+          "Every thread takes its locks in one global order, and keeps each of them until its work is done. Can the threads deadlock?",
         options: [
           {
             correct: false,
-            text: "Yes: three of the four conditions hold, and two are enough",
-            wrongIdea: "Two of the four conditions are enough for a deadlock.",
-          },
-          { correct: true, text: "No: no cycle of waits can form" },
-          {
-            correct: false,
-            text: "Yes: mutual exclusion and hold and wait are enough on their own",
-            wrongIdea: "Two of the four conditions are enough for a deadlock.",
+            text: "Yes: three of the four conditions for a deadlock still hold",
+            wrongIdea: "Some of the four conditions are enough for a deadlock.",
           },
           {
             correct: false,
-            text: "Only under heavy load",
-            wrongIdea: "Load decides whether a deadlock is possible.",
+            text: "No: a thread in this scheme never has to wait for a lock",
+            wrongIdea: "A lock order removes waiting altogether.",
+          },
+          { correct: true, text: "No: a chain of waits can never lead back to where it began" },
+          {
+            correct: false,
+            text: "Yes: two threads can still ask for the same lock together",
+            wrongIdea: "Two threads that want one lock are deadlocked.",
           },
         ],
       },
       {
         id: "livelock-or-deadlock",
         subskill: "four-conditions",
-        question: "What tells livelock from deadlock?",
+        question:
+          "A service has stopped finishing jobs. Which observation says that its threads are livelocked rather than deadlocked?",
         options: [
           {
             correct: false,
-            text: "Nothing: the two words mean the same",
-            wrongIdea: "Deadlock and livelock are the same thing.",
-          },
-          {
-            correct: true,
-            text: "Deadlocked threads are blocked and do nothing; livelocked threads keep running and changing state without making progress.",
-          },
-          {
-            correct: false,
-            text: "A livelock always clears itself after a timeout, like a deadlock",
+            text: "Each thread waits for a lock that another waiting thread holds",
             wrongIdea: "Deadlock and livelock are the same thing.",
           },
           {
             correct: false,
-            text: "Livelock needs only one thread",
-            wrongIdea: "Confuses livelock with a thread that loops on its own.",
+            text: "One thread never gets a turn, while the others finish jobs",
+            wrongIdea: "A thread that is always passed over is livelocked.",
           },
+          {
+            correct: false,
+            text: "Every thread waits for a reply from a server that is down",
+            wrongIdea: "Any long wait is a livelock.",
+          },
+          { correct: true, text: "The threads keep taking and releasing locks, and use the CPU" },
         ],
       },
       {
@@ -1595,21 +1586,21 @@ export default {
         question:
           "Two kinds of transfer lock the same pair of accounts in opposite orders, and now and then both freeze. Which change prevents it?",
         options: [
+          { correct: true, text: "Both take the lock of the lower account number first" },
           {
             correct: false,
             text: "A short sleep between taking the two locks",
             wrongIdea: "Making a deadlock rarer prevents it.",
           },
-          { correct: true, text: "Both take the lock of the lower account number first" },
           {
             correct: false,
-            text: "More worker threads",
-            wrongIdea: "More threads clear a deadlock.",
+            text: "A re-entrant lock on each account instead of a plain one",
+            wrongIdea: "A re-entrant lock lets a second thread in.",
           },
           {
             correct: false,
             text: "Retry the second lock in a loop while still holding the first",
-            wrongIdea: "Holding while retrying still holds and waits.",
+            wrongIdea: "A thread that keeps retrying is no longer holding and waiting.",
           },
         ],
       },
@@ -1617,24 +1608,24 @@ export default {
         id: "retry-in-step",
         subskill: "prevention",
         question:
-          "Two threads try for each other's lock with a timeout. On failure each releases its own lock and retries at once. Under load they keep failing but never block. What is this, and what fixes it?",
+          "Two threads each take one lock, then try for the other's with a timeout. On failure each releases its own lock and retries at once. For minutes neither finishes, and both are busy. What is this, and what fixes it?",
         options: [
           {
             correct: false,
-            text: "A deadlock; fix it with a longer timeout",
-            wrongIdea: "Deadlock and livelock are the same thing.",
-          },
-          { correct: true, text: "Livelock; fix it with a random wait before each retry" },
-          {
-            correct: false,
-            text: "A deadlock; fix it with more threads",
+            text: "A deadlock; put a timeout on the first lock as well",
             wrongIdea: "Deadlock and livelock are the same thing.",
           },
           {
             correct: false,
-            text: "A race condition; fix it with a lock around the retry",
-            wrongIdea: "Any concurrency bug is a race.",
+            text: "A livelock; give both threads the same longer timeout",
+            wrongIdea: "A longer wait breaks the step, even when both wait equally long.",
           },
+          {
+            correct: false,
+            text: "Starvation; give both threads a higher priority",
+            wrongIdea: "Threads that get nowhere are short of CPU time.",
+          },
+          { correct: true, text: "A livelock; make each wait a random time before it retries" },
         ],
       },
     ],
@@ -1644,26 +1635,26 @@ export default {
         fields: [
           {
             id: "primitive",
-            label: "Primitive",
-            asks: "What enforces the limit, and where it is created.",
+            label: "Primitives",
+            asks: "What enforces each limit, and where each one is created.",
             subskills: ["mutex-or-semaphore"],
           },
           {
             id: "placement",
             label: "Acquire and release",
-            asks: "Where each download takes and gives back its slot, including on an error.",
+            asks: "The order in which a download takes its two slots, why that order, and how both come back, even after an error.",
             subskills: ["mutex-or-semaphore", "prevention"],
           },
           {
             id: "waiting",
-            label: "The eleventh download",
-            asks: "What a download does when all slots are taken, and for how long.",
+            label: "No free slot",
+            asks: "What a download does when it cannot get a slot, and for how long.",
             subskills: ["mutex-or-semaphore", "use-a-queue"],
           },
           {
             id: "scope",
             label: "Scope",
-            asks: "What the limit does not cover.",
+            asks: "Which downloads the two limits do not cover.",
             subskills: ["mutex-or-semaphore"],
           },
         ],
@@ -1686,7 +1677,7 @@ export default {
           {
             id: "lesson",
             label: "What it shows",
-            asks: "One thing the trace shows about waking and rechecking.",
+            asks: "Which item ends up in a different order from the `put` calls, and why.",
             subskills: ["condition-wait"],
           },
         ],
@@ -1715,7 +1706,7 @@ export default {
           {
             id: "fix",
             label: "Fix",
-            asks: "The lock order, and the same schedule run again under it.",
+            asks: "The lock order, the same schedule run again under it, and what a transfer from an account to itself must do.",
             subskills: ["prevention", "wait-for-graph"],
           },
         ],
@@ -1726,12 +1717,14 @@ export default {
         id: "crawler-limit",
         form: "limit",
         prompt:
-          "Limit a crawler to ten downloads at a time. The crawler runs 50 download threads in one Python process.",
+          "Limit a crawler to ten downloads at a time, and to two at a time from any one site. The crawler runs 50 download threads in one Python process.",
         judgeLooksFor: [
-          "One counting semaphore of ten, bounded, shared by all 50 threads.",
-          "Acquire before each download and release in a `finally` or a `with` block.",
-          "The eleventh thread blocks until a slot frees, ideally with a timeout.",
-          "That the limit covers one process only, and a crawler on several machines needs a shared limit.",
+          "One counting semaphore of ten for the whole crawler, created once and shared by all the threads.",
+          "A semaphore of two for each site, kept where every thread finds the same one, such as a dictionary by host name.",
+          "The site's slot first and then one of the ten, so that a thread waiting for a busy site does not use up one of the ten. Every thread takes them in the same order.",
+          "Both slots given back in a `finally` or by `with` blocks.",
+          "A download with no free slot blocks until one is given back, for a stated time or for as long as it takes.",
+          "Downloads in another process or on another machine are not covered.",
         ],
       },
       {
@@ -1740,25 +1733,25 @@ export default {
         prompt:
           "A buffer holds 3 items. Producers P1 and P2 and consumer C use it; `put` waits while it is full and `get` while it is empty, each in a `while` loop. Each change wakes the thread that has waited longest for that change, and a woken thread runs only when the schedule says. Trace this schedule: P1 puts a; P1 puts b; P2 puts c; P2 puts d; P1 puts e; C gets; C gets; P1 runs; P2 runs; C gets.",
         judgeLooksFor: [
-          "a, then a b, then a b c.",
+          "The buffer fills: a, then a b, then a b c.",
           "P2 waits with d, then P1 waits with e.",
-          "C takes a and wakes P2; C takes b and wakes P1.",
-          "P1 runs first and puts e, then P2 puts d, so the buffer holds c e d.",
+          "C takes a and wakes P2, then takes b and wakes P1.",
+          "P1 runs, rechecks and puts e. Then P2 rechecks and puts d, so the buffer holds c e d.",
           "C's last get takes c, leaving e d.",
-          "That d, put first, now sits behind e: being woken first is not running first.",
+          "The `put` of d was called before the `put` of e, but d ends up behind it, because P1 ran before P2.",
         ],
       },
       {
         id: "opposite-transfers",
         form: "deadlock",
         prompt:
-          "Show the schedule that deadlocks two opposite transfers, then fix it with lock ordering.",
+          "Transfer T1 moves money from account 18 to account 42 while T2 moves money from 42 to 18. Each locks its source account, then the other one. Show the schedule that deadlocks them, then fix it with lock ordering.",
         judgeLooksFor: [
-          "Each transfer locks its source account, then the other one.",
-          "A schedule where each takes its first lock before either takes its second.",
-          "The cycle of two in the wait-for graph.",
-          "All four conditions named for this case.",
-          "Both transfers taking the lower-numbered account first, and the same schedule shown to finish.",
+          "A schedule in which each transfer takes its first lock before either asks for its second.",
+          "T1 waits for T2 and T2 waits for T1: a cycle of two.",
+          "All four conditions, each shown in this case.",
+          "One order for both transfers, such as the lower account number first, and the same schedule run to the end under it.",
+          "A transfer from an account to itself takes its lock once, because a plain lock taken twice by one thread waits for itself.",
         ],
       },
     ],

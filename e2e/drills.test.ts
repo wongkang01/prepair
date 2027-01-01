@@ -171,6 +171,7 @@ import { contentFiles, loadContent } from "../scripts/content/load";
 import type { Program, Subconcept } from "../src/content/schema";
 import { createDrillHost, type DrillHost } from "../src/drill-host";
 import {
+  answersIn,
   type Candidate,
   candidates,
   itemSeconds,
@@ -190,7 +191,7 @@ import type {
   JudgeRequest,
   RunOutput,
 } from "../src/drill-host/types";
-import { GAMES, PLACEMENT_MINUTES, PLACEMENT_TIERS } from "../src/shared/ladder";
+import { GAMES, PASS_PERCENT, PLACEMENT_MINUTES, PLACEMENT_TIERS } from "../src/shared/ladder";
 import {
   looseCell,
   looseOutput,
@@ -312,6 +313,14 @@ function oracleMark(p: JudgePart): "right" | "wrong" {
 const oracle: AnswerJudge = {
   async judge(request: JudgeRequest) {
     judgedParts += request.parts.length;
+    const asked = subconcepts.get(request.subconcept.id)?.subconcept;
+    const trace = asked?.drills.find((d) => d.type === "trace" && d.title === request.item.title);
+    if (trace && "program" in trace) {
+      const seen = request.item.prompt.join("\n");
+      const code = typeof trace.program === "string" ? trace.program : trace.program[0]?.code;
+      const line = code?.split("\n").find((l) => l.trim() !== "") ?? "";
+      if (!seen.includes(line)) badRequests.push(`${request.subconcept.id} no program for a trace`);
+    }
     for (const p of request.parts) {
       if (p.question.trim() === "" || (p.modelAnswer === null && p.looksFor.length === 0)) {
         badRequests.push(`${request.subconcept.id} ${request.item.title} ${p.id}`);
@@ -525,7 +534,7 @@ function localPython(code: string): string {
   const proc = Bun.spawnSync(["python3", "-c", code], {
     env: { PATH: process.env.PATH ?? "", PYTHONHASHSEED: "1" },
   });
-  return proc.stdout.toString();
+  return proc.stdout.toString().replaceAll("\r\n", "\n");
 }
 
 /** The hash tracking code drill, used as the target of adversarial submissions. */
@@ -865,7 +874,10 @@ describe("failure modes", () => {
   test("13. exceptions in and around the harness", async () => {
     const malformed = await singlePool.session("content", (run) =>
       run(
-        { kind: "values", items: [{ typed: "1", expected: "this is not python", accept: [] }] },
+        {
+          kind: "values",
+          items: [{ typed: "1", expected: "this is not python", accept: [], freeBrackets: 0 }],
+        },
         5_000,
       ),
     );
@@ -905,7 +917,15 @@ describe("failure modes", () => {
 // Failure modes from the adversarial review. These need a log with no attempts in it, a judge
 // that can hang and a short judge deadline, so they use a second host of their own.
 
-const typedCases: { typed: string; expected: string; ok: boolean; reason?: boolean }[] = [
+const typedCases: {
+  typed: string;
+  expected: string;
+  ok: boolean;
+  reason?: boolean;
+  /** The checkpoint's expression, where it puts several values together, and `hit: "all"`. */
+  expr?: string;
+  all?: boolean;
+}[] = [
   { typed: "0, 4, 2, 4", expected: "[0, 4, 2, 4]", ok: true },
   { typed: "[38, 12], [71, 5]", expected: "[[38, 12], [71, 5]]", ok: true },
   { typed: "(0, 4)", expected: "[0, 4]", ok: false, reason: true },
@@ -1022,6 +1042,43 @@ const typedCases: { typed: string; expected: string; ok: boolean; reason?: boole
   { typed: "both values and out", expected: "{'values', 'out'}", ok: true },
   { typed: "the SmokeAlarm class, 2", expected: "('SmokeAlarm', 2)", ok: true },
   { typed: "class Alarm, 2", expected: "('SmokeAlarm', 2)", ok: false },
+  // Any brackets, or none, where the brackets only hold what the question asks for together.
+  { typed: "[2, 2]", expected: "(2, 2)", expr: "(i, total)", ok: true },
+  { typed: "[2, 3]", expected: "(2, 2)", expr: "(i, total)", ok: false },
+  { typed: "[2, 2]", expected: "(2, 2)", ok: false, reason: true },
+  { typed: "(5, 6)", expected: "[5, 6]", expr: "[heap[3], heap[4]]", ok: true },
+  {
+    typed: "['Leeds', 'Selby'], tuple",
+    expected: "(('Leeds', 'Selby'), 'tuple')",
+    expr: "(route, type(route).__name__)",
+    ok: false,
+    reason: true,
+  },
+  ...["0 3 7, 4 5 7", "[0, 3, 7], [4, 5, 7]", "((0, 3, 7), (4, 5, 7))"].map((typed) => ({
+    typed,
+    expected: "[(0, 3, 7), (4, 5, 7)]",
+    expr: "(lo, mid, hi)",
+    all: true,
+    ok: true,
+  })),
+  {
+    typed: "0 3 7, 4 7 5",
+    expected: "[(0, 3, 7), (4, 5, 7)]",
+    expr: "(lo, mid, hi)",
+    all: true,
+    ok: false,
+  },
+  {
+    typed: "(4, 9), (9, 2)",
+    expected: "[[4, 9], [9, 2]]",
+    expr: "items",
+    all: true,
+    ok: false,
+    reason: true,
+  },
+  // A type as Python prints it.
+  { typed: "<class 'float'>", expected: "'float'", ok: true },
+  { typed: "<class 'int'>", expected: "'float'", ok: false },
 ];
 /** The typed cases go to the engine in drills of at most 8 checkpoints, as content has. */
 const TYPED_BATCHES = Array.from({ length: Math.ceil(typedCases.length / 8) }, (_, b) => b * 8);
@@ -1043,7 +1100,12 @@ const typedSubconcept: Subconcept | null =
           checkpoints: typedCases.slice(start, start + 8).map((c, i) => ({
             question: `Value ${start + i + 1}`,
             answer: c.expected,
-            check: { kind: "value" as const, expr: "x", expected: c.expected },
+            check: {
+              kind: "value" as const,
+              expr: c.expr ?? "x",
+              expected: c.expected,
+              ...(c.all ? { at: { line: 1, moment: "after" as const, hit: "all" as const } } : {}),
+            },
           })),
         })),
         exercises: [],
@@ -2018,10 +2080,12 @@ describe("failure modes from the review", () => {
         typedOutput("3", "3.0"),
         typedOutput("[a, b]", "['a', 'b']"),
         typedOutput("[1,2]", "[1, 2]"),
+        typedOutput("Nothing", ""),
+        typedOutput("It prints nothing.", ""),
       ]
         .map((o) => `${o.right} ${o.note ?? "no note"}`)
         .join("; "),
-      "false no note; false no note; false no note; false no note; true Python prints it as `[1, 2]`.",
+      "false no note; false no note; false no note; false no note; true Python prints it as `[1, 2]`.; true no note; true no note",
     );
     // 40. A right edit that takes one line more than the recorded one.
     const cutTail = at("dsa.linked-lists.fast-and-slow-pointers", "drills/no-cut");
@@ -2580,6 +2644,11 @@ describe("placement probes", () => {
             if (!c) return;
             if (isScenario(c) !== (part.category === "trigger")) {
               problems.push(`${where}: ${key(c)} is the ${part.category} part`);
+            }
+            // One wrong answer to a trace costs less than the pass mark leaves.
+            const one = (100 * part.weight) / total / answersIn(c.item);
+            if (part.category === "trace" && one >= 100 - PASS_PERCENT) {
+              problems.push(`${where}: one answer of ${key(c)} is ${one.toFixed(0)}% of the game`);
             }
             if (!scenarios.has(key(c))) return;
             if (kind === "placement") drawn.add(key(c));

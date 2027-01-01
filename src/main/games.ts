@@ -57,6 +57,7 @@ import {
   type PartScore,
   PLACEMENT_MINUTES,
   PLACEMENT_TIERS,
+  placeOf,
   REIMPLEMENT_DUE_DAYS,
   REIMPLEMENT_RR,
   REVIEW_FAIL_RR,
@@ -144,6 +145,8 @@ const ResultSchema = z.object({
     z.object({
       category: z.enum(["trace", "trigger", "coding", "defence"]),
       title: z.string(),
+      // Results saved before 0.3.0 have none.
+      topic: z.string().nullable().default(null),
       credit: z.number().nullable(),
       feedback: z.string().nullable(),
     }),
@@ -641,6 +644,8 @@ export function openGames(deps: GamesDeps): Games {
             return {
               category: part.category,
               title: partTitle(open.parts, i),
+              topic:
+                part.category === "defence" ? null : (placeOf(part.subconceptId)?.name ?? null),
               credit: s && s.of > 0 ? s.got / s.of : null,
               feedback: feedback[i] ?? null,
             };

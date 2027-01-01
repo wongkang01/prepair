@@ -72,9 +72,9 @@ export default {
         title: "Spiral boundaries",
         statement: "Walk a spiral with four boundaries that shrink after each side.",
         opening:
-          '"Walk a table of 1 row and 26 columns in spiral order with four boundaries. Give the boundaries after each side, and say which side a guard has to stop and what it would repeat."',
+          '"You walk a table of 1 row and 26 columns in spiral order, with four boundaries. Which side does a guard have to stop, and what would that side repeat without it?"',
         level4:
-          '"The top side walks all 26 cells, and `top` becomes 1, so the boundaries are top 1, bottom 0, left 0, right 25. The right side has an empty range, from row 1 to row 0, and `right` becomes 24. The guard `top <= bottom`, 1 against 0, must stop the bottom side: without it, the walk would go back along row 0 from column 24 to column 0 and repeat 25 values. The left side passes its guard, 0 against 24, but its range from row 0 up to row 1 is empty, and `left` becomes 1. Each cell is written once, so the walk is O(rows x cols) time with O(1) space besides the output. A single column is the mirror case, where the guard on the left side matters."',
+          '"The bottom side. The top side walks all 26 cells and `top` becomes 1, past `bottom`, which is still 0. The right side has no rows left, and `right` becomes 24. Without the guard `top <= bottom`, the bottom side would go back along row 0 from column 24 to column 0 and repeat 25 values. The left side then has no rows to walk. Each cell is written once, so the walk is O(rows x cols) time with O(1) space besides the output. A single column is the mirror case, where the guard on the left side matters."',
         belowLevel4:
           "The player walks the four sides without checking the boundaries between them, or shrinks a boundary before walking its side.",
         followUps: [
@@ -162,7 +162,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Give `(top, bottom, left, right)` each time line 9 has moved `top`.",
+          question:
+            "List `(top, bottom, left, right)` just after each time line 9 moves `top`, one tuple per turn of the `while` loop.",
+          format: "[(top, bottom, left, right), ...]",
           answer: "`(1, 3, 0, 2)`, then `(2, 2, 1, 1)`.",
           check: {
             kind: "value",
@@ -173,7 +175,8 @@ export default {
         },
         {
           question:
-            "Give `(top, bottom, left, right)` after the right side, each time line 14 is reached.",
+            "Now list `(top, bottom, left, right)` each time line 14 is reached, one tuple per turn.",
+          format: "[(top, bottom, left, right), ...]",
           answer: "`(1, 3, 0, 1)`, then `(2, 2, 1, 0)`.",
           check: {
             kind: "value",
@@ -204,11 +207,6 @@ export default {
           check: { kind: "runs", line: 16, expected: 2 },
         },
         {
-          question: "How many turns does the `while` loop make?",
-          answer: "2: line 9 runs once per turn.",
-          check: { kind: "runs", line: 9, expected: 2 },
-        },
-        {
           question: "On the second turn, why does the left side not run?",
           answer:
             "The right side moved `right` to 0, which is left of `left` at 1, so no column remains and the guard on line 19 is false.",
@@ -219,10 +217,10 @@ export default {
     {
       id: "missing-guard",
       type: "predict",
-      title: "A spiral with no guards",
+      title: "spiral_fill on 3 rows and 5 columns",
       subskills: ["spiral"],
       prompt: [
-        "This `spiral_fill` walks all four sides on every turn, with no check between them. It also returns how many writes it made.",
+        "`spiral_fill` is meant to number the cells of a table from 1 in spiral order. It also returns how many numbers it wrote.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -357,10 +355,10 @@ export default {
     {
       id: "transpose-alone",
       type: "predict",
-      title: "A transpose on its own",
+      title: "Swaps across the diagonal",
       subskills: ["transpose-reverse"],
       prompt: [
-        "The program swaps `m[i][j]` with `m[j][i]` for every pair above the diagonal.",
+        "The program swaps some pairs of values in a square board. Line 8 is a comment and does nothing yet.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -371,6 +369,7 @@ export default {
         for i in range(n):
             for j in range(i + 1, n):
                 m[i][j], m[j][i] = m[j][i], m[i][j]
+        # one more step can go here
         for row in m:
             print(row)
       `,
@@ -382,20 +381,20 @@ export default {
       followUps: [
         {
           question:
-            "Add one statement before the printing loop, by replacing line 8, so that the program prints the board turned a quarter turn anticlockwise.",
+            "Replace line 8 with one statement, so that the program prints the board turned a quarter turn clockwise.",
           line: 8,
-          replacement: "m.reverse()\nfor row in m:",
-          expected: { kind: "prints", stdout: "[13, 23, 33]\n[12, 22, 32]\n[11, 21, 31]\n" },
+          replacement: "m = [row[::-1] for row in m]",
+          expected: { kind: "prints", stdout: "[31, 21, 11]\n[32, 22, 12]\n[33, 23, 13]\n" },
         },
       ],
     },
     {
       id: "double-swap",
       type: "predict",
-      title: "A transpose over every pair",
+      title: "Counting swaps on a 3 by 3 board",
       subskills: ["transpose-reverse"],
       prompt: [
-        "This transpose lets `j` run over the whole row and counts its swaps.",
+        "The program swaps values of a square board across its diagonal and counts the swaps.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -417,10 +416,9 @@ export default {
       ],
       followUps: [
         {
-          question:
-            "Change one line so that the program transposes the matrix with the fewest swaps, printing `3` as the last line.",
+          question: "Line 6 becomes `for j in range(i):`. What is printed now?",
           line: 6,
-          replacement: "for j in range(i + 1, 3):",
+          replacement: "for j in range(i):",
           expected: { kind: "prints", stdout: "[[5, 2, 7], [1, 9, 3], [8, 4, 6]]\n3\n" },
         },
       ],
@@ -428,15 +426,15 @@ export default {
     {
       id: "turn-left",
       type: "trace",
-      title: "turn_left on a 4 by 4 board",
+      title: "turn on a 4 by 4 board",
       subskills: ["transpose-reverse"],
       prompt: [
-        "`turn_left` turns a square board a quarter turn anticlockwise, in place: a transpose, then a reversal of the order of the rows with two pointers.",
+        "`turn` turns a square board in place.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:stateful",
       program: py`
-        def turn_left(m):
+        def turn(m):
             n = len(m)
             for i in range(n):
                 for j in range(i + 1, n):
@@ -451,13 +449,13 @@ export default {
                  [5, 6, 7, 8],
                  [9, 10, 11, 12],
                  [13, 14, 15, 16]]
-        turn_left(board)
+        turn(board)
         for row in board:
             print(row)
       `,
       checkpoints: [
         {
-          question: "What is `m` once the transpose is done?",
+          question: "What is `m` when line 6 runs?",
           answer: "`[[1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15], [4, 8, 12, 16]]`",
           check: {
             kind: "value",
@@ -472,11 +470,6 @@ export default {
           check: { kind: "runs", line: 5, expected: 6 },
         },
         {
-          question: "How many times does the row swap on line 8 run?",
-          answer: "2: rows 0 and 3, then rows 1 and 2.",
-          check: { kind: "runs", line: 8, expected: 2 },
-        },
-        {
           question: "What is printed?",
           answer: "`[4, 8, 12, 16]`, `[3, 7, 11, 15]`, `[2, 6, 10, 14]` and `[1, 5, 9, 13]`.",
           check: {
@@ -485,14 +478,25 @@ export default {
           },
         },
         {
-          question:
-            "For an n by n board, how many swaps does each step make, and what are the time and the extra space?",
+          question: "How far has the board turned, and which way?",
           answer:
-            "The transpose makes n(n - 1) / 2 swaps and the row reversal n // 2. Every cell is touched a fixed number of times, so the time is O(n squared), and the only extra space is a few indices, O(1).",
+            "A quarter turn anticlockwise: the last column, 4, 8, 12 and 16, is now the top row.",
           check: { kind: "judged" },
         },
         {
-          question: "The row swap on line 8 swaps whole rows. Why is that O(1) and not O(n)?",
+          question: "For an n by n board, how many swaps does line 5 make, and how many line 8?",
+          answer:
+            "Line 5 makes n(n - 1) / 2, one for each pair above the diagonal. Line 8 makes n // 2, one for each pair of rows.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "For an n by n board, what are the time and the extra space in Big-O?",
+          answer:
+            "O(n squared) time, because every cell is moved a fixed number of times, and O(1) extra space, because only a few indices are kept.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "Line 8 swaps whole rows. Why does one such swap cost O(1) and not O(n)?",
           answer:
             "`m[top]` and `m[bottom]` are references to row lists, so the swap exchanges two references in the outer list. No value inside the rows is copied.",
           check: { kind: "judged" },
@@ -502,10 +506,10 @@ export default {
     {
       id: "not-square",
       type: "predict",
-      title: "Transposing a 2 by 3 table in place",
+      title: "Swaps on a 2 by 3 table",
       subskills: ["transpose-reverse"],
       prompt: [
-        "The same in-place transpose runs on a table that is not square. `zip(*t)` passes the rows of `t` to `zip` as separate arguments, so it yields the columns as tuples.",
+        "The program swaps values of a table in place, and then builds another table with `zip`. `zip(*t)` passes the rows of `t` to `zip` as separate arguments, so it yields the columns as tuples.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -565,7 +569,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `first_row` and `first_col` before any marking?",
+          question: "What are `first_row` and `first_col` when line 5 first runs?",
+          format: "first_row, first_col",
           answer:
             "`False` and `True`: the first row has no 0, and the first column has one, in row 2.",
           check: {
@@ -608,10 +613,15 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question:
-            "Why must `first_col` be worked out before the marking pass, and what would two sets of rows and columns cost instead?",
+          question: "Why must `first_col` be worked out before lines 5 to 9 run?",
           answer:
-            "The marking pass writes 0s into the first column, so afterwards nobody can tell a real fault there from a marker. Sets would cost O(rows + cols) extra space; the markers cost O(1).",
+            "Those lines write 0s into the first column, so afterwards nobody can tell a real fault there from a marker.",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "Another version keeps two sets, of rows to clear and of columns to clear. Give the extra space of each version in Big-O.",
+          answer: "O(rows + cols) for the two sets, and O(1) for this one.",
           check: { kind: "judged" },
         },
       ],
@@ -619,10 +629,10 @@ export default {
     {
       id: "markers-first",
       type: "predict",
-      title: "Clearing the marker row too early",
+      title: "clear_faults on a 3 by 3 sheet",
       subskills: ["marker-row"],
       prompt: [
-        "This version clears the first row and column before the inner cells.",
+        "A 0 in the sheet marks a fault. `clear_faults` is meant to set the whole row and column of every fault to 0.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -662,10 +672,10 @@ export default {
     {
       id: "naive-tick",
       type: "predict",
-      title: "Updating lamps in place",
+      title: "Two ways to run one tick",
       subskills: ["encode-state"],
       prompt: [
-        "A lamp is on in the next tick when exactly one of its four neighbours is on now. `tick_in_place` writes each new state as soon as it is worked out; `tick_copy` reads from a copy.",
+        "A lamp is on in the next tick when exactly one of its four neighbours is on now. Two functions try to move every lamp of a board on by one tick.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -706,10 +716,10 @@ export default {
     {
       id: "lamp-tick",
       type: "trace",
-      title: "tick with old and new in one cell",
+      title: "One tick of a 3 by 3 board",
       subskills: ["encode-state"],
       prompt: [
-        "Each cell in `board` is a lamp (`1` on, `0` off) updated simultaneously from its four-way neighbours in place. Each cell keeps its old state as the value mod 2 and gets 2 added when its new state is on.",
+        "Each cell of `board` is a lamp, 1 for on and 0 for off. `tick` moves every lamp to its next state at the same moment, changing `board` in place. A lamp is on next when exactly one of its four neighbours is on now.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:stateful",
@@ -756,16 +766,10 @@ export default {
           },
         },
         {
-          question:
-            "When (1, 0) counts its neighbours, (0, 0) has already had its turn. What does `board[0][0] % 2` give then?",
+          question: "On some boards a cell holds 3 when line 11 is reached. What does a 3 say?",
           answer:
-            "1. (0, 0) had no lit neighbour, so nothing was added and it still holds 1, which says on now and off next tick.",
-          check: {
-            kind: "value",
-            expr: "board[0][0] % 2",
-            expected: "1",
-            at: { line: 9, when: "(r, c) == (1, 0)" },
-          },
+            "The lamp is on now and will still be on after the tick: 1 for now, plus 2 for next.",
+          check: { kind: "judged" },
         },
         {
           question: "What is printed?",
@@ -787,7 +791,7 @@ export default {
       subskills: ["encode-state"],
       prompt: [
         "A field is a grid of plots, 1 for a plant and 0 for bare earth. In one step, bare earth gets a plant when at least two of its four neighbours hold one, and a plant dies when none of its four neighbours holds one. Every plot changes at the same moment.",
-        "Write `step(field)`, which updates `field` in place and returns `None`. Aim for O(1) extra space: keep the old and the new state in each cell. The tests cannot check the space, but they do check the result.",
+        "Write `step(field)`, which updates `field` in place and returns `None`. Aim for O(1) extra space; only the result is tested.",
       ],
       starter: py`
         def step(field):

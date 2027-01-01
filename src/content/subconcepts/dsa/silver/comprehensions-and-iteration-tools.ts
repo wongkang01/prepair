@@ -119,11 +119,17 @@ export default {
         title: "any, all, sum, min, max",
         statement: "Use `any`, `all`, `sum`, `min` and `max` with a generator expression.",
         opening:
-          '"Without building a list, say whether every reading in `readings` lies between 34 and 43, and give the largest reading above 41, or 0 when there is none."',
+          '"Write two expressions, and build no lists. The first says whether every reading in `readings` is from 34 to 43, both ends included. The second gives the largest reading above 41, or 0 when there is none."',
         level4:
           '"`all(34 <= t <= 43 for t in readings)` and `max((t for t in readings if t > 41), default=0)`. A generator expression hands its values to all or max one at a time, so no list is built. all stops at the first reading outside the range, so it may read only part of readings, and any stops at the first true value. On an empty readings, all gives True, because no reading fails, and max with no default raises ValueError, which is why I pass one. Counting works the same way: `sum(1 for t in readings if t > 41)`."',
         belowLevel4:
           "The player builds a list first for no reason, or does not know what `all`, `max` or `min` give for an empty input.",
+        followUps: [
+          {
+            when: "The player calls `max` with no default.",
+            ask: '"No reading is above 41. What does your second expression do then?"',
+          },
+        ],
       },
     ],
   },
@@ -159,6 +165,7 @@ export default {
         },
         {
           question: "Which loop variable on line 3 belongs to the outer loop, `s` or `c`?",
+          format: "s or c",
           answer:
             "`s`: `for s in sizes` is the first clause. Every colour for `'S'` comes before any colour for `'M'`.",
           check: {
@@ -317,18 +324,18 @@ export default {
       program: py`
         runs = [("ana", 31), ("ben", 28), ("cy", 31), ("di", 25)]
         print(sorted(runs, key=lambda r: r[1]))
-        print(sorted(runs, key=lambda r: (-r[1], r[0])))
+        print(sorted(runs, key=lambda r: (len(r[0]), r[1])))
         print(sorted(runs, key=lambda r: r[1], reverse=True)[:2])
         print(sorted(["bb", "a", "ccc", "dd"], key=len))
       `,
       expected: {
         kind: "prints",
         stdout:
-          "[('di', 25), ('ben', 28), ('ana', 31), ('cy', 31)]\n[('ana', 31), ('cy', 31), ('ben', 28), ('di', 25)]\n[('ana', 31), ('cy', 31)]\n['a', 'bb', 'dd', 'ccc']\n",
+          "[('di', 25), ('ben', 28), ('ana', 31), ('cy', 31)]\n[('di', 25), ('cy', 31), ('ben', 28), ('ana', 31)]\n[('ana', 31), ('cy', 31)]\n['a', 'bb', 'dd', 'ccc']\n",
       },
       explanation: [
         "The key decides the order. With `r[1]` alone, the two 31s tie, and a stable sort keeps them in input order.",
-        "`(-r[1], r[0])` puts the larger number first, then breaks the tie by name.",
+        "`(len(r[0]), r[1])` puts the two-letter names first, and orders names of the same length by their number.",
         "`reverse=True` still keeps tied items in their input order, so `ana` stays ahead of `cy`.",
         "`key=len` ties `bb` and `dd`, which stay in input order.",
       ],
@@ -574,9 +581,13 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "What does line 8 count, and what does line 9 give for `times = [8, 9]`?",
-          answer:
-            "Line 8 counts the times above 7. With `[8, 9]`, no time is below 7, so `max` gets nothing and raises `ValueError`.",
+          question: "What does line 8 count?",
+          answer: "The times above 7.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "Line 5 becomes `times = [8, 9]`. What happens when line 9 runs, and why?",
+          answer: "It raises `ValueError`. No time is below 7, so `max` is given no values.",
           check: { kind: "judged" },
         },
       ],
@@ -1514,8 +1525,8 @@ export default {
       title: "top_three(scores)",
       subskills: ["sort-key"],
       statement: [
-        "`scores` maps each player's name to their points.",
-        "Write `top_three(scores)`, which returns the names of the three players with the most points, highest first. Players with equal points come in alphabetical order. With fewer than three players, return them all.",
+        "In a card game the best hand is the one closest to 21 points, whether it is over or under. `scores` maps each player's name to the points in their hand.",
+        "Write `top_three(scores)`, which returns the names of the three players closest to 21, the closest first. When two players are equally close, the one with more points comes first. Players with the same points come in alphabetical order. With fewer than three players, return them all. `abs(x)` gives `x` without its minus sign.",
       ],
       starter: py`
         def top_three(scores):
@@ -1523,47 +1534,60 @@ export default {
       `,
       tests: [
         {
-          call: "top_three({'ola': 7, 'kim': 9, 'raj': 7, 'ana': 3})",
-          expected: "['kim', 'ola', 'raj']",
+          call: "top_three({'ola': 19, 'kim': 24, 'raj': 20, 'ana': 13})",
+          expected: "['raj', 'ola', 'kim']",
         },
-        { call: "top_three({'bo': 2, 'al': 2})", expected: "['al', 'bo']" },
+        { call: "top_three({'al': 18, 'zed': 24})", expected: "['zed', 'al']" },
         { call: "top_three({})", expected: "[]" },
         {
-          call: "top_three({'zed': 5, 'amy': 5, 'bo': 5, 'cy': 5})",
+          call: "top_three({'zed': 17, 'amy': 17, 'bo': 17, 'cy': 17})",
           expected: "['amy', 'bo', 'cy']",
+        },
+        {
+          call: "top_three({'uma': 22, 'eli': 20, 'dot': 22, 'fay': 21})",
+          expected: "['fay', 'dot', 'uma']",
         },
       ],
       reference: py`
         def top_three(scores):
-            return sorted(scores, key=lambda name: (-scores[name], name))[:3]
+            return sorted(scores, key=lambda n: (abs(scores[n] - 21), -scores[n], n))[:3]
       `,
       alsoAccepted: [
         py`
           def top_three(scores):
-              pairs = sorted(scores.items(), key=lambda p: (-p[1], p[0]))
-              return [name for name, points in pairs[:3]]
+              names = sorted(scores)
+              names.sort(key=lambda n: scores[n], reverse=True)
+              names.sort(key=lambda n: abs(scores[n] - 21))
+              return names[:3]
         `,
       ],
       wrong: [
         {
-          why: "Sorts by points alone, so tied players stay in the dictionary's insertion order: `zed` comes first.",
+          why: "Puts the most points first, so a hand of 24 beats a hand of 20, which is closer to 21.",
           code: py`
             def top_three(scores):
-                return sorted(scores, key=lambda name: scores[name], reverse=True)[:3]
+                return sorted(scores, key=lambda n: (-scores[n], n))[:3]
           `,
         },
         {
-          why: "Reverses the whole tuple key, so tied players come out Z to A.",
+          why: "Leaves the points out of the key, so 18 and 24, which are equally close, come in alphabetical order.",
           code: py`
             def top_three(scores):
-                return sorted(scores, key=lambda name: (scores[name], name), reverse=True)[:3]
+                return sorted(scores, key=lambda n: (abs(scores[n] - 21), n))[:3]
           `,
         },
         {
-          why: "Returns `(name, points)` pairs instead of names.",
+          why: "Leaves the name out of the key, so players with the same points stay in the dictionary's order: `zed` comes first.",
           code: py`
             def top_three(scores):
-                return sorted(scores.items(), key=lambda p: (-p[1], p[0]))[:3]
+                return sorted(scores, key=lambda n: (abs(scores[n] - 21), -scores[n]))[:3]
+          `,
+        },
+        {
+          why: "Sorts by `scores[n] - 21` with its sign, so the hands furthest under 21 come first.",
+          code: py`
+            def top_three(scores):
+                return sorted(scores, key=lambda n: (scores[n] - 21, n))[:3]
           `,
         },
       ],

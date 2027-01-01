@@ -165,6 +165,7 @@ export default {
         {
           question: "What are `a` and `b` when `sum_of_squares` starts?",
           answer: "`a` is 3 and `b` is 4. Both arguments are worked out before the call starts.",
+          format: "a, then b",
           check: { kind: "value", expr: "(a, b)", expected: "(3, 4)", at: { line: 6 } },
         },
         {
@@ -175,6 +176,7 @@ export default {
         {
           question:
             "The second time line 2 runs, which calls are active, outermost first? Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer: "The module, `sum_of_squares` and `square`: three frames.",
           check: {
             kind: "value",
@@ -230,12 +232,12 @@ export default {
           check: { kind: "stdout", expected: "got L\ngot R\ncombine\n72\ngot again\n71\n" },
         },
         {
-          question: "What are `left` and `right` when `combine` starts?",
-          answer: "`7` and `2`: the values the two `note` calls returned, not what they printed.",
-          check: { kind: "value", expr: "(left, right)", expected: "(7, 2)", at: { line: 6 } },
+          question: "What is `left` when `combine` starts?",
+          answer: "`7`: the value the first `note` call returned, not what it printed.",
+          check: { kind: "value", expr: "left", expected: "7", at: { line: 6 } },
         },
         {
-          question: "While line 6 runs, is a frame for `note` still active?",
+          question: "Is a frame for `note` still active while line 6 runs?",
           answer:
             "No. Both `note` calls returned before `combine` started, so only the module and `combine` are active.",
           check: {
@@ -251,7 +253,8 @@ export default {
           check: { kind: "runs", line: 2, expected: 3 },
         },
         {
-          question: "On line 11, which runs first: the `print` of `got again` or the subtraction?",
+          question:
+            "On line 11, which runs first: the `print` of `got again` or the subtraction? Why?",
           answer:
             "The `print` inside `note`. The call has to return 72 before `72 - 1` can be worked out, and only then does the outer `print` show 71.",
           check: { kind: "judged" },
@@ -261,7 +264,7 @@ export default {
     {
       id: "printed-or-returned",
       type: "predict",
-      title: "area prints, perimeter returns",
+      title: "area and perimeter",
       subskills: ["return-or-print"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -295,7 +298,7 @@ export default {
     {
       id: "return-ends-the-call",
       type: "predict",
-      title: "first_over and the end of the body",
+      title: "first_over on two lists",
       subskills: ["return-or-print"],
       prompt: ["Give the output without running the code."],
       program: py`
@@ -401,6 +404,7 @@ export default {
         {
           question: "Which names are local to `scale`?",
           answer: "`x` and `rate`. `rate` is assigned inside `scale`, so it is a new local name.",
+          format: "One name or more, with commas",
           check: {
             kind: "value",
             expr: "scale.__code__.co_varnames",
@@ -417,6 +421,7 @@ export default {
           question: "Which names are local to `shift`?",
           answer:
             "Only `x`. `shift` reads `count` and `rate` but never assigns them, so Python finds them in the global frame.",
+          format: "One name or more, with commas",
           check: {
             kind: "value",
             expr: "shift.__code__.co_varnames",

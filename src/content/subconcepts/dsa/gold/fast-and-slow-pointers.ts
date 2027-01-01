@@ -1,8 +1,8 @@
 // DSA-G4.3 Fast and Slow Pointers: two references that move at different speeds, or with a fixed gap.
 import { py, type SubconceptInput } from "../../../schema";
 
-/** The node class and the helpers shared by the drills. `close_loop` points the last node back at node `i`. */
-const NODES = py`
+/** The node class and the function that builds a list, for every item with nodes. */
+const NODE = py`
   class Node:
       def __init__(self, val, next=None):
           self.val = val
@@ -14,16 +14,20 @@ const NODES = py`
       for v in reversed(values):
           head = Node(v, head)
       return head
+`;
 
-
+/** Reads a list back into a Python list. */
+const VALUES = py`
   def values(head):
       out = []
       while head:
           out.append(head.val)
           head = head.next
       return out
+`;
 
-
+/** Points the last node back at node `i`. */
+const CLOSE_LOOP = py`
   def close_loop(head, i):
       last = head
       while last.next:
@@ -35,11 +39,17 @@ const NODES = py`
       return head
 `;
 
-/** `nodes.py`, imported by the multi-file drills. */
-const nodesFile = { path: "nodes.py", code: NODES };
+/** `nodes.py` for a multi-file drill: the node class, `build` and only the helpers the drill uses. */
+const nodesFile = (...helpers: string[]) => ({
+  path: "nodes.py",
+  code: [NODE, ...helpers].join("\n\n"),
+});
 
-/** A code task's solution: the given helpers, then the player's function. */
-const withNodes = (code: string): string => `${NODES}\n\n${code}`;
+/** A code task's solution: the node class and `build`, then the player's function. */
+const withNodes = (code: string): string => [NODE, code].join("\n\n");
+
+/** The same with `values`, for a task that reads lists back. */
+const withValues = (code: string): string => [NODE, VALUES, code].join("\n\n");
 
 /** The node class, built in each preset's `setup` so the code pane shows only the function. */
 const NODE_SETUP = py`
@@ -230,12 +240,12 @@ export default {
       title: "chase on a list with a loop",
       subskills: ["must-meet", "two-speeds"],
       prompt: [
-        "`nodes.py` holds `Node`, `build(values)`, `values(head)` and `close_loop(head, i)`, which points the last node back at node `i`, counting from 0. `ahead(a, b)` counts the steps from `b` forwards to `a`.",
+        "`nodes.py` holds `Node`, `build(values)` and `close_loop(head, i)`, which points the last node back at node `i`, counting from 0. `ahead(a, b)` counts the steps from `b` forwards to `a`.",
         "Trace `main.py` by hand and answer each question.",
       ],
       tag: "trace:multi-file",
       program: [
-        nodesFile,
+        nodesFile(CLOSE_LOOP),
         {
           path: "main.py",
           code: py`
@@ -270,6 +280,7 @@ export default {
           question:
             "In the first call, what are `slow.val` and `fast.val` after each turn, at line 17?",
           answer: "(2, 3), (3, 5), (4, 7), (5, 4), (6, 6).",
+          format: "(slow.val, fast.val) for each turn",
           check: {
             kind: "value",
             expr: "(slow.val, fast.val)",
@@ -279,7 +290,7 @@ export default {
         },
         {
           question:
-            "From turn 2, both are inside the loop 3, 4, 5, 6, 7. What is `ahead(slow, fast)`, the steps from `fast` forwards to `slow`, after each of turns 2 to 5?",
+            "From turn 2, both are inside the loop 3, 4, 5, 6, 7. What is `ahead(slow, fast)`, the steps from `fast` forwards to `slow`, after each turn from turn 2 until they meet?",
           answer: "3, 2, 1, 0: the gap drops by exactly one per turn, so it cannot skip past 0.",
           check: {
             kind: "value",
@@ -321,14 +332,14 @@ export default {
     {
       id: "which-middle",
       type: "predict",
-      title: "Two loop conditions, two middles",
+      title: "mid_a and mid_b",
       subskills: ["two-speeds"],
       prompt: [
-        "`nodes.py` holds `Node`, `build(values)` and `values(head)`.",
+        "`nodes.py` holds `Node` and `build(values)`.",
         "Give the output without running the code.",
       ],
       program: [
-        nodesFile,
+        nodesFile(),
         {
           path: "main.py",
           code: py`
@@ -371,17 +382,12 @@ export default {
       subskills: ["two-speeds", "cut-middle"],
       prompt: [
         "A card dealer splits a deck, stored as a linked list, into a front half and a back half. With an odd number of cards the extra card stays in the front half.",
-        "`split_off(head)` must cut the list after the front half and return the first node of the back half, or `None` for an empty list or a single card. The cut is written for you. Write the lines before it that put `slow` on the last node of the front half, in one pass, without counting the nodes first: `len` is not allowed.",
+        "`split_off(head)` must cut the list after the front half and return the first node of the back half, or `None` for an empty list or a single card. Do it in one pass, without counting the nodes first: `len` is not allowed.",
         "`Node`, `build` and `values` are given.",
       ],
-      starter: withNodes(py`
+      starter: withValues(py`
         def split_off(head):
-            if head is None:
-                return None
-            slow = head
-            second = slow.next
-            slow.next = None
-            return second
+            pass
       `),
       tests: [
         {
@@ -411,7 +417,7 @@ export default {
           expected: "([0, 1, 2, 3, 4], [5, 6, 7, 8, 9])",
         },
       ],
-      reference: withNodes(py`
+      reference: withValues(py`
         def split_off(head):
             if head is None:
                 return None
@@ -425,7 +431,7 @@ export default {
             return second
       `),
       alsoAccepted: [
-        withNodes(py`
+        withValues(py`
           def split_off(head):
               if head is None:
                   return None
@@ -440,8 +446,21 @@ export default {
       ],
       wrong: [
         {
+          why: "Returns the back half without cutting, so the front half still runs on to the end of the deck.",
+          code: withValues(py`
+            def split_off(head):
+                if head is None:
+                    return None
+                slow = fast = head
+                while fast.next and fast.next.next:
+                    slow = slow.next
+                    fast = fast.next.next
+                return slow.next
+          `),
+        },
+        {
           why: "Starts `fast` on the head with `while fast and fast.next`, which stops `slow` on the second middle, so an even deck gets one card too many in the front.",
-          code: withNodes(py`
+          code: withValues(py`
             def split_off(head):
                 if head is None:
                     return None
@@ -456,7 +475,7 @@ export default {
         },
         {
           why: "Counts the nodes with `len`, which the task rules out, and so walks the list twice.",
-          code: withNodes(py`
+          code: withValues(py`
             def split_off(head):
                 if head is None:
                     return None
@@ -471,7 +490,7 @@ export default {
         },
         {
           why: "Moves `fast` only one step per turn, so `slow` and `fast` walk together to the end and the back half is empty.",
-          code: withNodes(py`
+          code: withValues(py`
             def split_off(head):
                 if head is None:
                     return None
@@ -499,7 +518,7 @@ export default {
       ],
       tag: "trace:multi-file",
       program: [
-        nodesFile,
+        nodesFile(VALUES),
         {
           path: "main.py",
           code: py`
@@ -583,59 +602,60 @@ export default {
     {
       id: "gap-off-by-one",
       type: "predict",
-      title: "from_end stops one short",
+      title: "closing on four scores",
       subskills: ["fixed-gap"],
       prompt: [
-        "`from_end(head, k)` should return the value `k` nodes from the end, where `k = 1` is the last node. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
+        "`closing(head, k)` is meant to return a list of the last `k` scores. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
         "Give the output without running the code.",
       ],
       program: [
-        nodesFile,
+        nodesFile(VALUES),
         {
           path: "main.py",
           code: py`
-            from nodes import build
+            from nodes import build, values
 
-            def from_end(head, k):
+            def closing(head, k):
                 lead = trail = head
                 for _ in range(k):
                     lead = lead.next
                 while lead.next:
                     lead = lead.next
                     trail = trail.next
-                return trail.val
+                return values(trail)
 
-            print(from_end(build([7, 8, 9, 10]), 1))
-            print(from_end(build([7, 8, 9, 10]), 4))
+            print(closing(build([71, 64, 58, 66]), 1))
+            print(closing(build([71, 64, 58, 66]), 4))
           `,
         },
       ],
-      expected: { kind: "raises", exception: "AttributeError", stdout: "9\n" },
+      expected: { kind: "raises", exception: "AttributeError", stdout: "[58, 66]\n" },
       explanation: [
-        "The gap is `k`, so `trail` is `k` nodes from the end when `lead` is `None`. Stopping when `lead` is on the last node leaves `trail` one node too early: 9 instead of 10.",
+        "The gap is `k`, so `trail` is `k` nodes from the end when `lead` is `None`. Stopping when `lead` is on the last node leaves `trail` one node too early, on the 58.",
         "With `k = 4` the `for` loop walks `lead` off the end, and `lead.next` on `None` raises `AttributeError`.",
       ],
       followUps: [
         {
-          question: "Change one line so that the program prints `10` and then `7`.",
+          question:
+            "Change one line so that the program prints `[66]` and then `[71, 64, 58, 66]`.",
           line: 7,
           replacement: "while lead:",
-          expected: { kind: "prints", stdout: "10\n7\n" },
+          expected: { kind: "prints", stdout: "[66]\n[71, 64, 58, 66]\n" },
         },
       ],
     },
     {
       id: "reads-same",
       type: "trace",
-      title: "reads_same from three steps",
+      title: "reads_same on three words",
       subskills: ["chain-steps"],
       prompt: [
-        "`steps.py` holds two known steps: `middle(head)` and `backwards(head)`, which reverses a list and returns its new first node. `main.py` chains them to test whether a word reads the same both ways in O(1) extra space.",
+        "`steps.py` holds two known steps: `middle(head)` and `backwards(head)`, which reverses a list and returns its new first node. `main.py` chains them to test whether a word reads the same both ways.",
         "Trace `main.py` by hand and answer each question.",
       ],
       tag: "trace:multi-file",
       program: [
-        nodesFile,
+        nodesFile(VALUES),
         {
           path: "steps.py",
           code: py`
@@ -702,32 +722,38 @@ export default {
           },
         },
         {
-          question: "Why does `values(word)` show only three letters after the call?",
+          question: "What does the first call to `reads_same` do to the list `word`, and why?",
           answer:
-            "Reversing the back half pointed the `t` at `None`, and the front half's `o` still points at the `t`. So the walk from `word` stops after `t`, and the caller's list is cut short.",
+            "It cuts the list to three letters, `r`, `o`, `t`. Reversing the back half pointed the `t` at `None`, and the front half's `o` still points at the `t`, so a walk from `word` stops there.",
           check: { kind: "judged" },
         },
         {
-          question: "For `deed`, how many comparisons run?",
+          question: "For `deed`, what does `values(back)` give once line 5 has run?",
           answer:
-            "The second `e`, the second middle of four. The back half reversed is `d`, `e`, so two comparisons run.",
+            "`['d', 'e']`: `middle` returns the second `e`, and the back half from it is reversed.",
           check: {
             kind: "value",
-            expr: "checks",
-            expected: "2",
-            at: { line: 13, when: "values(back) == ['d', 'e']" },
+            expr: "values(back)",
+            expected: "['d', 'e']",
+            at: { line: 5, moment: "after", hit: 3 },
           },
         },
         {
           question: "Why does the compare loop test `b` and not `a`?",
           answer:
-            "The back half is never longer than the front half. Testing `b` stops after the back half, and the front half's extra middle letter needs no partner.",
+            "The walk from `a` ends on the middle node, as the walk from `b` does, and is one node longer when the number of letters is even. On `deed` a test of `a` would allow a third turn with `b` at `None`, and `b.val` would raise `AttributeError`.",
           check: { kind: "judged" },
         },
         {
-          question: "Give the time and extra space, and the simpler alternative with its cost.",
+          question:
+            "What does `reads_same` cost in time and in extra space for a word of n letters?",
+          answer: "O(n) time, for three linear walks, and O(1) extra space.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "Name a simpler way to make the same test, and give its time and extra space.",
           answer:
-            "Three linear walks, O(n) time, O(1) extra space. Copying the values into a Python list and comparing it with its reverse is O(n) time but O(n) space.",
+            "Copy the values into a Python list and compare it with its reverse: O(n) time and O(n) extra space.",
           check: { kind: "judged" },
         },
       ],
@@ -735,14 +761,14 @@ export default {
     {
       id: "no-cut",
       type: "predict",
-      title: "Back half to the front, uncut",
+      title: "back_to_front on a playlist",
       subskills: ["cut-middle", "chain-steps"],
       prompt: [
-        "`back_to_front` moves the back half of a playlist in front of the front half. `first(head, n)` reads at most `n` values, so it stops even on a list that loops. `nodes.py` holds `Node`, `build(values)` and `values(head)`.",
+        "`back_to_front` is meant to move the songs after the middle one to the front of a playlist. `first(head, n)` returns a list of at most the first `n` values. `nodes.py` holds `Node` and `build(values)`.",
         "Give the output without running the code.",
       ],
       program: [
-        nodesFile,
+        nodesFile(),
         {
           path: "main.py",
           code: py`
@@ -757,7 +783,7 @@ export default {
 
             def back_to_front(head):
                 slow = fast = head
-                while fast.next and fast.next.next:
+                while fast and fast.next:
                     slow = slow.next
                     fast = fast.next.next
                 second = slow.next
@@ -771,18 +797,18 @@ export default {
           `,
         },
       ],
-      expected: { kind: "prints", stdout: "[4, 5, 6, 1, 2, 3, 4, 5, 6]\n" },
+      expected: { kind: "prints", stdout: "[5, 6, 1, 2, 3, 4, 5, 6, 1]\n" },
       explanation: [
-        "`slow` stops on the 3, so the back half starts at 4, and the 6 is pointed at the 1.",
-        "Nothing cut the arrow from 3 to 4, so the walk goes 4, 5, 6, 1, 2, 3 and then back to 4: the list is now one big cycle, and only the limit in `first` stops it.",
+        "`slow` stops on the 4, so `second` is the 5, and the 6 is pointed at the 1.",
+        "Nothing cut the arrow from 4 to 5, so the walk goes 5, 6, 1, 2, 3, 4 and then back to 5: the list is now one big cycle, and only the limit in `first` stops it.",
       ],
       followUps: [
         {
           question:
-            "Replace one line with one or two lines so that the program prints `[4, 5, 6, 1, 2, 3]`.",
+            "Replace one line with one or two lines so that the program prints `[5, 6, 1, 2, 3, 4]`.",
           line: 15,
           replacement: "second = slow.next\nslow.next = None",
-          expected: { kind: "prints", stdout: "[4, 5, 6, 1, 2, 3]\n" },
+          expected: { kind: "prints", stdout: "[5, 6, 1, 2, 3, 4]\n" },
         },
       ],
     },
@@ -792,12 +818,12 @@ export default {
       title: "A seen set against two speeds",
       subskills: ["against-set"],
       prompt: [
-        "Both functions walk the same looping list. A node can go in a set because, by default, Python hashes an object by its identity. `nodes.py` holds `Node`, `build(values)`, `values(head)` and `close_loop(head, i)`.",
+        "Both functions walk the same looping list. A node can go in a set because, by default, Python hashes an object by its identity. `nodes.py` holds `Node`, `build(values)` and `close_loop(head, i)`, which points the last node back at node `i`, counting from 0.",
         "Trace `main.py` by hand and answer each question.",
       ],
       tag: "trace:multi-file",
       program: [
-        nodesFile,
+        nodesFile(CLOSE_LOOP),
         {
           path: "main.py",
           code: py`
@@ -851,10 +877,15 @@ export default {
           check: { kind: "judged" },
         },
         {
+          question: "For a list of n nodes, what are each function's time and extra space?",
+          answer: "Both are O(n) time. The set is O(n) extra space, the pointers O(1).",
+          check: { kind: "judged" },
+        },
+        {
           question:
-            "For a list of n nodes, give each function's time and extra space, and say when you would still pick the set.",
+            "When would you pick `loop_by_set` all the same? Say what it finds that `turns_to_meet` does not.",
           answer:
-            "Both are O(n) time. The set is O(n) extra space, the pointers O(1). Pick the set when memory is not tight and you also want the first repeated node, which it hands you directly.",
+            "When you also need the node where the loop begins. The set walk stops on it, the first node met twice; the two pointers meet somewhere in the loop, which only shows that there is one.",
           check: { kind: "judged" },
         },
       ],
@@ -4378,58 +4409,80 @@ export default {
       title: "middle(head)",
       subskills: ["two-speeds"],
       statement: [
-        "A slideshow is a singly linked list of slides, and the presenter's remote has a button that jumps to the middle slide. With an even number of slides it should jump to the first of the two middle slides.",
-        "Write `middle(head)`, which returns that node, or `None` for an empty list, in one walk with two pointers. In a comment above the loop, say which node your loop condition gives for an even length and why.",
-        "`Node`, `build` and `values` are given.",
+        "A slideshow is a singly linked list of slides, and the presenter's remote has a button that shows the middle of the talk: one slide if the number of slides is odd, both middle slides if it is even.",
+        "Write `middle(head)`, which returns a pair of nodes: the two middle nodes in list order, or the one middle node twice if the number of slides is odd. For an empty list it returns `(None, None)`. Walk the list once, with two pointers.",
+        "`Node` and `build` are given.",
       ],
       starter: withNodes(py`
         def middle(head):
             pass
       `),
       tests: [
-        { call: "middle(build([1, 2, 3, 4])).val", expected: "2" },
-        { call: "middle(build([1, 2, 3])).val", expected: "2" },
-        { call: "middle(build([5])).val", expected: "5" },
-        { call: "middle(build([8, 9])).val", expected: "8" },
-        { call: "middle(None)", expected: "None" },
-        { call: "middle(build(list(range(1, 11)))).val", expected: "5" },
-        { setup: "h = build([4, 6, 2])", call: "middle(h) is h.next", expected: "True" },
+        { call: "[node.val for node in middle(build([1, 2, 3, 4]))]", expected: "[2, 3]" },
+        { call: "[node.val for node in middle(build([1, 2, 3]))]", expected: "[2, 2]" },
+        { call: "[node.val for node in middle(build([5]))]", expected: "[5, 5]" },
+        { call: "[node.val for node in middle(build([8, 9]))]", expected: "[8, 9]" },
+        { call: "middle(None)", expected: "(None, None)" },
+        { call: "[node.val for node in middle(build(list(range(1, 11))))]", expected: "[5, 6]" },
+        {
+          setup: "h = build([7, 7, 7, 7])\na, b = middle(h)",
+          call: "(a is h.next, b is h.next.next)",
+          expected: "(True, True)",
+        },
       ],
       reference: withNodes(py`
         def middle(head):
             if head is None:
-                return None
+                return None, None
             slow = fast = head
-            # Stops while fast still has two nodes ahead, so an even length gives the first middle.
             while fast.next and fast.next.next:
                 slow = slow.next
                 fast = fast.next.next
-            return slow
+            if fast.next:
+                return slow, slow.next
+            return slow, slow
       `),
       alsoAccepted: [
         withNodes(py`
           def middle(head):
-              if head is None:
-                  return None
-              slow = head
-              fast = head.next
-              # fast starts one ahead, so slow stops one node earlier on an even length.
+              before = None
+              slow = fast = head
               while fast and fast.next:
+                  before = slow
                   slow = slow.next
                   fast = fast.next.next
-              return slow
+              if before and fast is None:
+                  return before, slow
+              return slow, slow
         `),
       ],
       wrong: [
         {
-          why: "Uses `while fast and fast.next` from the head, which gives the second middle on an even length.",
+          why: "Runs the loop while `fast and fast.next`, which stops `slow` on the second middle node, and then returns it with the node after it.",
           code: withNodes(py`
             def middle(head):
+                if head is None:
+                    return None, None
                 slow = fast = head
                 while fast and fast.next:
                     slow = slow.next
                     fast = fast.next.next
-                return slow
+                if fast is None:
+                    return slow, slow.next
+                return slow, slow
+          `),
+        },
+        {
+          why: "Returns two different nodes for an odd length too.",
+          code: withNodes(py`
+            def middle(head):
+                if head is None:
+                    return None, None
+                slow = fast = head
+                while fast.next and fast.next.next:
+                    slow = slow.next
+                    fast = fast.next.next
+                return slow, slow.next
           `),
         },
         {
@@ -4440,20 +4493,9 @@ export default {
                 while fast.next and fast.next.next:
                     slow = slow.next
                     fast = fast.next.next
-                return slow
-          `),
-        },
-        {
-          why: "Returns the value instead of the node.",
-          code: withNodes(py`
-            def middle(head):
-                if head is None:
-                    return None
-                slow = fast = head
-                while fast.next and fast.next.next:
-                    slow = slow.next
-                    fast = fast.next.next
-                return slow.val
+                if fast.next:
+                    return slow, slow.next
+                return slow, slow
           `),
         },
       ],
@@ -4466,7 +4508,7 @@ export default {
       statement: [
         "A train's departure board lists the stops as a singly linked list, from here to the terminus. Passengers ask for the stop `k` before the end, where `k = 1` is the terminus itself.",
         "Write `kth_from_end(head, k)`, which returns the value of that stop, or `None` if there are fewer than `k` stops. Walk the list once, with two pointers a fixed gap apart; do not count the stops first.",
-        "`Node`, `build` and `values` are given.",
+        "`Node` and `build` are given.",
       ],
       starter: withNodes(py`
         def kth_from_end(head, k):

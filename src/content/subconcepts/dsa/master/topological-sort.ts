@@ -104,7 +104,7 @@ export default {
         title: "DFS with three states",
         statement: "Write the DFS version with three node states.",
         opening:
-          '"Now do it with depth-first search on four lessons: scales comes before chords and before arpeggios, and chords and arpeggios both come before improvise. Why are two states, visited and not visited, not enough?"',
+          '"Four music lessons: scales comes before chords and before arpeggios, and chords and arpeggios both come before improvise. Find an order with depth-first search. Why are two states, visited and not visited, not enough to spot a cycle on the way?"',
         level4:
           "\"From scales I go to chords and then improvise, which finishes first, then chords finishes. Back at scales I go to arpeggios, which meets improvise again. Improvise is done, not active, so that edge is the second path into the bottom of a diamond, not a cycle; one visited set could not tell it from an edge back to scales, which is still on the path. Each node is new, active or done. On entry I mark it active and visit its new neighbours, then I mark it done and append it to a list. Reversed, that list is an order, because a node is appended only after everything it points to: here the list is improvise, chords, arpeggios, scales, so the order is scales, arpeggios, chords, improvise. An active neighbour is on the current path, so the edge closes a cycle. It is O(V + E), and a very long chain can hit Python's recursion limit, where Kahn's algorithm cannot.\"",
         belowLevel4:
@@ -231,9 +231,12 @@ export default {
     {
       id: "cake-cycle",
       type: "predict",
-      title: "Kahn's algorithm on a cycle",
+      title: "Five steps for a cake",
       subskills: ["why-dag", "cycle-check"],
-      prompt: ["Give the output without running the code."],
+      prompt: [
+        "`steps` maps each step to the steps that must come after it.",
+        "Give the output without running the code.",
+      ],
       program: py`
         from collections import deque
 
@@ -268,7 +271,8 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 21 so that taste leads nowhere, and every step is placed.",
+          question:
+            "Take one dependency out of line 21 so that the program prints `['shop', 'mix', 'bake', 'ice', 'taste']`, then `5 of 5`.",
           line: 21,
           replacement:
             'steps = {"mix": ["bake"], "bake": ["ice"], "ice": ["taste"], "taste": [], "shop": ["mix"]}',
@@ -282,7 +286,7 @@ export default {
     {
       id: "pairs-read-backwards",
       type: "predict",
-      title: "Pairs read the wrong way round",
+      title: "Ordering the builders' tasks",
       subskills: ["edge-direction"],
       prompt: [
         'Each pair in `before` means "the first task must happen before the second".',
@@ -649,6 +653,7 @@ export default {
       checkpoints: [
         {
           question: "Which node is the first to be marked done?",
+          format: "A node",
           answer: "`serve`",
           check: { kind: "value", expr: "node", expected: '"serve"', at: { line: 12, hit: 1 } },
         },
@@ -665,13 +670,12 @@ export default {
           },
         },
         {
-          question: 'When `visit("cup")` starts its loop, what states do steep and pour have?',
-          answer: "Both are done, so cup visits neither of them again.",
+          question: 'When `visit("cup")` starts its loop, what is `state["steep"]`?',
+          answer: "`done`. So is pour, and cup visits neither of them again.",
           check: {
             kind: "value",
-            expr: '(state["steep"], state["pour"])',
-            expected: '("done", "done")',
-            accept: ["'done'", "'both are done'", "{'steep': 'done', 'pour': 'done'}"],
+            expr: 'state["steep"]',
+            expected: '"done"',
             at: { line: 7, when: 'node == "cup"', hit: 1 },
           },
         },
@@ -687,9 +691,9 @@ export default {
         },
         {
           question:
-            "Which nodes are active when the second call raises, and why does that prove there is no valid order?",
+            "Which nodes are active at the moment the second call ends, and what does that say about a valid order?",
           answer:
-            "boil, steep, pour and serve. They are the current path, and serve's new edge points back to boil, so boil must come both before and after serve.",
+            "boil, steep, pour and serve. They are the current path, and serve's new edge points back to boil, so boil would have to come both before and after serve. No order is valid.",
           check: { kind: "judged" },
         },
       ],

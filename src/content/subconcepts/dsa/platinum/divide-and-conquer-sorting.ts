@@ -218,15 +218,21 @@ export default {
           check: { kind: "runs", line: 10, expected: 17 },
         },
         {
-          question: "What is printed?",
-          answer: "`[5, 12, 19, 27, 38, 44, 60, 71]`",
-          check: { kind: "stdout", expected: "[5, 12, 19, 27, 38, 44, 60, 71]\n" },
+          question:
+            "In the last merge, one value is still left in `left` or `right` when the loop on line 9 stops. Which value?",
+          answer: "71: `right` runs out first, and line 16 copies what is left of `left`.",
+          check: {
+            kind: "value",
+            expr: "(left[i:] + right[j:])[0]",
+            expected: "71",
+            at: { line: 16, when: "len(nums) == 8" },
+          },
         },
         {
           question:
             "How many levels of merging are there, and how many values are placed into `out` on each level?",
           answer:
-            "3 levels, because 8 halves to 4, 2 and 1. Each level places all 8 values, so 24 placements in all: n times log2 n.",
+            "3 levels, making lists of two, then four, then eight. Each level places all 8 values.",
           check: { kind: "judged" },
         },
       ],
@@ -234,7 +240,7 @@ export default {
     {
       id: "one-outer-turn",
       type: "trace",
-      title: "first_triple: one fixed value and two pointers",
+      title: "first_triple on seven numbers",
       subskills: ["sort-first"],
       prompt: [
         "`first_triple(nums, target)` returns the first three values it finds, smallest first, that add up to `target`, or `None`.",
@@ -308,8 +314,7 @@ export default {
         },
         {
           question: "Why is this function allowed to sort the list?",
-          answer:
-            "It returns values, not positions, so losing the original order costs nothing. Sorting is what tells each pointer which way to move.",
+          answer: "It returns values, not positions, so losing the original order costs nothing.",
           check: { kind: "judged" },
         },
         {
@@ -362,10 +367,10 @@ export default {
     {
       id: "no-skip",
       type: "predict",
-      title: "Distinct pairs without the skip",
+      title: "pairs that add to 10",
       subskills: ["sort-first"],
       prompt: [
-        "`pairs(nums, target)` is meant to list each distinct pair of values that adds up to `target` once. The line that skips repeated values is missing.",
+        "`pairs(nums, target)` is meant to list each distinct pair of values that adds up to `target` once.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -395,7 +400,7 @@ export default {
       followUps: [
         {
           question:
-            "Replace line 14 so that, after a match, `lo` also moves past every value equal to the one just used.",
+            "Change one line, with extra lines if you need them, so that `pairs` lists each distinct pair once.",
           line: 14,
           replacement: "hi -= 1\nwhile lo < hi and nums[lo] == nums[lo - 1]:\n    lo += 1",
           expected: { kind: "prints", stdout: "[(1, 9), (3, 7), (5, 5)]\n" },
@@ -545,13 +550,19 @@ export default {
         quicksort(a, 0, 7)
         b = [5, 2, 7, 1, 8, 4, 6, 3]
         quicksort(b, 0, 7)
-        print(a == b)
       `,
       checkpoints: [
         {
-          question: "What is printed?",
-          answer: "`True`: both lists end up as 1 to 8.",
-          check: { kind: "stdout", expected: "True\n" },
+          question:
+            "What does `b` hold when line 11 is reached for the first time while sorting `b`?",
+          answer:
+            "`[3, 2, 1, 4, 5, 7, 6, 8]`: 2, 1, 4 and 3 were swapped to the front as they were found, and then the pivot, 5, changed places with the last of them, 3.",
+          check: {
+            kind: "value",
+            expr: "nums[:]",
+            expected: "[3, 2, 1, 4, 5, 7, 6, 8]",
+            at: { line: 11, when: "nums is b", hit: 1 },
+          },
         },
         {
           question: "How many times does the comparison on line 7 run while sorting `a`?",
@@ -566,6 +577,7 @@ export default {
         {
           question:
             "How many `quicksort` frames are on the stack at the deepest point while sorting `a`?",
+          format: "Count, a whole number",
           answer: "8: each call removes only its pivot, so the ranges go 0..7, 1..7 and so on.",
           check: {
             kind: "value",
@@ -577,6 +589,7 @@ export default {
         {
           question:
             "How many `quicksort` frames are on the stack at the deepest point while sorting `b`?",
+          format: "Count, a whole number",
           answer: "4.",
           check: {
             kind: "value",
@@ -587,9 +600,15 @@ export default {
         },
         {
           question:
-            "For n values already in order, how many comparisons does this quicksort make, and which other inputs do the same?",
+            "For n values already in order, how many comparisons does this quicksort make, as a formula in n and in Big-O?",
+          answer: "n(n - 1) / 2, which is O(n squared).",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "Name another kind of input, not already in order, that costs this quicksort just as much, and say why.",
           answer:
-            "n(n - 1) / 2, so O(n squared), with a stack n deep. Values in reverse order and all-equal values also leave one side empty every time. A random pivot, or the median of the first, middle and last values, avoids it in practice.",
+            "Values in reverse order, or values that are all equal. Either way every partition leaves one side empty, so each call removes only its pivot.",
           check: { kind: "judged" },
         },
       ],
@@ -656,14 +675,9 @@ export default {
             return out
 
         data = [15, 3, 9, 12, 1, 7, 14, 6, 11, 2, 16, 8, 4, 13, 5, 10]
-        print(merge_sort(data) == list(range(1, 17)))
+        merge_sort(data)
       `,
       checkpoints: [
-        {
-          question: "What is printed?",
-          answer: "`True`",
-          check: { kind: "stdout", expected: "True\n" },
-        },
         {
           question: "How many calls to `merge_sort` are made?",
           answer: "31: 1 + 2 + 4 + 8 + 16.",
@@ -687,13 +701,12 @@ export default {
         {
           question:
             "Give the total work for n values in Big-O, and say where each factor comes from.",
-          answer:
-            "O(n log n): every level places all n values, and halving gives log2 n levels. Here that is 16 times 4.",
+          answer: "O(n log n): every level places all n values, and halving gives log2 n levels.",
           check: { kind: "judged" },
         },
         {
           question:
-            "The top call holds `left`, `right` and `out` at once. How much extra memory does this sort need, and how does in-place quicksort compare?",
+            "The top call holds `left`, `right` and `out` at once. In Big-O, how much extra memory does this sort need, and how much does in-place quicksort need with good pivots and at worst?",
           answer:
             "O(n): the top call alone holds two halves and a merged list of n values. In-place quicksort needs only its call stack, O(log n) with good pivots and O(n) at worst.",
           check: { kind: "judged" },
@@ -4601,95 +4614,6 @@ export default {
   ],
 
   exercises: [
-    {
-      id: "merge",
-      kind: "code",
-      title: "merge(a, b)",
-      subskills: ["merge-sort"],
-      statement: [
-        "`a` and `b` are lists of numbers, each sorted from low to high. Write `merge(a, b)`, which returns a new list of all their values, sorted, in O(len(a) + len(b)) time.",
-        "Do not use `sorted` or `sort`.",
-      ],
-      starter: py`
-        def merge(a, b):
-            pass
-      `,
-      forbidden: ["sorted", "sort"],
-      tests: [
-        { call: "merge([1, 4, 9], [2, 3, 10])", expected: "[1, 2, 3, 4, 9, 10]" },
-        { call: "merge([], [5, 6])", expected: "[5, 6]" },
-        { call: "merge([7], [])", expected: "[7]" },
-        { call: "merge([2, 2], [2])", expected: "[2, 2, 2]" },
-        { call: "merge([1, 2, 3], [4, 5])", expected: "[1, 2, 3, 4, 5]" },
-        { call: "merge([], [])", expected: "[]" },
-      ],
-      reference: py`
-        def merge(a, b):
-            out = []
-            i = j = 0
-            while i < len(a) and j < len(b):
-                if a[i] <= b[j]:
-                    out.append(a[i])
-                    i += 1
-                else:
-                    out.append(b[j])
-                    j += 1
-            out.extend(a[i:])
-            out.extend(b[j:])
-            return out
-      `,
-      alsoAccepted: [],
-      wrong: [
-        {
-          why: "Never copies the values left in one list when the other runs out.",
-          code: py`
-            def merge(a, b):
-                out = []
-                i = j = 0
-                while i < len(a) and j < len(b):
-                    if a[i] <= b[j]:
-                        out.append(a[i])
-                        i += 1
-                    else:
-                        out.append(b[j])
-                        j += 1
-                return out
-          `,
-        },
-        {
-          why: "Copies the leftovers of `a` but forgets those of `b`.",
-          code: py`
-            def merge(a, b):
-                out = []
-                i = j = 0
-                while i < len(a) and j < len(b):
-                    if a[i] <= b[j]:
-                        out.append(a[i])
-                        i += 1
-                    else:
-                        out.append(b[j])
-                        j += 1
-                out.extend(a[i:])
-                return out
-          `,
-        },
-        {
-          why: "Moves both pointers after every comparison, so the larger of each pair is lost.",
-          code: py`
-            def merge(a, b):
-                out = []
-                i = j = 0
-                while i < len(a) and j < len(b):
-                    out.append(min(a[i], b[j]))
-                    i += 1
-                    j += 1
-                out.extend(a[i:])
-                out.extend(b[j:])
-                return out
-          `,
-        },
-      ],
-    },
     {
       id: "merge-sort",
       kind: "code",

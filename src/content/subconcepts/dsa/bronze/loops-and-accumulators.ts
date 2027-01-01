@@ -91,11 +91,11 @@ export default {
         id: "range-values",
         title: "range values",
         statement: "List the exact values `range(a, b, step)` produces, including the empty case.",
-        opening:
-          '"Which values does `range(3, 20, 4)` produce, and which does `range(10, 2)` produce?"',
+        opening: '"Which values does `range(3, 20, 4)` produce?"',
         level4:
-          '"`range(3, 20, 4)` starts at 3 and adds 4 while it stays below 20, so 3, 7, 11, 15 and 19. The stop is never produced. `range(10, 2)` is empty, because the step is 1 and 10 is already past 2; to count down I need a negative step, and `range(10, 2, -3)` gives 10, 7 and 4. `range(n)` has exactly n values, 0 to n - 1, so a loop over `range(0)` runs no times. A range of 50 to 0 counting down by 5 has ten values, because 0 is left out."',
-        belowLevel4: "The player includes the stop value, or expects `range(10, 2)` to count down.",
+          '"It starts at 3 and adds 4 while it stays below 20, so 3, 7, 11, 15 and 19. The stop is never produced: `range(3, 19, 4)` would end at 15. `range(n)` has exactly n values, 0 to n - 1, so a loop over `range(0)` runs no times. `range(10, 2)` is empty too, because the step is 1 and 10 is already past 2; to count down I need a negative step, and `range(10, 2, -3)` gives 10, 7 and 4."',
+        belowLevel4:
+          "The player gives a value of 20 or more, starts at 0, or reads 4 as the number of values.",
         followUps: [
           {
             when: "The player includes the stop value.",
@@ -126,11 +126,11 @@ export default {
         title: "Nested loops",
         statement: "Trace nested loops and count how many times the inner body runs.",
         opening:
-          '"An outer loop runs over `range(6)` and an inner loop over `range(2)`. How many times does the inner body run? And if the inner loop is `range(i)`?"',
+          '"An outer loop runs over `range(7)`, with `i` as its variable. Inside it, an inner loop runs over `range(i)`. How many times does the inner body run in total?"',
         level4:
-          '"6 times 2, so 12: the inner loop runs in full on every outer turn, and its variable starts again each time. With `range(i)` the inner loop runs 0, 1, 2, 3, 4 and 5 times, so 15 in total. Either way the count grows with the product of the two sizes, so doubling n roughly quadruples the work when both loops depend on n. If the outer loop is empty the inner body never runs. A `break` in the inner loop ends only the inner loop; the outer loop carries on."',
+          '"On each outer turn the inner loop starts again and runs i times: 0, 1, 2, 3, 4, 5 and 6, so 21 in total. On the first turn `range(0)` is empty, so the body does not run at all. If the inner loop were `range(7)` too, it would run in full every time, 7 times 7, which is 49. Either way, when both loops depend on n, doubling n makes the body run about four times as often."',
         belowLevel4:
-          "The player adds the two counts instead of multiplying them, or thinks a `break` in the inner loop ends both loops.",
+          "The player adds the two sizes, multiplies 7 by 7, or counts one run on the first outer turn.",
         followUps: [
           {
             when: "The player adds the counts.",
@@ -190,8 +190,9 @@ export default {
         },
         {
           question:
-            "For the price 3, does the `if` or the `else` run, and what is `total` after it? Answer like `if, 10`.",
+            "For the price 3, does the `if` or the `else` run, and what is `total` after it?",
           answer: "The `else`: 3 is not above 5, so it adds 3, taking `total` from 24 to 27.",
+          format: "branch, total",
           check: {
             kind: "value",
             expr: '("if" if p > 5 else "else", total)',
@@ -259,9 +260,10 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "If line 7 were `n = n` instead, what would happen?",
+          question:
+            "If line 7 were `n = n` instead, would the program ever reach the `print` on line 9? Why?",
           answer:
-            "37 is odd, so `n` would never change, the condition would stay True, and the loop would never end.",
+            "No. 37 is odd, so `n` would never change, the condition would stay True, and the loop would never end.",
           check: { kind: "judged" },
         },
       ],
@@ -371,12 +373,12 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 3 so that it prints `[5, 4, 3, 2]`.",
+          question: "Change line 3 so that it prints `[6, 5, 4, 3]`, still using `range`.",
           line: 3,
-          replacement: "print(list(range(5, 1, -1)))",
+          replacement: "print(list(range(6, 2, -1)))",
           expected: {
             kind: "prints",
-            stdout: "[0, 1, 2, 3, 4]\n[2, 5, 8]\n[5, 4, 3, 2]\n[5, 3]\n10\n",
+            stdout: "[0, 1, 2, 3, 4]\n[2, 5, 8]\n[6, 5, 4, 3]\n[5, 3]\n10\n",
           },
         },
       ],
@@ -414,78 +416,99 @@ export default {
     {
       id: "count-between",
       type: "implement",
-      title: "The body of count_between",
+      title: "The body of longest_dry",
       subskills: ["accumulator"],
       prompt: [
-        "`count_between(nums, low, high)` returns how many values in `nums` are at least `low` and at most `high`.",
-        "The accumulator is set up and returned already. Write the body of the loop.",
+        "`rain` is a list with the millimetres of rain that fell on each day, in order. A dry day has 0.",
+        "`longest_dry(rain)` returns the length of the longest run of dry days in a row, or 0 when no day was dry. The accumulators are set up and the answer is returned already. Write the body of the loop.",
       ],
       starter: py`
-        def count_between(nums, low, high):
-            count = 0
-            for x in nums:
+        def longest_dry(rain):
+            run = 0
+            best = 0
+            for mm in rain:
                 pass
-            return count
+            return best
       `,
       tests: [
-        { call: "count_between([5, 12, 7, 20, 7], 5, 10)", expected: "3" },
-        { call: "count_between([], 0, 10)", expected: "0" },
-        { call: "count_between([1, 2, 3], 4, 9)", expected: "0" },
-        { call: "count_between([4, 4, 4], 4, 4)", expected: "3" },
-        { call: "count_between([-3, 0, 3], -3, 0)", expected: "2" },
+        { call: "longest_dry([0, 0, 5, 0, 0, 0, 2])", expected: "3" },
+        { call: "longest_dry([])", expected: "0" },
+        { call: "longest_dry([4, 1, 6])", expected: "0" },
+        { call: "longest_dry([0, 0, 0, 0])", expected: "4" },
+        { call: "longest_dry([0, 0, 3, 0])", expected: "2" },
+        { call: "longest_dry([9, 0, 1, 0, 0])", expected: "2" },
       ],
       reference: py`
-        def count_between(nums, low, high):
-            count = 0
-            for x in nums:
-                if low <= x <= high:
-                    count += 1
-            return count
+        def longest_dry(rain):
+            run = 0
+            best = 0
+            for mm in rain:
+                if mm == 0:
+                    run += 1
+                else:
+                    run = 0
+                if run > best:
+                    best = run
+            return best
       `,
       alsoAccepted: [
         py`
-          def count_between(nums, low, high):
-              count = 0
-              for x in nums:
-                  if x >= low and x <= high:
-                      count = count + 1
-              return count
+          def longest_dry(rain):
+              run = 0
+              best = 0
+              for mm in rain:
+                  if mm > 0:
+                      run = 0
+                      continue
+                  run = run + 1
+                  best = max(best, run)
+              return best
         `,
       ],
       wrong: [
         {
-          why: "Leaves out the ends of the band, so a value equal to `low` or `high` is not counted.",
+          why: "Never sets `run` back to 0, so it counts every dry day, not the longest run.",
           code: py`
-            def count_between(nums, low, high):
-                count = 0
-                for x in nums:
-                    if low < x < high:
-                        count += 1
-                return count
+            def longest_dry(rain):
+                run = 0
+                best = 0
+                for mm in rain:
+                    if mm == 0:
+                        run += 1
+                    if run > best:
+                        best = run
+                return best
           `,
         },
         {
-          why: "Sets the count back to 0 inside the loop, so only the last value can be counted.",
+          why: "Compares `run` with `best` only on a wet day, so a run that reaches the last day is missed.",
           code: py`
-            def count_between(nums, low, high):
-                count = 0
-                for x in nums:
-                    count = 0
-                    if low <= x <= high:
-                        count += 1
-                return count
+            def longest_dry(rain):
+                run = 0
+                best = 0
+                for mm in rain:
+                    if mm == 0:
+                        run += 1
+                    else:
+                        if run > best:
+                            best = run
+                        run = 0
+                return best
           `,
         },
         {
-          why: "Returns from inside the loop, so only the first value is ever looked at.",
+          why: "Copies `run` into `best` on every dry day without comparing, so a later, shorter run replaces a longer one.",
           code: py`
-            def count_between(nums, low, high):
-                count = 0
-                for x in nums:
-                    if low <= x <= high:
-                        count += 1
-                    return count
-                return count
+            def longest_dry(rain):
+                run = 0
+                best = 0
+                for mm in rain:
+                    if mm == 0:
+                        run += 1
+                        best = run
+                    else:
+                        run = 0
+                return best
           `,
         },
       ],

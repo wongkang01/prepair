@@ -262,7 +262,7 @@ export default {
       title: "Shard now, or not yet",
       subskills: ["before"],
       prompt: [
-        "Each team says its database needs sharding. Say whether to shard now, and what to do instead or first.",
+        "Each team says its database needs sharding. Say whether to shard now, and what you would do first, with the fact that decides it.",
       ],
       table: {
         promptLabel: "Situation",
@@ -273,7 +273,7 @@ export default {
             marking: "choice",
             options: ["Shard now", "Not yet"],
           },
-          { id: "instead", label: "Instead or first", marking: "judged" },
+          { id: "instead", label: "What to do first, and why", marking: "judged" },
         ],
         rows: [
           {
@@ -282,7 +282,7 @@ export default {
             cells: {
               shard: "Not yet",
               instead:
-                "Add an index for the history query. The scan is the problem, and a sharded scan is still a scan.",
+                "Add an index for the history query. Reading the whole table is the problem, and shards would be read whole too.",
             },
           },
           {
@@ -300,7 +300,7 @@ export default {
             cells: {
               shard: "Not yet",
               instead:
-                "At this rate the disks fill in 68 months. Archive old rows and look again in a year.",
+                "Nothing urgent: at this rate the disks fill in 68 months. Archiving old rows would buy more time.",
             },
             calc: { instead: "(8000 - 1200) / 100" },
           },
@@ -309,7 +309,7 @@ export default {
               "Writes peak at 4,000 a second. The machine has handled 20,000 a second in load tests.",
             cells: {
               shard: "Not yet",
-              instead: "There is 5 times headroom on writes. Nothing needs doing yet.",
+              instead: "Nothing yet: the machine can take 5 times the writes it gets.",
             },
             calc: { instead: "20000 / 4000" },
           },
@@ -319,18 +319,22 @@ export default {
             cells: {
               shard: "Shard now",
               instead:
-                "There is no bigger machine, and both the data and the writes are outgrowing one box. Choose the shard key from the main query.",
+                "Choose the shard key from the main query. There is no bigger machine, and the data and the writes are outgrowing this one.",
             },
           },
           {
             prompt: "A 50 GB table locks up for minutes every night while a reporting job runs.",
             cells: {
               shard: "Not yet",
-              instead: "Run the report on a read replica, or in small batches.",
+              instead:
+                "Run the report on a read replica, or in small batches, because the nightly job is what locks the table.",
             },
           },
         ],
       },
+      markingNotes: [
+        "Any cheaper step that removes the row's own bottleneck is right, and most rows have more than one.",
+      ],
     },
     {
       id: "ten-writes",
@@ -341,83 +345,41 @@ export default {
         "A fitness app stores workout logs on three shards, A, B and C. Two shard keys are on the table.",
         "By user: the shard is the user's hash modulo 3, where 0 is A, 1 is B and 2 is C. Each user's hash is given.",
         "By date: A holds logs dated January to April, B May to August, and C September to December.",
-        "Today is 14 October, and ten logs arrive in the order below. Give the shard for each log under both keys.",
+        "Today is 14 October, and ten logs arrive in the order below. Give the shard for each log under both keys. In the last row, give the shard that ends up with the most logs under each key.",
       ],
       table: {
         promptLabel: "Log",
         columns: [
           { id: "user", label: "By user", marking: "choice", options: ["A", "B", "C"] },
           { id: "date", label: "By date", marking: "choice", options: ["A", "B", "C"] },
-          { id: "note", label: "Note", marking: "judged" },
         ],
         rows: [
-          {
-            prompt: "Ada (hash 52), dated 14 October",
-            cells: { user: "B", date: "C", note: "52 modulo 3 is 1." },
-            calc: { note: "52 % 3" },
-          },
-          {
-            prompt: "Bo (hash 81), dated 14 October",
-            cells: { user: "A", date: "C", note: "81 modulo 3 is 0." },
-            calc: { note: "81 % 3" },
-          },
-          {
-            prompt: "Cy (hash 23), dated 14 October",
-            cells: { user: "C", date: "C", note: "23 modulo 3 is 2." },
-            calc: { note: "23 % 3" },
-          },
+          { prompt: "Ada (hash 52), dated 14 October", cells: { user: "B", date: "C" } },
+          { prompt: "Bo (hash 81), dated 14 October", cells: { user: "A", date: "C" } },
+          { prompt: "Cy (hash 23), dated 14 October", cells: { user: "C", date: "C" } },
           {
             prompt: "Dev (hash 64), dated 2 August and logged late",
-            cells: { user: "B", date: "B", note: "64 modulo 3 is 1, and August is in B's band." },
-            calc: { note: "64 % 3" },
+            cells: { user: "B", date: "B" },
           },
-          {
-            prompt: "Eli (hash 90), dated 14 October",
-            cells: { user: "A", date: "C", note: "90 modulo 3 is 0." },
-            calc: { note: "90 % 3" },
-          },
-          {
-            prompt: "Fen (hash 35), dated 14 October",
-            cells: { user: "C", date: "C", note: "35 modulo 3 is 2." },
-            calc: { note: "35 % 3" },
-          },
-          {
-            prompt: "Ada (hash 52) again, dated 14 October",
-            cells: {
-              user: "B",
-              date: "C",
-              note: "The same user lands on the same shard, so Ada's history reads from one place.",
-            },
-          },
+          { prompt: "Eli (hash 90), dated 14 October", cells: { user: "A", date: "C" } },
+          { prompt: "Fen (hash 35), dated 14 October", cells: { user: "C", date: "C" } },
+          { prompt: "Ada (hash 52) again, dated 14 October", cells: { user: "B", date: "C" } },
           {
             prompt: "Gus (hash 47), imported from an old app and dated 28 March",
-            cells: { user: "C", date: "A", note: "47 modulo 3 is 2, and March is in A's band." },
-            calc: { note: "47 % 3" },
+            cells: { user: "C", date: "A" },
           },
+          { prompt: "Hal (hash 18), dated 14 October", cells: { user: "A", date: "C" } },
+          { prompt: "Ivy (hash 70), dated 14 October", cells: { user: "B", date: "C" } },
           {
-            prompt: "Hal (hash 18), dated 14 October",
-            cells: { user: "A", date: "C", note: "18 modulo 3 is 0." },
-            calc: { note: "18 % 3" },
-          },
-          {
-            prompt: "Ivy (hash 70), dated 14 October",
-            cells: {
-              user: "B",
-              date: "C",
-              note: "70 modulo 3 is 1. After ten logs, by user: A 3, B 4, C 3. By date: A 1, B 1, C 8. Every log written today lands on C, and C stays the hot shard until January.",
-            },
-            calc: {
-              note: [
-                "70 % 3",
-                "sum(1 for h in [52, 81, 23, 64, 90, 35, 52, 47, 18, 70] if h % 3 == 0)",
-                "sum(1 for h in [52, 81, 23, 64, 90, 35, 52, 47, 18, 70] if h % 3 == 1)",
-                "sum(1 for h in [52, 81, 23, 64, 90, 35, 52, 47, 18, 70] if h % 3 == 2)",
-                "10 - 2",
-              ],
-            },
+            prompt: "After all ten logs: the shard that holds the most",
+            cells: { user: "B", date: "C" },
           },
         ],
       },
+      markingNotes: [
+        "By user, the ten logs land 3 on A, 4 on B and 3 on C. By date, they land 1, 1 and 8.",
+        "Both of Ada's logs have the same hash, so under the user key her history reads from one shard.",
+      ],
     },
     {
       id: "cross-shard",
@@ -443,142 +405,119 @@ export default {
             marking: "choice",
             options: ["One shard", "Every shard"],
           },
-          { id: "note", label: "Note", marking: "judged" },
         ],
         rows: [
           {
             prompt: "Show every review of one recipe",
-            cells: {
-              "by-recipe": "One shard",
-              "by-author": "Every shard",
-              note: "A recipe's reviews come from many authors, so the author key scatters them.",
-            },
+            cells: { "by-recipe": "One shard", "by-author": "Every shard" },
           },
           {
             prompt: "Show every review one author has written",
-            cells: {
-              "by-recipe": "Every shard",
-              "by-author": "One shard",
-              note: "The mirror image of the row above.",
-            },
+            cells: { "by-recipe": "Every shard", "by-author": "One shard" },
           },
           {
             prompt: "The average rating of one recipe",
-            cells: {
-              "by-recipe": "One shard",
-              "by-author": "Every shard",
-              note: "Under the author key each shard returns a sum and a count, and the two are combined.",
-            },
+            cells: { "by-recipe": "One shard", "by-author": "Every shard" },
           },
           {
             prompt: "The newest reviews on the whole site",
-            cells: {
-              "by-recipe": "Every shard",
-              "by-author": "Every shard",
-              note: "No key helps. Each shard returns its newest few and the results are merged.",
-            },
+            cells: { "by-recipe": "Every shard", "by-author": "Every shard" },
           },
           {
             prompt: "An author edits their review of a recipe, with both IDs known",
-            cells: {
-              "by-recipe": "One shard",
-              "by-author": "One shard",
-              note: "With both IDs known, either key finds the row.",
-            },
+            cells: { "by-recipe": "One shard", "by-author": "One shard" },
           },
           {
             prompt: "Delete an author's account and every review they wrote, in one transaction",
-            cells: {
-              "by-recipe": "Every shard",
-              "by-author": "One shard",
-              note: "Under the recipe key this is a cross-shard transaction. Recipe pages are still the common read, so the site may accept that cost for a rare delete.",
-            },
+            cells: { "by-recipe": "Every shard", "by-author": "One shard" },
           },
         ],
       },
+      markingNotes: [
+        "A recipe's reviews come from many authors, so the author key scatters them, and the recipe key scatters an author's reviews in the same way.",
+        "For the average under the author key, each shard returns a sum and a count, and the site combines them.",
+        "For the newest reviews, each shard returns its newest few and the results are merged, whichever key is used.",
+        "Under the recipe key, deleting an account is a transaction across shards. A rare delete may be worth that cost when recipe pages are the common read.",
+      ],
     },
     {
       id: "choose-key",
       type: "implement",
-      title: "A shard key for six workloads",
+      title: "Six workloads to place",
       subskills: ["shard-key"],
       prompt: [
-        "For each workload, choose a shard key, say whether the common query stays on one shard, and name the risk you would watch.",
+        "One database machine here holds 12 TB. For each workload, say whether to shard it.",
+        "Where you would, give the shard key and one thing that key makes worse: a query that must now ask every shard, or a single key that could run hot.",
+        "Where you would not, give the reason in place of a key, and write `none` for what it makes worse.",
       ],
       answer: {
         promptLabel: "Workload",
         columns: [
-          { id: "key", label: "Shard key", marking: "judged" },
-          {
-            id: "one",
-            label: "Common query on one shard",
-            marking: "choice",
-            options: ["Yes", "No"],
-          },
-          { id: "risk", label: "Risk to watch", marking: "judged" },
+          { id: "shard", label: "Shard it?", marking: "choice", options: ["Yes", "No"] },
+          { id: "key", label: "Shard key, or why not", marking: "judged" },
+          { id: "worse", label: "What the key makes worse", marking: "judged" },
         ],
         rows: [
           {
             prompt:
-              "Trips in a ride-hailing app. The common query is a rider's past trips. Drivers check their weekly earnings far less often.",
+              "Trips in a ride-hailing app, 53 TB. The common query is a rider's past trips. Drivers check their weekly earnings far less often.",
             cells: {
+              shard: "Yes",
               key: "Rider ID, hashed",
-              one: "Yes",
-              risk: "Driver earnings touch every shard. Keep a running total per driver in a separate table keyed by driver.",
+              worse: "A driver's weekly earnings must ask every shard.",
             },
           },
           {
             prompt:
-              "Readings from 50,000 sensors, one every 10 seconds from each. The common query is one sensor's last day.",
+              "Readings from 50,000 sensors, one every 10 seconds from each, 96 TB in all. The common query is one sensor's last day.",
             cells: {
-              key: "Sensor ID, hashed, with rows ordered by time inside each shard",
-              one: "Yes",
-              risk: "That is 5,000 writes a second, which the sensor key spreads evenly. A query across all sensors for one minute touches every shard, and time alone as the key would send every current write to one shard.",
+              shard: "Yes",
+              key: "Sensor ID, hashed",
+              worse: "A question about all the sensors at one moment must ask every shard.",
             },
-            calc: { risk: "50000 / 10" },
           },
           {
             prompt:
-              "Every move of every match in an online game. The common query replays one match.",
+              "Every move of every match in an online game, 27 TB. The common query replays one match.",
             cells: {
-              key: "Match ID",
-              one: "Yes",
-              risk: "A very long match is one heavy key, but matches end, so the risk is small.",
+              shard: "Yes",
+              key: "Match ID, hashed",
+              worse: "One player's moves across all their matches must ask every shard.",
             },
           },
           {
             prompt: "A product catalogue of 5 million items, 20 GB in all, browsed by category.",
             cells: {
-              key: "None: do not shard",
-              one: "Yes",
-              risk: "It fits one machine many times over. Index the category and cache the popular pages.",
+              shard: "No",
+              key: "It fits on one machine many times over, so an index on category is enough.",
+              worse: "None",
             },
           },
           {
             prompt:
-              "Likes on posts. The common query is how many likes a post has; whether one user has liked it is asked with both IDs known.",
+              "Likes on posts, 24 TB. The common query is how many likes a post has; whether one user has liked it is asked with both IDs known.",
             cells: {
-              key: "Post ID",
-              one: "Yes",
-              risk: "A post that goes viral is a hot key. Split its count into several counters and add them up on read.",
+              shard: "Yes",
+              key: "Post ID, hashed",
+              worse: "A post that goes viral is one key that runs hot.",
             },
           },
           {
             prompt:
-              "Shared documents edited by several people. The common query opens one document with its edit history.",
+              "Shared documents edited by several people, 42 TB with their edit history. The common query opens one document with its history.",
             cells: {
-              key: "Document ID",
-              one: "Yes",
-              risk: "Listing the documents shared with one user touches every shard. Keep a per-user index keyed by user.",
+              shard: "Yes",
+              key: "Document ID, hashed",
+              worse: "Listing the documents shared with one user must ask every shard.",
             },
           },
         ],
       },
       markingNotes: [
-        "Any key that keeps the common query on one shard and spreads writes earns the row, if the player names the query it hurts.",
-        "Time alone as the key fails the sensor row.",
-        "Sharding the catalogue fails that row unless the player states a size or rate that one machine cannot take.",
-        "A key with few values, such as category or country, fails any row: it caps the number of shards and loads them unevenly.",
+        "Any key that keeps the common query on one shard and spreads the writes is right, with or without the word hashed.",
+        "Anything true that the key makes worse is right, not only the example shown.",
+        "Time alone does not suit the sensors, because every current reading would go to one shard.",
+        "A key with few values, such as category or country, caps the number of shards and loads them unevenly.",
       ],
     },
     {
@@ -648,10 +587,10 @@ export default {
           },
           {
             prompt:
-              "Keys are rising numbers, and every lookup must find its shard with no extra hop to another service.",
+              "An archive of newspaper pages from finished years. Nothing is added to it any more, and readers ask for every page between two dates.",
             cells: {
-              strategy: "Hash",
-              why: "A directory adds a hop unless it is cached, and range sends every new key to one shard.",
+              strategy: "Range",
+              why: "The pages between two dates sit together in one band, and with no new pages no band takes all the writes.",
             },
           },
         ],
@@ -706,7 +645,7 @@ export default {
             cells: {
               cost: "Resharding",
               handle:
-                "Copy data to the new layout in the background while writing to both, then switch reads over. Starting with far more logical shards than machines would make this a move of whole logical shards.",
+                "Copy data to the new layout in the background while writing to both, then switch reads over.",
             },
           },
           {
@@ -727,6 +666,10 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "Any way of handling the cost that works is right, such as two-phase commit across the two shards for the credits.",
+        "A system that began with many more logical shards than machines can grow by moving whole logical shards.",
+      ],
     },
     {
       id: "ring-join",
@@ -753,47 +696,22 @@ export default {
             marking: "choice",
             options: ["N1", "N2", "N3", "N4", "N5"],
           },
-          { id: "note", label: "Note", marking: "judged" },
         ],
         rows: [
-          {
-            prompt: "Key at 3",
-            cells: { before: "N1", after: "N1", note: "N1 at 10 is the first node clockwise." },
-          },
-          {
-            prompt: "Key at 17",
-            cells: { before: "N2", after: "N2", note: "Between 10 and 35." },
-          },
-          {
-            prompt: "Key at 29",
-            cells: { before: "N2", after: "N2", note: "Between 10 and 35." },
-          },
-          {
-            prompt: "Key at 41",
-            cells: { before: "N3", after: "N3", note: "Between 35 and 60." },
-          },
-          {
-            prompt: "Key at 58",
-            cells: { before: "N3", after: "N3", note: "Between 35 and 60." },
-          },
-          {
-            prompt: "Key at 66",
-            cells: {
-              before: "N4",
-              after: "N5",
-              note: "Between 60 and 72: the arc that N5 took from N4.",
-            },
-          },
-          {
-            prompt: "Key at 77",
-            cells: { before: "N4", after: "N4", note: "Between 72 and 85, still N4's." },
-          },
-          {
-            prompt: "Key at 93",
-            cells: { before: "N1", after: "N1", note: "Past 85, so it wraps round to N1." },
-          },
+          { prompt: "Key at 3", cells: { before: "N1", after: "N1" } },
+          { prompt: "Key at 17", cells: { before: "N2", after: "N2" } },
+          { prompt: "Key at 29", cells: { before: "N2", after: "N2" } },
+          { prompt: "Key at 41", cells: { before: "N3", after: "N3" } },
+          { prompt: "Key at 58", cells: { before: "N3", after: "N3" } },
+          { prompt: "Key at 66", cells: { before: "N4", after: "N5" } },
+          { prompt: "Key at 77", cells: { before: "N4", after: "N4" } },
+          { prompt: "Key at 93", cells: { before: "N1", after: "N1" } },
         ],
       },
+      markingNotes: [
+        "N5 takes the arc after 60 and up to 72, which was N4's. N4 keeps the rest, up to 85.",
+        "The key at 93 is past the last node, so it wraps round to N1.",
+      ],
     },
     {
       id: "count-moves",
@@ -801,31 +719,31 @@ export default {
       title: "How many keys move",
       subskills: ["modulo-vs-ring"],
       prompt: [
-        "Count the keys that change owner in each case. Under modulo placement a key goes to node `hash % N`. On a ring a key belongs to the first node at or clockwise after it.",
+        "Count the keys that change owner in each case, and say how you know. Under modulo placement a key goes to node `hash % N`. On a ring a key belongs to the first node at or clockwise after it.",
       ],
       table: {
         promptLabel: "Case",
         columns: [
-          { id: "moved", label: "Keys that move", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "moved", label: "Keys that move", marking: "exact", format: "A number" },
+          { id: "why", label: "How you know", marking: "judged" },
         ],
         rows: [
           {
             prompt:
-              "Eight keys at 3, 17, 29, 41, 58, 66, 77 and 93, placed by modulo, as N goes from 4 to 5",
+              "Eight keys at 1, 19, 32, 56, 61, 73, 89 and 98, placed by modulo, as N goes from 5 to 6",
             cells: {
-              moved: "6",
-              why: "Only the keys at 3 and 41 leave the same remainder for 4 and for 5.",
+              moved: "5",
+              why: "Only the keys at 1, 32 and 61 leave the same remainder for 5 and for 6.",
             },
             calc: {
-              moved: "sum(1 for h in [3, 17, 29, 41, 58, 66, 77, 93] if h % 4 != h % 5)",
+              moved: "sum(1 for h in [1, 19, 32, 56, 61, 73, 89, 98] if h % 5 != h % 6)",
             },
           },
           {
             prompt:
-              "The same eight keys on a ring of positions 0 to 99 with nodes at 10, 35, 60 and 85, when N5 joins at 72",
-            cells: { moved: "1", why: "Only the key at 66, in the arc from 60 to 72." },
-            calc: { moved: "len([h for h in [3, 17, 29, 41, 58, 66, 77, 93] if 60 < h <= 72])" },
+              "The same eight keys on a ring of positions 0 to 99 with nodes at 11, 28, 49, 69 and 87, when a sixth joins at 62",
+            cells: { moved: "2", why: "Only the keys at 56 and 61 lie between 49 and 62." },
+            calc: { moved: "len([h for h in [1, 19, 32, 56, 61, 73, 89, 98] if 49 < h <= 62])" },
           },
           {
             prompt: "100 keys with hashes 0 to 99, by modulo, as N goes from 4 to 5",
@@ -839,26 +757,28 @@ export default {
             prompt: "The same 100 keys, by modulo, as N goes from 5 back to 4",
             cells: {
               moved: "80",
-              why: "Removing a node is just as bad: the same keys disagree.",
+              why: "The same keys have different remainders for 4 and for 5, whichever way N changes.",
             },
             calc: { moved: "sum(1 for h in range(100) if h % 5 != h % 4)" },
           },
           {
-            prompt:
-              "1,000,000 keys spread evenly, by modulo, as N goes from 10 to 11, to the nearest whole number",
+            prompt: "1,000,000 keys with hashes 0 to 999,999, by modulo, as N goes from 10 to 11",
             cells: {
-              moved: "909,091",
+              moved: "909,090",
               why: "A key stays only when its hash modulo 110 is below 10, which is one chance in 11.",
             },
-            accept: { moved: ["About 909,091"] },
-            calc: { moved: "round(1_000_000 * 10 / 11)", why: "10 * 11" },
+            accept: { moved: ["909,091", "About 909,090", "About 909,091"] },
+            calc: {
+              moved: "sum(1 for h in range(1_000_000) if h % 10 != h % 11)",
+              why: "10 * 11",
+            },
           },
           {
             prompt:
-              "The same keys on a ring of 10 evenly spaced nodes, when an 11th joins halfway along one arc",
+              "The same keys, spread evenly on a ring of 10 evenly spaced nodes, when an 11th joins halfway along one arc",
             cells: {
               moved: "50,000",
-              why: "It takes half of one node's arc. Every other node keeps all its keys, but the new node and its neighbour now hold half the load of each of the rest.",
+              why: "It takes half of one node's arc, and every other arc stays as it was.",
             },
             calc: { moved: "1_000_000 / 10 / 2" },
           },
@@ -866,32 +786,35 @@ export default {
             prompt: "The same ring of 10, when one node leaves",
             cells: {
               moved: "100,000",
-              why: "Its whole arc moves to the next node clockwise, which now holds twice the load of any other.",
+              why: "Its whole arc goes to the next node clockwise, and no other key moves.",
             },
             calc: { moved: "1_000_000 / 10" },
           },
         ],
       },
+      markingNotes: [
+        "For a million keys, 909,091 is right too: it is ten keys in every eleven, to the nearest whole number.",
+      ],
     },
     {
       id: "virtual-nodes",
       type: "predict",
-      title: "One point each, or three",
+      title: "Four nodes on a ring, two layouts",
       subskills: ["virtual-nodes"],
       prompt: [
         "A ring has positions 0 to 99, and a key belongs to the first point at or clockwise after it, wrapping from 99 to 0. Keys are spread evenly, so a node's share is the number of positions it owns.",
         "Layout 1: nodes A, B, C and D have one point each, at 5, 12, 50 and 90.",
         "Layout 2: each node has three points. A is at 6, 40 and 83; B at 23, 66 and 91; C at 31, 57 and 99; D at 14, 48 and 74.",
-        "Give how many positions each node owns, or write `Gone` for a node that has left.",
+        "Give how many positions each node owns, or write `Gone` for a node that has left. Then say whether the nodes share the load fairly, and why.",
       ],
       table: {
         promptLabel: "Layout",
         columns: [
-          { id: "a", label: "A", marking: "exact" },
-          { id: "b", label: "B", marking: "exact" },
-          { id: "c", label: "C", marking: "exact" },
-          { id: "d", label: "D", marking: "exact" },
-          { id: "note", label: "What it shows", marking: "judged" },
+          { id: "a", label: "A", marking: "exact", format: "A number, or Gone" },
+          { id: "b", label: "B", marking: "exact", format: "A number, or Gone" },
+          { id: "c", label: "C", marking: "exact", format: "A number, or Gone" },
+          { id: "d", label: "D", marking: "exact", format: "A number, or Gone" },
+          { id: "fair", label: "Fair, and why", marking: "judged" },
         ],
         rows: [
           {
@@ -901,7 +824,7 @@ export default {
               b: "7",
               c: "38",
               d: "40",
-              note: "A owns 91 to 99 and 0 to 5. Where the points happen to land decides the load, and D carries more than five times what B does.",
+              fair: "No. Where each single point happens to land decides the load, so D carries more than five times what B does.",
             },
             calc: {
               a: "(5 + 1) + (99 - 90)",
@@ -917,7 +840,7 @@ export default {
               b: "7",
               c: "38",
               d: "Gone",
-              note: "D's whole arc goes to A, the first point clockwise after 90.",
+              fair: "No. D's whole arc goes to A, the first point clockwise after 90, and A now owns over half the ring.",
             },
             accept: { d: ["0"] },
             calc: { a: "(5 + 1) + (99 - 90) + (90 - 50)", b: "12 - 5", c: "50 - 12" },
@@ -929,7 +852,7 @@ export default {
               b: "26",
               c: "25",
               d: "24",
-              note: "Three small arcs each bring every share close to a quarter.",
+              fair: "Yes. Each node owns three small arcs, which add up to about a quarter for everyone.",
             },
             calc: {
               a: "(6 + 1) + (40 - 31) + (83 - 74)",
@@ -945,7 +868,7 @@ export default {
               b: "34",
               c: "33",
               d: "Gone",
-              note: "D's arcs go to B, C and A in turn, so each survivor takes a third of D's keys.",
+              fair: "Yes. D's three arcs go to B, C and A in turn, so each takes a third of D's keys.",
             },
             accept: { d: ["0"] },
             calc: {
@@ -1136,23 +1059,26 @@ export default {
         id: "slow-scan",
         subskill: "before",
         question:
-          "A 200 GB database is slow because the search page reads a whole table on every request. What comes first?",
+          "A clinic's database holds 200 GB. Looking a patient up by phone number takes 4 seconds, and the query plan shows that all 9 million patient rows are read each time. Which change removes the cause?",
         options: [
           {
             correct: false,
-            text: "Shard the table over four machines.",
-            wrongIdea: "Sharding is the first answer to load.",
+            text: "Split the patients over four shards, so that each lookup has a quarter of the rows to read.",
+            wrongIdea: "Sharding is the first answer to a slow query.",
           },
-          { correct: true, text: "An index for the search query." },
           {
-            correct: false,
-            text: "Shard by each row's creation date.",
-            wrongIdea: "Sharding is the first answer to load.",
+            correct: true,
+            text: "Index the phone number column, so that a lookup goes straight to the rows that match it.",
           },
           {
             correct: false,
-            text: "Add more application servers.",
-            wrongIdea: "Scales a tier that is not the bottleneck.",
+            text: "Move to a machine with twice the memory, so that the whole patient table stays cached.",
+            wrongIdea: "Reading every row is fine once the rows are in memory.",
+          },
+          {
+            correct: false,
+            text: "Send the lookups to a read replica, so that they stop competing with the clinic's writes.",
+            wrongIdea: "A slow query is quick on a copy of the same data.",
           },
         ],
       },
@@ -1160,45 +1086,49 @@ export default {
         id: "read-heavy-db",
         subskill: "before",
         question:
-          "Reads keep one database at 87 percent CPU. Writes are light, and the data is 150 GB. What comes first?",
+          "A shop's leader and its two read replicas all run at 88 percent CPU. Writes are light, and nearly all the reads fetch one product by its primary key. Half of them are for the same few hundred products. What comes first?",
         options: [
           {
             correct: false,
-            text: "Shard by user ID.",
+            text: "Shard by product ID, so that each machine holds and serves its own part of the catalogue.",
             wrongIdea: "Sharding is the first answer to load.",
           },
           {
             correct: false,
-            text: "Shard by country, since every user has one.",
-            wrongIdea: "Any column makes a good shard key.",
+            text: "Archive products that are out of stock, so that each read has a smaller table to search.",
+            wrongIdea: "A lookup by primary key slows down in step with the table's size.",
           },
-          { correct: true, text: "Read replicas and a cache." },
+          {
+            correct: true,
+            text: "Cache the most-read products for a minute, so that repeated reads skip the database.",
+          },
           {
             correct: false,
-            text: "A bigger disk.",
-            wrongIdea: "Fixes storage, which is not what is short.",
+            text: "Add an index on product ID and category, so that each read touches fewer rows.",
+            wrongIdea: "Another index speeds up a lookup that already goes straight to one row.",
           },
         ],
       },
       {
         id: "notes-key",
         subskill: "shard-key",
-        question: "A notes app's main query lists one user's notes. Which shard key fits?",
+        question:
+          "A notes app opens on a list of everything you have written, and that is nearly all its traffic. Which shard key fits?",
         options: [
           {
             correct: false,
             text: "Note ID, hashed",
-            wrongIdea: "Any column makes a good shard key.",
+            wrongIdea: "Spreading rows evenly is all a shard key has to do.",
           },
           {
             correct: false,
             text: "Creation time, in ranges",
-            wrongIdea: "Any column makes a good shard key.",
+            wrongIdea: "Notes written at the same time are read together.",
           },
-          { correct: true, text: "User ID, hashed" },
+          { correct: true, text: "Author ID, hashed" },
           {
             correct: false,
-            text: "The user's country",
+            text: "The author's country",
             wrongIdea: "Any column makes a good shard key.",
           },
         ],
@@ -1206,26 +1136,27 @@ export default {
       {
         id: "status-key",
         subskill: "shard-key",
-        question: "Why is an order's status (pending, paid or shipped) a poor shard key?",
+        question:
+          "A team has 12 shards and places each order by a hash of its status, which is pending, paid or shipped. What goes wrong?",
         options: [
           {
+            correct: false,
+            text: "Orders with the same status overwrite each other, because a shard key must be unique.",
+            wrongIdea: "A shard key has to identify one row.",
+          },
+          {
+            correct: false,
+            text: "Hashing spreads the orders evenly, but a list of paid orders has to ask every shard.",
+            wrongIdea: "Hashing spreads any column evenly.",
+          },
+          {
+            correct: false,
+            text: "The shards fill evenly for now, and drift apart once a thirteenth shard is added.",
+            wrongIdea: "A shard key causes trouble only when the number of shards changes.",
+          },
+          {
             correct: true,
-            text: "It has three values, so there can be at most three shards, and most orders sit in one status.",
-          },
-          {
-            correct: false,
-            text: "It is not poor once hashed, since hashing spreads any column evenly.",
-            wrongIdea: "Any column makes a good shard key.",
-          },
-          {
-            correct: false,
-            text: "It is not poor: any column works if the shards are big enough.",
-            wrongIdea: "Any column makes a good shard key.",
-          },
-          {
-            correct: false,
-            text: "Text columns cannot be hashed.",
-            wrongIdea: "Confuses the key's type with how it spreads.",
+            text: "The orders sit on three shards at most, and one of those holds most of them.",
           },
         ],
       },
@@ -1233,95 +1164,101 @@ export default {
         id: "keeps-order",
         subskill: "strategies",
         question:
-          "Which strategy keeps neighbouring keys together, so that reading a span of keys touches few shards?",
+          "Order numbers count up from 1. All day, the finance team reads runs of them, such as orders 40,000 to 41,000. How should order numbers map to shards, so that each read touches the fewest?",
         options: [
-          { correct: true, text: "Range" },
-          { correct: false, text: "Hash", wrongIdea: "Assumes hashing keeps keys in order." },
+          { correct: true, text: "Each shard holds one range of order numbers" },
           {
             correct: false,
-            text: "Directory, because a lookup is always fastest",
-            wrongIdea: "Ignores the extra lookup a directory adds.",
+            text: "The shard is a hash of the order number, modulo the number of shards",
+            wrongIdea: "A hash keeps keys in their order.",
           },
           {
             correct: false,
-            text: "Modulo of the key",
-            wrongIdea: "Assumes hashing keeps keys in order.",
+            text: "A lookup table gives each new order the shard with the fewest orders",
+            wrongIdea: "A lookup table keeps the keys it lists in order on the shards.",
+          },
+          {
+            correct: false,
+            text: "Each order goes to the next server on a consistent hash ring",
+            wrongIdea: "Neighbours on a ring of hashes are neighbours by key too.",
           },
         ],
       },
       {
         id: "directory-cost",
         subskill: "strategies",
-        question: "What does directory sharding cost that hash sharding does not?",
+        question:
+          "A team replaces hash sharding with a directory: a table that maps each tenant to its shard. What do they now pay that they did not pay before?",
         options: [
           {
             correct: false,
-            text: "It cannot move one key to a new shard.",
-            wrongIdea: "Inverts a directory's main strength.",
+            text: "Moving one tenant to another shard means working out the place of every tenant again.",
+            wrongIdea: "A directory reshuffles keys when one of them moves.",
           },
           {
             correct: true,
-            text: "A lookup on each request, and a directory service that must stay up and correct.",
+            text: "Each request needs the table to find its shard, so all of them fail if it cannot be read.",
           },
           {
             correct: false,
-            text: "It spreads keys less evenly than range sharding.",
-            wrongIdea: "Confuses where keys go with how they are found.",
+            text: "New tenants all go to the newest shard, so that shard takes most of the writes.",
+            wrongIdea: "A directory fills its shards in order, as ranges of a rising key do.",
           },
           {
             correct: false,
-            text: "Nothing, since the table is tiny.",
-            wrongIdea: "Ignores the extra component and hop.",
+            text: "Two tenants can no longer share a shard, so small tenants waste most of a machine.",
+            wrongIdea: "A directory gives each entry a shard of its own.",
           },
         ],
       },
       {
         id: "by-customer",
         subskill: "costs",
-        question: "Orders are sharded by customer. Which query becomes a cross-shard query?",
+        question:
+          "A shop shards its orders by a hash of customer ID. Order IDs are random, and each row also holds the product and the time. Which request has to ask every shard?",
         options: [
           {
             correct: false,
-            text: "One customer's past orders",
-            wrongIdea: "Misses that the key keeps these together.",
-          },
-          { correct: true, text: "Total sales of one product across all customers" },
-          {
-            correct: false,
-            text: "One order, given its customer",
-            wrongIdea: "Misses that the key finds the shard.",
+            text: "The newest 20 orders of the customer who is signed in",
+            wrongIdea: "A list sorted by time has to be gathered from every shard.",
           },
           {
             correct: false,
-            text: "A customer's newest order",
-            wrongIdea: "Misses that the key keeps these together.",
+            text: "What one customer spent last year, added up by month",
+            wrongIdea: "Adding up many rows means asking every shard.",
           },
+          {
+            correct: false,
+            text: "Whether the customer at the checkout bought this product before",
+            wrongIdea: "A question about a product needs the rows sharded by product.",
+          },
+          { correct: true, text: "The state of an order, from the order ID in a customer's email" },
         ],
       },
       {
         id: "rising-ids",
         subskill: "costs",
         question:
-          "Rows are range-sharded on an ID that rises by one with each new row. What happens?",
+          "Support tickets are range-sharded on a number that rises by one with each ticket. One shard is far busier with writes than the others. Which change puts that right?",
         options: [
           {
             correct: false,
-            text: "Writes spread evenly, because IDs are unique.",
-            wrongIdea: "Any column makes a good shard key.",
+            text: "Cut the busy shard's range in half and give one half to a new machine.",
+            wrongIdea: "Two halves of a busy range share its new rows equally.",
+          },
+          {
+            correct: false,
+            text: "Add two read replicas to the busy shard and send its list pages to them.",
+            wrongIdea: "Replicas take writes off a shard.",
           },
           {
             correct: true,
-            text: "Every new row goes to the last shard, which runs hot.",
+            text: "Place each ticket by a hash of its number in place of its range.",
           },
           {
             correct: false,
-            text: "Every write becomes a cross-shard transaction.",
-            wrongIdea: "Mixes up the costs of sharding.",
-          },
-          {
-            correct: false,
-            text: "Nothing changes until the shards are resized.",
-            wrongIdea: "Assumes trouble starts only at resharding.",
+            text: "Move the oldest tickets off the busy shard and into an archive.",
+            wrongIdea: "A shard with fewer rows gets fewer writes.",
           },
         ],
       },
@@ -1340,65 +1277,63 @@ export default {
           {
             correct: false,
             text: "None: keys keep their node until they are written again",
-            wrongIdea: "Modulo hashing moves few keys when a node is added.",
+            wrongIdea: "A key's node is fixed when it is written, not worked out on each lookup.",
           },
           {
             correct: false,
             text: "Exactly half",
-            wrongIdea: "Applies a rule that holds only when the node count doubles.",
+            wrongIdea: "Half the keys move whatever number of nodes is added.",
           },
         ],
       },
       {
         id: "ring-join-moves",
         subskill: "modulo-vs-ring",
-        question: "On a ring with one point per node, a new node joins. Which keys move?",
+        question:
+          "On a ring with one point per node, a key belongs to the next node clockwise. A new node joins. Which keys move?",
         options: [
           {
             correct: false,
-            text: "Almost all of them, as with modulo placement",
-            wrongIdea:
-              "Modulo hashing moves few keys when a node is added, so a ring must be the same.",
+            text: "Nearly all of them, because every key's place is worked out again",
+            wrongIdea: "A ring reshuffles keys as modulo placement does.",
           },
           {
             correct: false,
-            text: "An equal share from every node",
+            text: "Those between the new node and the next node clockwise after it",
+            wrongIdea: "A node owns the keys that come after it on the ring.",
+          },
+          {
+            correct: false,
+            text: "An equal share from every node, so that the loads stay level",
             wrongIdea: "A ring spreads load evenly without virtual nodes.",
           },
-          {
-            correct: true,
-            text: "Only the keys between the new node and the point before it, all taken from one neighbour",
-          },
-          {
-            correct: false,
-            text: "None until each key is next written",
-            wrongIdea: "Forgets that the owner is worked out from the ring on every lookup.",
-          },
+          { correct: true, text: "Those between the new node and the nearest node before it" },
         ],
       },
       {
         id: "why-virtual",
         subskill: "virtual-nodes",
-        question: "What do virtual nodes fix?",
+        question:
+          "A ring of cache servers has one point for each server. The team changes it to 100 points for each. What do they gain?",
         options: [
           {
             correct: false,
-            text: "Nothing: a ring already spreads load evenly.",
-            wrongIdea: "A ring spreads load evenly without virtual nodes.",
+            text: "Each server also keeps its neighbours' keys, so a crash empties no part of the cache.",
+            wrongIdea: "Extra points on the ring are extra copies of the data.",
           },
           {
             correct: true,
-            text: "Uneven arcs, and a leaving node's load landing on one neighbour.",
+            text: "Each server's share comes out closer to equal, and a crashed one's keys spread over the rest.",
           },
           {
             correct: false,
-            text: "They add capacity without adding machines.",
-            wrongIdea: "Mistakes points on the ring for extra machines.",
+            text: "Each server can hold more keys, because the ring now counts it as a hundred servers.",
+            wrongIdea: "Points on the ring add capacity.",
           },
           {
             correct: false,
-            text: "They make modulo placement move fewer keys.",
-            wrongIdea: "Modulo hashing moves few keys when a node is added.",
+            text: "Each key has a hundred servers to choose from, so it can go to the least busy one.",
+            wrongIdea: "A key with many points near it can pick its server by load.",
           },
         ],
       },
@@ -1411,18 +1346,18 @@ export default {
           {
             correct: false,
             text: "Evenly to the two survivors",
-            wrongIdea: "A ring spreads load evenly without virtual nodes.",
+            wrongIdea: "A ring shares out a lost node's keys even when each node has one point.",
           },
           { correct: true, text: "All to the next node clockwise" },
           {
             correct: false,
             text: "Nowhere: they stay unowned until the node returns",
-            wrongIdea: "Forgets that the owner is worked out from the ring on every lookup.",
+            wrongIdea: "A key belongs to one node for good, whatever the ring looks like now.",
           },
           {
             correct: false,
             text: "Evenly to every node, because hashing is uniform",
-            wrongIdea: "A ring spreads load evenly without virtual nodes.",
+            wrongIdea: "A node that leaves makes the ring hash every key again.",
           },
         ],
       },
@@ -1430,23 +1365,26 @@ export default {
         id: "bigger-server",
         subskill: "virtual-nodes",
         question:
-          "One cache server has twice the memory of the others. How does a ring with virtual nodes use it?",
+          "A ring gives each of its cache servers 250 points. A new server has twice the memory of the rest. How should it join, so that it holds twice as many keys as they do?",
         options: [
-          { correct: true, text: "Give it twice as many points on the ring." },
           {
             correct: false,
-            text: "Nothing is needed: the ring gives each server a share to suit it.",
-            wrongIdea: "A ring spreads load evenly without virtual nodes.",
+            text: "With 250 points, since a server with more memory takes in more keys",
+            wrongIdea: "A ring sends each server the share that suits its size.",
           },
           {
             correct: false,
-            text: "Move its single point to the middle of the ring.",
-            wrongIdea: "Assumes one point's place can set a server's share.",
+            text: "With 125 points, since each of them then covers an arc twice as long",
+            wrongIdea: "Fewer points mean longer arcs for the server that owns them.",
+          },
+          {
+            correct: true,
+            text: "With 500 points, scattered round the ring as everyone else's are",
           },
           {
             correct: false,
-            text: "Place its keys by modulo instead.",
-            wrongIdea: "Mixes two placement schemes.",
+            text: "With 250 points, placed side by side to make one long arc",
+            wrongIdea: "Points next to each other join up into one large share.",
           },
         ],
       },
@@ -1470,13 +1408,13 @@ export default {
           {
             id: "hot",
             label: "Hot spots",
-            asks: "The key or tenant that could run hot, and what you would do about it.",
+            asks: "One key that could run hot, and what you would do about it.",
             subskills: ["costs"],
           },
           {
             id: "before",
             label: "Before sharding",
-            asks: "Whether this data needs sharding yet, and what you would try first.",
+            asks: "What you would try before sharding, and what would tell you that it is time.",
             subskills: ["before"],
           },
         ],
@@ -1521,9 +1459,15 @@ export default {
           },
           {
             id: "load",
-            label: "Load afterwards",
-            asks: "How many keys each node holds after the join, and what virtual nodes would change.",
+            label: "Load on the ring",
+            asks: "How many keys each node on the ring holds after the join, and what virtual nodes would change.",
             subskills: ["virtual-nodes"],
+          },
+          {
+            id: "shows",
+            label: "What this shows",
+            asks: "Which scheme moves fewer keys when a node joins, and why.",
+            subskills: ["modulo-vs-ring"],
           },
         ],
       },
@@ -1535,10 +1479,12 @@ export default {
         prompt:
           "Choose a shard key for chat messages, for orders, and for a multi-tenant product with one very large tenant.",
         judgeLooksFor: [
-          "Chat messages keyed by conversation ID, so a conversation's history reads from one shard, ordered by time inside it.",
-          "Orders keyed by customer ID, with the cost named: reports per product or per seller touch every shard.",
-          "Tenant ID for the multi-tenant product, with the very large tenant given shards of its own or split by a second key, for example through a directory.",
-          "None of the three sharded by time alone.",
+          "Chat messages keyed by conversation ID, hashed, so that one conversation's history reads from one shard.",
+          "Orders keyed by customer ID, hashed, so that one customer's orders read from one shard.",
+          "Tenant ID for the multi-tenant product, with a strategy that lets the very large tenant be placed apart or split, such as a directory or a second key.",
+          "For each key, a query it sends to every shard, such as everything one person wrote, sales of one product, or a report over all tenants.",
+          "A key that could run hot, such as the very large tenant, and what to do about it.",
+          "A cheaper step to try before sharding, such as an index, a replica or a bigger machine, and a sign that it is no longer enough, such as data or writes outgrowing the largest machine.",
         ],
       },
       {
@@ -1547,21 +1493,22 @@ export default {
         prompt: "Explain why sharding by creation date creates a hot shard.",
         judgeLooksFor: [
           "Every new row carries today's date, so all writes go to the one shard holding the newest range.",
-          "That shard runs hot while the others hold old rows and sit idle, and the heat moves on when the range rolls over.",
           "Recent rows are also the most read, so reads pile onto the same shard.",
-          "A fix: hash a key such as user ID, or combine a hashed key with the date.",
+          "What people notice: slow or failing writes and recent pages when the site is busy, while the other shards sit idle, until the newest range passes to another shard and that one runs hot.",
+          "A better key, such as a hash of user ID or a hashed key combined with the date, and its cost, such as a query over a span of dates asking every shard.",
         ],
       },
       {
         id: "key-moves",
         form: "key-moves",
         prompt:
-          "A ring has positions 0 to 99, and a key belongs to the first node at or clockwise after it, wrapping from 99 to 0. Nodes P, Q, R and S sit at 15, 40, 65 and 90. Eight keys have hashes 7, 21, 37, 44, 59, 70, 86 and 97. Node T joins at 52. Under modulo placement, P to S are nodes 0 to 3 and T is node 4, so a key goes to hash % 4 before and hash % 5 after. Give the keys that move under each scheme.",
+          "A ring has positions 0 to 99, and a key belongs to the first node at or clockwise after it, wrapping from 99 to 0. Nodes P, Q, R and S sit at 15, 40, 65 and 90. Eight keys have hashes 7, 21, 37, 44, 59, 70, 86 and 97. Node T joins at 52. Under modulo placement, P to S are nodes 0 to 3 and T is node 4, so a key goes to hash % 4 before and hash % 5 after. Work out which keys move under each scheme.",
         judgeLooksFor: [
-          "Ring before: 7 on P; 21 and 37 on Q; 44 and 59 on R; 70 and 86 on S; 97 wraps to P.",
-          "Ring after: only key 44 moves, from R to T, because only it lies between 40 and 52.",
-          "Modulo: only key 21 keeps its node; the other seven move.",
-          "The conclusion that modulo moves almost every key and the ring moves one arc, and that with one point each T relieves only R.",
+          "Ring: 7 and 97 on P, 21 and 37 on Q, 44 and 59 on R, 70 and 86 on S before the join. Only key 44 moves, from R to T.",
+          "Modulo: seven keys move: 7 from S to R, 37 from Q to R, 44 from P to T, 59 from S to T, 70 from R to P, 86 from R to Q and 97 from Q to R. Key 21 stays on Q.",
+          "Load on the ring after the join: P 2, Q 2, R 1, S 2 and T 1.",
+          "With one point each, T relieves only R. With virtual nodes it would take a little from several nodes.",
+          "The ring moves fewer keys, because only the arc before the new node changes owner, while a new N changes most remainders.",
         ],
       },
     ],

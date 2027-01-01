@@ -191,13 +191,33 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Give the list after each pass, once line 8 has run.",
-          answer: "`[2, 6, 9, 4, 1]`, `[2, 6, 9, 4, 1]`, `[2, 4, 6, 9, 1]`, `[1, 2, 4, 6, 9]`.",
+          question: "What is `cards` after the first pass, once line 8 has run?",
+          answer: "`[2, 6, 9, 4, 1]`",
           check: {
             kind: "value",
-            expr: "list(cards)",
-            expected: "[[2, 6, 9, 4, 1], [2, 6, 9, 4, 1], [2, 4, 6, 9, 1], [1, 2, 4, 6, 9]]",
-            at: { line: 8, moment: "after", hit: "all" },
+            expr: "cards",
+            expected: "[2, 6, 9, 4, 1]",
+            at: { line: 8, moment: "after", when: "i == 1" },
+          },
+        },
+        {
+          question: "What is `cards` after the second pass?",
+          answer: "`[2, 6, 9, 4, 1]` again: the 9 is already in its place.",
+          check: {
+            kind: "value",
+            expr: "cards",
+            expected: "[2, 6, 9, 4, 1]",
+            at: { line: 8, moment: "after", when: "i == 2" },
+          },
+        },
+        {
+          question: "What is `cards` after the third pass?",
+          answer: "`[2, 4, 6, 9, 1]`",
+          check: {
+            kind: "value",
+            expr: "cards",
+            expected: "[2, 4, 6, 9, 1]",
+            at: { line: 8, moment: "after", when: "i == 3" },
           },
         },
         {
@@ -217,9 +237,9 @@ export default {
           check: { kind: "runs", line: 6, expected: 7 },
         },
         {
-          question: "Why does the second pass shift nothing?",
+          question: "Which pass shifts the fewest values, and why?",
           answer:
-            "9 is already larger than 6, the last value of the sorted part, so the `while` test fails at once.",
+            "The second, which shifts none: 9 is larger than 6, the last value of the sorted part, so the `while` test fails at once.",
           check: { kind: "judged" },
         },
         {
@@ -262,13 +282,23 @@ export default {
           },
         },
         {
-          question: "Give the list after each pass, once line 8 has run.",
-          answer: "`[3, 8, 5, 9, 4]`, `[3, 4, 5, 9, 8]`, `[3, 4, 5, 9, 8]`, `[3, 4, 5, 8, 9]`.",
+          question: "What is `nums` after the first pass, once line 8 has run?",
+          answer: "`[3, 8, 5, 9, 4]`: the smallest value is already in front.",
           check: {
             kind: "value",
-            expr: "list(nums)",
-            expected: "[[3, 8, 5, 9, 4], [3, 4, 5, 9, 8], [3, 4, 5, 9, 8], [3, 4, 5, 8, 9]]",
-            at: { line: 8, moment: "after", hit: "all" },
+            expr: "nums",
+            expected: "[3, 8, 5, 9, 4]",
+            at: { line: 8, moment: "after", when: "i == 0" },
+          },
+        },
+        {
+          question: "What is `nums` after the second pass?",
+          answer: "`[3, 4, 5, 9, 8]`",
+          check: {
+            kind: "value",
+            expr: "nums",
+            expected: "[3, 4, 5, 9, 8]",
+            at: { line: 8, moment: "after", when: "i == 1" },
           },
         },
         {
@@ -277,7 +307,8 @@ export default {
           check: { kind: "runs", line: 6, expected: 10 },
         },
         {
-          question: "After the second pass, can the 3 or the 4 ever move again? Why?",
+          question:
+            "After the second pass, can the values in the first two cells ever move again? Why?",
           answer:
             "No. They are the two smallest values, each placed by a pass that scanned everything after it, so nothing later can be smaller.",
           check: { kind: "judged" },
@@ -292,7 +323,7 @@ export default {
     {
       id: "bubble-passes",
       type: "trace",
-      title: "Bubble sort that stops early",
+      title: "bubble_sort on six numbers",
       subskills: ["trace-passes", "best-worst"],
       prompt: [
         "`end` is the last index the next pass compares up to. `swapped` records whether a pass changed anything.",
@@ -344,15 +375,17 @@ export default {
           check: { kind: "stdout", expected: "2 [1, 2, 3, 5, 7, 8]\n" },
         },
         {
-          question: "The list was sorted after one pass. Why does the code make a second?",
+          question:
+            "Which pass makes the `while` loop stop, and why could the loop not stop one pass earlier?",
           answer:
-            "It only knows the list is sorted after a pass with no swaps. The first pass swapped, so it has to check again.",
+            "The second, the first one with no swaps. The list was already in order after the first pass, but that pass had swapped, so the code could not know it until another pass had checked every pair.",
           check: { kind: "judged" },
         },
         {
-          question: "Which input of six values would make this function stop after one pass?",
+          question:
+            "Which input of six values would make this function stop after one pass, and how many comparisons would it make?",
           answer:
-            "One that is already sorted: the first pass swaps nothing, so `swapped` stays `False`. That pass costs 5 comparisons, so the best case is O(n).",
+            "One that is already sorted: the first pass swaps nothing, so `swapped` stays `False`. It makes 5 comparisons.",
           check: { kind: "judged" },
         },
       ],
@@ -520,15 +553,20 @@ export default {
         },
         {
           question:
-            "For n values, give insertion sort's swaps in the worst case and its comparisons in the best case, with the inputs that cause them, and the Big-O of each.",
-          answer:
-            "Reversed input: n(n - 1) / 2 swaps, O(n²). Sorted input: n - 1 comparisons and no swaps, O(n).",
+            "For n values, which input makes insertion sort do the most swaps, and how many is that, exactly and in Big-O?",
+          answer: "A list in reverse order: n(n - 1) / 2 swaps, O(n²).",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "For n values, which input makes insertion sort do the fewest comparisons, and how many is that, exactly and in Big-O?",
+          answer: "A list that is already sorted: n - 1 comparisons, O(n).",
           check: { kind: "judged" },
         },
         {
           question: "Why does selection sort not get faster on sorted input?",
           answer:
-            "It cannot know the first unsorted value is the smallest without comparing it with every value after it, so every pass scans the whole unsorted part: n(n - 1) / 2 comparisons on any input.",
+            "It cannot know the first unsorted value is the smallest without comparing it with every value after it, so every pass scans the whole unsorted part whatever the input.",
           check: { kind: "judged" },
         },
       ],
@@ -536,7 +574,7 @@ export default {
     {
       id: "stable-keys",
       type: "predict",
-      title: "Keys, reverse and stability",
+      title: "Sorting words and pairs",
       subskills: ["sorted-key"],
       prompt: [
         "`lambda p: p[1]` is a one-line function that returns the second item of `p`.",
@@ -582,8 +620,8 @@ export default {
       title: "insert_sorted(hand, card)",
       subskills: ["invariants", "trace-passes"],
       prompt: [
-        "A card player keeps the hand sorted from low to high. Write `insert_sorted(hand, card)`, which adds `card` to the hand in place and keeps it sorted. It returns `None`.",
-        "Append the card, then move it left one cell at a time while the value on its left is larger. A new card goes after any cards of the same rank already in the hand, so stop at an equal value. You may not use `sort`, `sorted`, `insert` or `index`.",
+        "A card player keeps the hand sorted from high to low. Write `insert_sorted(hand, card)`, which adds `card` to the hand in place, keeps it sorted, and returns `None`. A new card goes after any cards of the same rank already in the hand. Compare cards with `<` and `>`, which look at the rank alone.",
+        "The starter puts the card at the end of the hand. Finish the function. You may not use `sort`, `sorted`, `insert` or `index`.",
       ],
       starter: py`
         def insert_sorted(hand, card):
@@ -594,25 +632,25 @@ export default {
       forbidden: ["sort", "sorted", "insert", "index"],
       tests: [
         {
-          setup: "hand = [2, 5, 9]",
+          setup: "hand = [9, 5, 2]",
           call: "(insert_sorted(hand, 6), hand)",
-          expected: "(None, [2, 5, 6, 9])",
+          expected: "(None, [9, 6, 5, 2])",
         },
         {
-          setup: "hand = [3, 4]",
+          setup: "hand = [7, 4]",
+          call: "(insert_sorted(hand, 9), hand)",
+          expected: "(None, [9, 7, 4])",
+        },
+        {
+          setup: "hand = [7, 4]",
           call: "(insert_sorted(hand, 1), hand)",
-          expected: "(None, [1, 3, 4])",
-        },
-        {
-          setup: "hand = [3, 4]",
-          call: "(insert_sorted(hand, 8), hand)",
-          expected: "(None, [3, 4, 8])",
+          expected: "(None, [7, 4, 1])",
         },
         { setup: "hand = []", call: "(insert_sorted(hand, 5), hand)", expected: "(None, [5])" },
         {
-          setup: "hand = [1, 4, 6, 7, 8]",
-          call: "(insert_sorted(hand, 0), hand)",
-          expected: "(None, [0, 1, 4, 6, 7, 8])",
+          setup: "hand = [8, 7, 6, 4, 1]",
+          call: "(insert_sorted(hand, 10), hand)",
+          expected: "(None, [10, 8, 7, 6, 4, 1])",
         },
         {
           setup: py`
@@ -628,7 +666,7 @@ export default {
                     return self.rank > other.rank
                 def __ge__(self, other):
                     return self.rank >= other.rank
-            hand = [Card(2, "a"), Card(5, "b"), Card(9, "c")]
+            hand = [Card(9, "a"), Card(5, "b"), Card(2, "c")]
             insert_sorted(hand, Card(5, "new"))
           `,
           call: "[c.tag for c in hand]",
@@ -639,7 +677,7 @@ export default {
         def insert_sorted(hand, card):
             hand.append(card)
             j = len(hand) - 1
-            while j > 0 and hand[j - 1] > hand[j]:
+            while j > 0 and hand[j - 1] < hand[j]:
                 hand[j - 1], hand[j] = hand[j], hand[j - 1]
                 j -= 1
       `,
@@ -648,7 +686,7 @@ export default {
           def insert_sorted(hand, card):
               hand.append(card)
               j = len(hand) - 1
-              while j > 0 and hand[j - 1] > card:
+              while j > 0 and hand[j - 1] < card:
                   hand[j] = hand[j - 1]
                   j -= 1
               hand[j] = card
@@ -656,23 +694,34 @@ export default {
       ],
       wrong: [
         {
-          why: "Moves left past equal values too, so a new card lands before the cards of its own rank and the order of equal cards is lost.",
+          why: "Moves left past larger cards, as for a hand sorted from low to high, so the new card ends up in the wrong place.",
           code: py`
             def insert_sorted(hand, card):
                 hand.append(card)
                 j = len(hand) - 1
-                while j > 0 and hand[j - 1] >= hand[j]:
+                while j > 0 and hand[j - 1] > hand[j]:
                     hand[j - 1], hand[j] = hand[j], hand[j - 1]
                     j -= 1
           `,
         },
         {
-          why: "Leaves out `j > 0`, so a card smaller than every other reaches index 0, then compares itself with `hand[-1]`, the last card, swaps round the end of the list and finally raises `IndexError`.",
+          why: "Moves left past equal values too, so a new card lands before the cards of its own rank and the order of equal cards is lost.",
           code: py`
             def insert_sorted(hand, card):
                 hand.append(card)
                 j = len(hand) - 1
-                while hand[j - 1] > hand[j]:
+                while j > 0 and hand[j - 1] <= hand[j]:
+                    hand[j - 1], hand[j] = hand[j], hand[j - 1]
+                    j -= 1
+          `,
+        },
+        {
+          why: "Leaves out `j > 0`, so a card larger than every other reaches index 0, then compares itself with `hand[-1]`, the last card, swaps round the end of the list and finally raises `IndexError`.",
+          code: py`
+            def insert_sorted(hand, card):
+                hand.append(card)
+                j = len(hand) - 1
+                while hand[j - 1] < hand[j]:
                     hand[j - 1], hand[j] = hand[j], hand[j - 1]
                     j -= 1
           `,
@@ -683,7 +732,7 @@ export default {
             def insert_sorted(hand, card):
                 hand.append(card)
                 j = len(hand) - 1
-                if j > 0 and hand[j - 1] > hand[j]:
+                if j > 0 and hand[j - 1] < hand[j]:
                     hand[j - 1], hand[j] = hand[j], hand[j - 1]
           `,
         },
@@ -696,7 +745,7 @@ export default {
       subskills: ["sort-first"],
       prompt: [
         "Buoys float along a straight stretch of coast, and `positions` holds each one's distance in metres from the harbour, in no order. There are at least two.",
-        "Write `min_gap(positions)`, which returns the smallest distance between any two buoys. Do not change the caller's list. Sort a copy first, then make one scan: comparing every pair is O(n²).",
+        "Write `min_gap(positions)`, which returns the smallest distance between any two buoys, in O(n log n) time. Do not change the caller's list.",
       ],
       starter: py`
         def min_gap(positions):
@@ -709,6 +758,11 @@ export default {
         { call: "min_gap([1, 10, 12])", expected: "2" },
         { call: "min_gap([5, 5, 8])", expected: "0" },
         { setup: "p = [9, 1, 4]", call: "(min_gap(p), p)", expected: "(3, [9, 1, 4])" },
+        {
+          setup: "p = [(i * 7919) % 20011 * 5 for i in range(20000)]",
+          call: "min_gap(p)",
+          expected: "5",
+        },
       ],
       reference: py`
         def min_gap(positions):
@@ -763,7 +817,7 @@ export default {
     {
       id: "kth-fastest",
       type: "trace",
-      title: "The k-th fastest distinct time",
+      title: "kth_fastest on six runners",
       subskills: ["sort-first"],
       prompt: [
         "A race records finishing times in minutes, and runners who tie share a place. `kth_fastest` returns the time that holds place `k`.",
@@ -813,7 +867,7 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "What does the function cost, and which part dominates?",
+          question: "What does the function cost in Big-O time, and which part dominates?",
           answer: "O(n log n) for the sort, then O(n) for the scan, so O(n log n) in total.",
           check: { kind: "judged" },
         },
@@ -1195,7 +1249,8 @@ export default {
       title: "insertion_sort(nums)",
       subskills: ["trace-passes", "invariants"],
       statement: [
-        "Write `insertion_sort(nums)`, which sorts `nums` from low to high in place with insertion sort and returns `None`. You may not use `sort` or `sorted`.",
+        "A lab keeps the errors of its gauges in a list. An error is above zero when the gauge reads too high and below zero when it reads too low.",
+        "Write `insertion_sort(nums)`, which sorts that list in place with insertion sort, from the smallest error to the largest whatever the sign, and returns `None`. Errors of the same size, such as -3 and 3, keep their input order. `abs(x)` is `x` without its sign. You may not use `sort` or `sorted`.",
       ],
       starter: py`
         def insertion_sort(nums):
@@ -1204,33 +1259,33 @@ export default {
       forbidden: ["sort", "sorted"],
       tests: [
         {
-          setup: "nums = [5, 2, 8, 1, 9, 3]",
+          setup: "nums = [5, -2, 8, -1, -9, 3]",
           call: "(insertion_sort(nums), nums)",
-          expected: "(None, [1, 2, 3, 5, 8, 9])",
+          expected: "(None, [-1, -2, 3, 5, 8, -9])",
         },
         { setup: "nums = []", call: "(insertion_sort(nums), nums)", expected: "(None, [])" },
-        { setup: "nums = [4]", call: "(insertion_sort(nums), nums)", expected: "(None, [4])" },
+        { setup: "nums = [-4]", call: "(insertion_sort(nums), nums)", expected: "(None, [-4])" },
         {
-          setup: "nums = [3, 3, 1, 2, 1]",
+          setup: "nums = [-3, 3, 1]",
           call: "(insertion_sort(nums), nums)",
-          expected: "(None, [1, 1, 2, 3, 3])",
+          expected: "(None, [1, -3, 3])",
         },
         {
-          setup: "nums = [9, 7, 5, 3]",
+          setup: "nums = [-9, 7, -5, 3]",
           call: "(insertion_sort(nums), nums)",
-          expected: "(None, [3, 5, 7, 9])",
+          expected: "(None, [3, -5, 7, -9])",
         },
         {
-          setup: "nums = [1, 2, 4, 3]",
+          setup: "nums = [1, 2, -4, 3]",
           call: "(insertion_sort(nums), nums)",
-          expected: "(None, [1, 2, 3, 4])",
+          expected: "(None, [1, 2, 3, -4])",
         },
       ],
       reference: py`
         def insertion_sort(nums):
             for i in range(1, len(nums)):
                 j = i
-                while j > 0 and nums[j - 1] > nums[j]:
+                while j > 0 and abs(nums[j - 1]) > abs(nums[j]):
                     nums[j - 1], nums[j] = nums[j], nums[j - 1]
                     j -= 1
       `,
@@ -1240,7 +1295,7 @@ export default {
               for i in range(1, len(nums)):
                   value = nums[i]
                   j = i - 1
-                  while j >= 0 and nums[j] > value:
+                  while j >= 0 and abs(nums[j]) > abs(value):
                       nums[j + 1] = nums[j]
                       j -= 1
                   nums[j + 1] = value
@@ -1248,12 +1303,34 @@ export default {
       ],
       wrong: [
         {
+          why: "Compares the errors with their signs, so every negative error comes before every positive one.",
+          code: py`
+            def insertion_sort(nums):
+                for i in range(1, len(nums)):
+                    j = i
+                    while j > 0 and nums[j - 1] > nums[j]:
+                        nums[j - 1], nums[j] = nums[j], nums[j - 1]
+                        j -= 1
+          `,
+        },
+        {
+          why: "Moves a value past others of the same size, so -3 and 3 change places.",
+          code: py`
+            def insertion_sort(nums):
+                for i in range(1, len(nums)):
+                    j = i
+                    while j > 0 and abs(nums[j - 1]) >= abs(nums[j]):
+                        nums[j - 1], nums[j] = nums[j], nums[j - 1]
+                        j -= 1
+          `,
+        },
+        {
           why: "Stops the outer loop one value early, so the last value is never inserted.",
           code: py`
             def insertion_sort(nums):
                 for i in range(1, len(nums) - 1):
                     j = i
-                    while j > 0 and nums[j - 1] > nums[j]:
+                    while j > 0 and abs(nums[j - 1]) > abs(nums[j]):
                         nums[j - 1], nums[j] = nums[j], nums[j - 1]
                         j -= 1
           `,
@@ -1264,7 +1341,7 @@ export default {
             def insertion_sort(nums):
                 for i in range(1, len(nums)):
                     j = i
-                    if j > 0 and nums[j - 1] > nums[j]:
+                    if j > 0 and abs(nums[j - 1]) > abs(nums[j]):
                         nums[j - 1], nums[j] = nums[j], nums[j - 1]
           `,
         },
@@ -1276,7 +1353,7 @@ export default {
                 for x in nums:
                     out.append(x)
                     j = len(out) - 1
-                    while j > 0 and out[j - 1] > out[j]:
+                    while j > 0 and abs(out[j - 1]) > abs(out[j]):
                         out[j - 1], out[j] = out[j], out[j - 1]
                         j -= 1
                 return out
@@ -1290,80 +1367,131 @@ export default {
       title: "selection_sort(nums)",
       subskills: ["trace-passes", "invariants"],
       statement: [
-        "Write `selection_sort(nums)`, which sorts `nums` from low to high in place with selection sort and returns `None`. Find each smallest value with your own loop: you may not use `sort`, `sorted`, `min` or `index`.",
+        "A crane puts a row of crates in order from heaviest to lightest. Every swap costs fuel, so it makes at most one in each pass, and none when the right crate is already there.",
+        "Write `selection_sort(nums)`, which sorts the weights in `nums` from high to low in place with selection sort and returns how many swaps it made. Of several crates with the same weight, the one nearest the front goes first. Find each heaviest crate with your own loop: you may not use `sort`, `sorted`, `max`, `min` or `index`.",
       ],
       starter: py`
         def selection_sort(nums):
             pass
       `,
-      forbidden: ["sort", "sorted", "min", "index"],
+      forbidden: ["sort", "sorted", "max", "min", "index"],
       tests: [
         {
-          setup: "nums = [3, 1, 2]",
+          setup: "nums = [3, 7, 5]",
           call: "(selection_sort(nums), nums)",
-          expected: "(None, [1, 2, 3])",
+          expected: "(2, [7, 5, 3])",
         },
         {
           setup: "nums = [6, 4, 9, 4, 2]",
           call: "(selection_sort(nums), nums)",
-          expected: "(None, [2, 4, 4, 6, 9])",
+          expected: "(2, [9, 6, 4, 4, 2])",
         },
-        { setup: "nums = []", call: "(selection_sort(nums), nums)", expected: "(None, [])" },
-        { setup: "nums = [7]", call: "(selection_sort(nums), nums)", expected: "(None, [7])" },
+        { setup: "nums = []", call: "(selection_sort(nums), nums)", expected: "(0, [])" },
+        { setup: "nums = [7]", call: "(selection_sort(nums), nums)", expected: "(0, [7])" },
         {
-          setup: "nums = [5, 4, 3, 2, 1]",
+          setup: "nums = [12, 8, 7, 3]",
           call: "(selection_sort(nums), nums)",
-          expected: "(None, [1, 2, 3, 4, 5])",
+          expected: "(0, [12, 8, 7, 3])",
+        },
+        {
+          setup: "nums = [1, 5, 2, 4, 3]",
+          call: "(selection_sort(nums), nums)",
+          expected: "(4, [5, 4, 3, 2, 1])",
+        },
+        {
+          setup: "nums = [3, 5, 5]",
+          call: "(selection_sort(nums), nums)",
+          expected: "(2, [5, 5, 3])",
         },
       ],
       reference: py`
         def selection_sort(nums):
-            n = len(nums)
-            for i in range(n - 1):
-                smallest = i
-                for j in range(i + 1, n):
-                    if nums[j] < nums[smallest]:
-                        smallest = j
-                nums[i], nums[smallest] = nums[smallest], nums[i]
+            swaps = 0
+            for i in range(len(nums) - 1):
+                heaviest = i
+                for j in range(i + 1, len(nums)):
+                    if nums[j] > nums[heaviest]:
+                        heaviest = j
+                if heaviest != i:
+                    nums[i], nums[heaviest] = nums[heaviest], nums[i]
+                    swaps += 1
+            return swaps
       `,
       wrong: [
         {
-          why: "Compares each value with `nums[i]` instead of the smallest found so far, so it picks the last value smaller than `nums[i]`, not the smallest.",
+          why: "Compares each value with `nums[i]` instead of the largest found so far, so it picks the last value larger than `nums[i]`, not the largest.",
           code: py`
             def selection_sort(nums):
-                n = len(nums)
-                for i in range(n - 1):
-                    smallest = i
-                    for j in range(i + 1, n):
-                        if nums[j] < nums[i]:
-                            smallest = j
-                    nums[i], nums[smallest] = nums[smallest], nums[i]
+                swaps = 0
+                for i in range(len(nums) - 1):
+                    heaviest = i
+                    for j in range(i + 1, len(nums)):
+                        if nums[j] > nums[i]:
+                            heaviest = j
+                    if heaviest != i:
+                        nums[i], nums[heaviest] = nums[heaviest], nums[i]
+                        swaps += 1
+                return swaps
           `,
         },
         {
-          why: "Stops the inner scan one cell early, so the last value is never a candidate for the smallest.",
+          why: "Swaps each time it meets a larger value instead of once at the end of the pass. The row ends up in order, but after more swaps.",
           code: py`
             def selection_sort(nums):
-                n = len(nums)
-                for i in range(n - 1):
-                    smallest = i
-                    for j in range(i + 1, n - 1):
-                        if nums[j] < nums[smallest]:
-                            smallest = j
-                    nums[i], nums[smallest] = nums[smallest], nums[i]
+                swaps = 0
+                for i in range(len(nums) - 1):
+                    for j in range(i + 1, len(nums)):
+                        if nums[j] > nums[i]:
+                            nums[i], nums[j] = nums[j], nums[i]
+                            swaps += 1
+                return swaps
           `,
         },
         {
-          why: "Overwrites `nums[i]` with the smallest value instead of swapping, so the value that was there is lost and the smallest appears twice.",
+          why: "Takes the last of several equal crates instead of the one nearest the front, which changes how many swaps it makes.",
           code: py`
             def selection_sort(nums):
-                n = len(nums)
-                for i in range(n - 1):
-                    smallest = i
-                    for j in range(i + 1, n):
-                        if nums[j] < nums[smallest]:
-                            smallest = j
-                    nums[i] = nums[smallest]
+                swaps = 0
+                for i in range(len(nums) - 1):
+                    heaviest = i
+                    for j in range(i + 1, len(nums)):
+                        if nums[j] >= nums[heaviest]:
+                            heaviest = j
+                    if heaviest != i:
+                        nums[i], nums[heaviest] = nums[heaviest], nums[i]
+                        swaps += 1
+                return swaps
+          `,
+        },
+        {
+          why: "Counts a swap in every pass, even when the heaviest crate left is already in its place.",
+          code: py`
+            def selection_sort(nums):
+                swaps = 0
+                for i in range(len(nums) - 1):
+                    heaviest = i
+                    for j in range(i + 1, len(nums)):
+                        if nums[j] > nums[heaviest]:
+                            heaviest = j
+                    nums[i], nums[heaviest] = nums[heaviest], nums[i]
+                    swaps += 1
+                return swaps
+          `,
+        },
+        {
+          why: "Stops the inner scan one cell early, so the last crate is never a candidate for the heaviest.",
+          code: py`
+            def selection_sort(nums):
+                swaps = 0
+                for i in range(len(nums) - 1):
+                    heaviest = i
+                    for j in range(i + 1, len(nums) - 1):
+                        if nums[j] > nums[heaviest]:
+                            heaviest = j
+                    if heaviest != i:
+                        nums[i], nums[heaviest] = nums[heaviest], nums[i]
+                        swaps += 1
+                return swaps
           `,
         },
       ],

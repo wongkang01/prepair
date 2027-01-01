@@ -284,7 +284,7 @@ export default {
             prompt: "W = 2: the write",
             cells: {
               outcome: "Success",
-              why: "At t = 210, once A and B have applied it. C, D and E still hold the old value.",
+              why: "A and B have applied it by t = 210, and two is enough.",
             },
           },
           {
@@ -307,9 +307,8 @@ export default {
             prompt: "W = 3: the write",
             cells: {
               outcome: "Success",
-              why: "At t = 260, when C makes three. The write takes 60 ms instead of 10.",
+              why: "C is the third to apply it, at t = 260, well inside the client's limit.",
             },
-            calc: { why: ["260 - 200", "210 - 200"] },
           },
           {
             prompt: "W = 3: a read at t = 270 with R = 3, D, E and C answering first",
@@ -323,16 +322,16 @@ export default {
             prompt: "W = 3, and C crashed at t = 150",
             cells: {
               outcome: "Success",
-              why: "The third copy is D's at t = 400, inside the client's limit, so the write takes 200 ms: a quorum waits for the slowest replica it needs.",
+              why: "The third copy is D's at t = 400, 200 ms after the write was sent, which is inside the client's limit.",
             },
             calc: { why: "400 - 200" },
           },
           {
             prompt:
-              "W = 4, and C and E crashed at t = 150, before the coordinator noticed, so it still sent to all five",
+              "W = 4, and C and E crashed at t = 150, before the coordinator noticed, so it still sent to all five. In Why, add what becomes of the copies already written.",
             cells: {
               outcome: "Failure",
-              why: "Only A, B and D apply it, one short of four, so the client gives up at t = 700. The write is not rolled back: A, B and D keep it, and a later read may return it.",
+              why: "Only A, B and D apply it, one short of four, so the client gives up at t = 700. Nothing is rolled back: A, B and D keep the new value.",
             },
             calc: { why: "200 + 500" },
           },
@@ -340,12 +339,16 @@ export default {
             prompt: "W = 1: a read at t = 230 with R = 1, E answering first",
             cells: {
               outcome: "Old value",
-              why: "1 + 1 = 2. Fast both ways, and stale until the slow replicas catch up, even with every node healthy.",
+              why: "E has not applied the write yet. 1 + 1 = 2 is not more than 5, so the two need not meet.",
             },
             calc: { why: "1 + 1" },
           },
         ],
       },
+      markingNotes: [
+        "A reason is right when it says which replicas have the write at that moment, or when it compares W + R with the five replicas.",
+        "A write waits for the slowest replica it needs: with W = 2 it takes 10 ms, with W = 3 it takes 60 ms, and with C down it takes 200 ms.",
+      ],
     },
     {
       id: "write-path",
@@ -355,19 +358,19 @@ export default {
       prompt: [
         "One Cassandra replica holds the row `user:5` with the column `email`. Every write appends to the commit log and updates the memtable, which keeps one value per column: the one with the newest timestamp. A flush writes the memtable to a new SSTable on disk and empties it.",
         "A read merges the memtable and every SSTable and keeps the value with the newest timestamp. A delete writes a tombstone: a marker with its own timestamp.",
-        "After each event, give the number of SSTables and what a read of `email` returns.",
+        "After each event, give the number of SSTables, what a read of `email` returns, and why the read returns that.",
       ],
       table: {
         promptLabel: "Event",
         columns: [
-          { id: "sstables", label: "SSTables", marking: "exact" },
+          { id: "sstables", label: "SSTables", marking: "exact", format: "A number" },
           {
             id: "read",
             label: "A read returns",
             marking: "choice",
             options: ["ana@mail", "ben@mail", "cat@mail", "Nothing"],
           },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "why", label: "Why the read returns that", marking: "judged" },
         ],
         rows: [
           {
@@ -375,7 +378,7 @@ export default {
             cells: {
               sstables: "0",
               read: "ana@mail",
-              why: "The value is in the commit log and the memtable. Nothing is on disk as an SSTable yet.",
+              why: "The value is in the memtable, and a read looks there.",
             },
             calc: { sstables: "0" },
           },
@@ -384,7 +387,7 @@ export default {
             cells: {
               sstables: "1",
               read: "ana@mail",
-              why: "The memtable becomes the first SSTable.",
+              why: "The value has moved to an SSTable, and a read looks there too.",
             },
             calc: { sstables: "0 + 1" },
           },
@@ -393,7 +396,7 @@ export default {
             cells: {
               sstables: "1",
               read: "ben@mail",
-              why: "No read of the old value was needed to write. A read now finds ana@mail on disk and ben@mail in memory, and 30 beats 10.",
+              why: "The read finds ana@mail on disk and ben@mail in memory, and timestamp 30 is newer than 10.",
             },
             calc: { sstables: "1" },
           },
@@ -402,13 +405,17 @@ export default {
             cells: {
               sstables: "1",
               read: "ben@mail",
-              why: "It arrived last, but 20 is older than 30, so the memtable keeps ben@mail. Order of arrival does not matter; timestamps do.",
+              why: "cat@mail arrived last, but its timestamp, 20, is older than 30.",
             },
             calc: { sstables: "1" },
           },
           {
             prompt: "Flush",
-            cells: { sstables: "2", read: "ben@mail", why: "A second, immutable SSTable." },
+            cells: {
+              sstables: "2",
+              read: "ben@mail",
+              why: "ben@mail has moved to disk, and it still has the newest timestamp.",
+            },
             calc: { sstables: "1 + 1" },
           },
           {
@@ -416,7 +423,7 @@ export default {
             cells: {
               sstables: "2",
               read: "Nothing",
-              why: "The tombstone at 40 is newer than every value, so the read returns nothing, though both values are still on disk.",
+              why: "The tombstone's timestamp, 40, is newer than every value's.",
             },
             calc: { sstables: "2" },
           },
@@ -425,12 +432,16 @@ export default {
             cells: {
               sstables: "1",
               read: "Nothing",
-              why: "The flush makes 3 SSTables and compaction merges them into 1, dropping ana@mail and ben@mail. The tombstone stays until gc_grace_seconds, 10 days by default, has passed, so a replica that missed the delete cannot bring ben@mail back.",
+              why: "The merged SSTable keeps the newest entry for the column, and that is the tombstone.",
             },
-            calc: { sstables: "2 + 1 - 2", why: ["2 + 1", "864_000 / 86_400"] },
+            calc: { sstables: "2 + 1 - 2" },
           },
         ],
       },
+      markingNotes: [
+        "No write had to read the old value first, which is a large part of why Cassandra takes writes so fast.",
+        "Compaction drops the two old values but keeps the tombstone for `gc_grace_seconds`, 10 days by default, so that a replica that missed the delete cannot bring the address back.",
+      ],
     },
     {
       id: "inverted-index",
@@ -440,13 +451,13 @@ export default {
       prompt: [
         'A search store indexes three recipe titles: A is "Lemon cake with poppy seeds", B is "Poppy seed bagel" and C is "Lemon and ginger tea".',
         'Analysis lower-cases each title, splits it on spaces, and drops the stop words "and" and "with". There is no stemming unless a row says so.',
-        "Build the index by hand and answer each question. Write a list of titles in alphabetical order, or best match first where the row ranks them.",
+        "Build the index by hand, answer each question, and say how you got it. Name titles by their letters, in letter order, or best match first where the row ranks them.",
       ],
       table: {
         promptLabel: "Question",
         columns: [
-          { id: "answer", label: "Answer", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "answer", label: "Answer", marking: "exact", format: "A number, or letters" },
+          { id: "why", label: "How you got it", marking: "judged" },
         ],
         rows: [
           {
@@ -463,7 +474,7 @@ export default {
           },
           {
             prompt: "The postings list for poppy",
-            cells: { answer: "A, B", why: "Lists are kept in document order." },
+            cells: { answer: "A, B", why: "Both titles contain the term." },
           },
           {
             prompt: "Query poppy seed, every word required",
@@ -476,7 +487,7 @@ export default {
             prompt: "Query poppy seed, any word, ranked by the number of query words matched",
             cells: {
               answer: "B, A",
-              why: "B matches both words and A matches one. Real stores rank with a score such as BM25, which also weighs rare terms more.",
+              why: "B matches both words and A matches one.",
             },
           },
           {
@@ -484,7 +495,7 @@ export default {
               "Query poppy seed, every word required, with a stemmer that indexes seeds as seed",
             cells: {
               answer: "A, B",
-              why: "seed now lists A and B, so both match. Analysis decides what can be found.",
+              why: "The list for seed now holds A and B, so both titles match both words.",
             },
             accept: { answer: ["B, A"] },
           },
@@ -492,12 +503,16 @@ export default {
             prompt: "Postings lists read for any two-word query",
             cells: {
               answer: "2",
-              why: "One per word, however many documents there are. No document is scanned.",
+              why: "One list for each word of the query.",
             },
             calc: { answer: "1 + 1" },
           },
         ],
       },
+      markingNotes: [
+        "Real stores rank with a score such as BM25, which also gives a rare term more weight.",
+        "The number of lists read stays the same however many documents there are, and no document is scanned.",
+      ],
     },
     {
       id: "found-yet",
@@ -532,12 +547,12 @@ export default {
           },
           {
             prompt:
-              "Written to the database at t = 0; change data capture delivers it to the store 1.5 s later; searched at t = 2",
+              "Written to the database at t = 0; change data capture delivers it to the store 1.7 s later; searched at t = 2",
             cells: {
               found: "Not found",
-              why: "It reaches the store at 1.5, and the next refresh is at 2.6. The pipeline's lag and the refresh add up.",
+              why: "It reaches the store at 1.7, and the next refresh is at 2.6.",
             },
-            calc: { why: "0 + 1.5" },
+            calc: { why: "0 + 1.7" },
           },
           {
             prompt: "The same document, searched at t = 3",
@@ -548,7 +563,7 @@ export default {
               "Indexed at t = 0 with a request that waits for the next refresh before it returns; searched just after the request returns",
             cells: {
               found: "Found",
-              why: "The request returns at t = 0.6, after the refresh. The writer pays the wait instead of the reader.",
+              why: "The request returns only after the refresh at 0.6, so the document is visible by then.",
             },
           },
           {
@@ -597,7 +612,7 @@ export default {
             prompt: "First page of a thread",
             cells: {
               design: "Query on the thread ID, ascending, with a limit of 25.",
-              why: "Reads 25 items from one partition. No Scan.",
+              why: "It reads just those 25 items, from one partition.",
             },
           },
           {
@@ -620,25 +635,26 @@ export default {
             cells: {
               design:
                 "A global secondary index with the member ID as partition key and the post ID as sort key. Query it for IDs after the first ID of 7 days ago.",
-              why: "The table's key cannot answer by member. The index is eventually consistent, which moderation can accept.",
+              why: "The table's own key cannot find posts by member, and the index can, in order of time.",
             },
           },
           {
-            prompt: "A live thread during a cup final, taking 4,000 posts a second",
+            prompt:
+              "A live thread during a cup final, taking 4,000 posts a second. In Why, add what your change costs each time a page is read.",
             cells: {
               design:
                 "Split the thread's key into at least 4 buckets, such as thread#0 to thread#3, chosen by a hash of the post ID, and read a page by querying every bucket and merging by post ID.",
-              why: "One key value takes about 1,000 writes a second. Reads now cost one Query per bucket.",
+              why: "One key value takes about 1,000 writes a second. Each page now costs one Query per bucket.",
             },
             calc: { design: ["4_000 / 1_000", "4_000 / 1_000 - 1"] },
           },
         ],
       },
       markingNotes: [
-        "A timestamp alone as the sort key is marked down unless the player handles two posts with the same timestamp.",
-        "A Scan with a filter for the moderation list fails the row: a filter is applied after the whole table is read.",
-        "A local secondary index on member is not accepted for the moderation list: it keeps the thread as partition key, so it cannot list one member across threads.",
-        "The bucket row needs the read cost named: splitting the key multiplies the Queries for every page.",
+        "A timestamp alone as the sort key lets two posts written in the same millisecond overwrite each other, unless something unique is added to it.",
+        "A Scan with a filter does not suit the moderation list, because the filter is applied after the whole table has been read.",
+        "A local secondary index does not suit it either: it keeps the thread as its partition key, so it cannot list one member's posts across threads.",
+        "More buckets than four are right too, and each one adds a Query to every page.",
       ],
     },
     {
@@ -664,7 +680,10 @@ export default {
         rows: [
           {
             prompt: "Every order of customer c7",
-            cells: { operation: "Query on the table", why: "One partition key, all sort keys." },
+            cells: {
+              operation: "Query on the table",
+              why: "The request names one partition key and wants all of it.",
+            },
           },
           {
             prompt: "Customer c7's orders placed in March 2026",
@@ -681,32 +700,36 @@ export default {
             prompt: "Order o81, with the customer unknown",
             cells: {
               operation: "Scan",
-              why: "No key starts with the order ID. If this is a real access pattern, add an index keyed on the order ID.",
+              why: "No key of the table or the index starts with the order ID.",
             },
           },
           {
             prompt: "Every order with status shipped, placed this week",
             cells: {
               operation: "Query on the index",
-              why: "The index's partition key is the status and its sort key the date. With few statuses, each is a hot key, so a busy shop would add a suffix.",
+              why: "The index's partition key is the status, and its sort key is the date.",
             },
           },
           {
             prompt: "Customer c7's orders over £100",
             cells: {
               operation: "Query on the table",
-              why: "The amount is not in a key, so a filter drops rows after they are read: the cost is every order of c7.",
+              why: "The customer is known but the amount is in no key, so the Query reads c7's orders and a filter drops the rest.",
             },
           },
           {
             prompt: "The total value of every order ever placed",
             cells: {
               operation: "Scan",
-              why: "Nothing in the keys groups all orders. A running total updated on each write is the usual fix.",
+              why: "It needs every order, and no single key groups them all.",
             },
           },
         ],
       },
+      markingNotes: [
+        "A reason is right when it compares what the request knows with the keys of the table and the index.",
+        "A request that needs a Scan and runs often is a sign to change the design: an index keyed on the order ID, or a running total updated on each write.",
+      ],
     },
     {
       id: "primary-limits",
@@ -734,14 +757,14 @@ export default {
               "A booking system: 40 writes and 900 reads a second, 80 GB, and money moves in transactions.",
             cells: {
               setup: "One primary",
-              why: "Far under every limit, and it needs transactions. Keep a standby for failover.",
+              why: "It is far under every limit.",
             },
           },
           {
             prompt: "A news site: 20 writes and 90,000 reads a second, 30 GB.",
             cells: {
               setup: "Primary and read replicas",
-              why: "Reads need 3 replicas at 30,000 each, or fewer behind a cache. A reader may see an article a moment after it is published.",
+              why: "The reads, which need 3 replicas at 30,000 each. The writes are light.",
             },
             calc: { why: "90_000 / 30_000" },
           },
@@ -749,15 +772,16 @@ export default {
             prompt: "A sensor platform: 2 million sensors each write every 10 s.",
             cells: {
               setup: "Spread across nodes",
-              why: "200,000 writes a second, 10 times one primary. Replicas copy every write, so they add nothing here.",
+              why: "200,000 writes a second, which is 10 times what one primary takes.",
             },
             calc: { why: ["2_000_000 / 10", "2_000_000 / 10 / 20_000"] },
           },
           {
-            prompt: "An audit log: 500 writes a second, 40 TB and growing.",
+            prompt:
+              "An audit log: 500 writes a second, 40 TB and growing, and every year of it must stay open to queries.",
             cells: {
               setup: "Spread across nodes",
-              why: "Storage runs out, not writes: 40 TB is 4 times what one machine holds. Moving old years to cheap storage is the other answer.",
+              why: "The storage: 40 TB is 4 times what one machine holds.",
             },
             calc: { why: "40 / 10" },
           },
@@ -766,7 +790,7 @@ export default {
               "A shop: 300 writes and 2,000 reads a second, but nightly reports run for an hour and slow checkout.",
             cells: {
               setup: "Primary and read replicas",
-              why: "The reports move to a replica, where a little lag does not matter, and checkout keeps the primary to itself.",
+              why: "The reports, which can run on a replica and leave the primary to checkout.",
             },
           },
         ],
@@ -794,10 +818,10 @@ export default {
         rows: [
           {
             prompt:
-              "The app writes the table, then the index. The index call times out after the table has committed.",
+              "The app writes the table, then the index. The index call times out after the table has committed, and nothing tries it again.",
             cells: {
               result: "Drifts",
-              sees: "Search shows the old product until something rewrites it, and nothing will.",
+              sees: "Search goes on showing the old product until someone edits it again.",
             },
           },
           {
@@ -813,7 +837,7 @@ export default {
               "Change data capture reads the table's write-ahead log into a queue, and the indexer is down for 10 minutes.",
             cells: {
               result: "Stays in step",
-              sees: "Search is 10 minutes stale, then catches up from the queue in order. Nothing is lost.",
+              sees: "Search results up to 10 minutes old, and then the current ones once the queue is worked off.",
             },
           },
           {
@@ -821,14 +845,14 @@ export default {
               "Change data capture, and a redelivered old update reaches the indexer after a newer one. The indexer passes the row's version and the store rejects older versions.",
             cells: {
               result: "Stays in step",
-              sees: "The older update is refused, so the newer price stays.",
+              sees: "The newest version of the product, because the older update is refused.",
             },
           },
           {
             prompt: "The same redelivery, with the indexer overwriting whatever arrives last.",
             cells: {
               result: "Drifts",
-              sees: "The old price comes back and stays until the product changes again.",
+              sees: "The old version of the product comes back, and stays until the product changes again.",
             },
           },
           {
@@ -836,7 +860,7 @@ export default {
               "Product descriptions are written only to the search index, never to the table. A mapping change then forces a rebuild of the index from the table.",
             cells: {
               result: "Drifts",
-              sees: "There is nothing to rebuild from: the index was the only copy. A search index must be fed from a source of truth.",
+              sees: "Products with no description, because the index held the only copy.",
             },
           },
         ],
@@ -866,7 +890,7 @@ export default {
             prompt: "Bookings and payments, where a booking and its payment must commit together.",
             cells: {
               store: "PostgreSQL",
-              why: "Transactions across rows and constraints, at a volume one primary handles.",
+              why: "A transaction can cover the booking and its payment, so both commit or neither does.",
             },
           },
           {
@@ -874,7 +898,7 @@ export default {
               "Hotel search: free text, filters on price and stars, results ranked by relevance.",
             cells: {
               store: "Elasticsearch",
-              why: "Full-text search and ranked results, fed from PostgreSQL, which stays the source of truth.",
+              why: "Free text, filters and ranking together are what a search store's inverted index is built for.",
             },
           },
           {
@@ -882,7 +906,7 @@ export default {
               "Login sessions read by session ID 40,000 times a second, with single-digit millisecond reads. The team wants no servers to run.",
             cells: {
               store: "DynamoDB",
-              why: "One key lookup per read, at any scale, fully managed. Redis would also fit if losing sessions on a failure is acceptable.",
+              why: "Each read is a lookup by one key, which stays fast at this rate, and the service is fully managed.",
             },
           },
           {
@@ -890,7 +914,7 @@ export default {
               "A clickstream of 250,000 events a second, written in two regions and read by user and day.",
             cells: {
               store: "Cassandra",
-              why: "Append-heavy writes spread over a ring, writable in both regions, keyed by user and day and clustered by time.",
+              why: "The writes spread over a ring, both regions can take them, and one user's day sits in one partition.",
             },
             accept: { store: ["DynamoDB"] },
           },
@@ -906,9 +930,9 @@ export default {
         ],
       },
       markingNotes: [
-        "DynamoDB is accepted for the clickstream with a key of user and day; the player should note the per-key write limit and the cost at this volume.",
-        "For the daily prices, PostgreSQL fails the row unless the player splits the writes across several primaries: one primary does not take 50,000 writes a second.",
-        "Elasticsearch as the only store of hotels fails the search row.",
+        "DynamoDB also suits the clickstream, keyed by user and day, and the daily prices, keyed by hotel and sorted by date.",
+        "One PostgreSQL primary does not take 50,000 writes a second, so it suits the daily prices only when they are split over several primaries.",
+        "The hotels still need a home outside the search store, such as PostgreSQL, from which the index is fed.",
       ],
     },
   ],
@@ -1068,26 +1092,26 @@ export default {
         id: "what-postgres-gives",
         subskill: "postgres-limits",
         question:
-          "What does one PostgreSQL primary give that a store partitioned by key usually does not?",
+          "A shop moves its data from one PostgreSQL primary to Cassandra, with customer ID as the partition key. What does it give up?",
         options: [
           {
             correct: true,
-            text: "Transactions and joins across any rows, and new queries without a new table design.",
+            text: "A new report written as one query that joins orders to products",
           },
           {
             correct: false,
-            text: "Write capacity that grows as read replicas are added.",
-            wrongIdea: "Replicas add write capacity.",
+            text: "Reads that go on working while one machine is being replaced",
+            wrongIdea: "A store spread over several nodes stops when one of them is away.",
           },
           {
             correct: false,
-            text: "Writes that spread across machines by themselves as the data grows.",
-            wrongIdea: "One primary scales its writes by itself.",
+            text: "Acknowledged writes that are still there after a server restarts",
+            wrongIdea: "Only a relational database keeps a log of its writes on disk.",
           },
           {
             correct: false,
-            text: "Writes in two regions at once with no conflicts.",
-            wrongIdea: "One primary can be in two places.",
+            text: "One customer's orders returned in the order they were placed",
+            wrongIdea: "A store partitioned by key cannot keep rows sorted.",
           },
         ],
       },
@@ -1095,27 +1119,23 @@ export default {
         id: "write-bound-primary",
         subskill: "postgres-limits",
         question:
-          "A primary spends its time on writes and can no longer keep up. Which step adds write capacity?",
+          "An orders primary is on the largest machine on offer, and inserts take nearly all of its CPU. Which step lets it take more of them?",
         options: [
           {
             correct: false,
-            text: "Add three read replicas.",
+            text: "Send every query to three new read replicas",
             wrongIdea: "Replicas add write capacity.",
           },
+          { correct: true, text: "Split the orders by customer over two primaries" },
           {
-            correct: true,
-            text: "Split the data by a key across several primaries, after trying a bigger machine.",
+            correct: false,
+            text: "Let the primary accept twice as many connections",
+            wrongIdea: "More connections mean more work done at once, however busy the CPU is.",
           },
           {
             correct: false,
-            text: "Switch replication to synchronous.",
-            wrongIdea:
-              "Waiting for more replicas adds write capacity, when it only makes each write slower.",
-          },
-          {
-            correct: false,
-            text: "Put a cache in front of the database.",
-            wrongIdea: "A cache absorbs writes.",
+            text: "Put a write-through cache in front of the primary",
+            wrongIdea: "A cache absorbs writes, even when it passes each one on.",
           },
         ],
       },
@@ -1123,26 +1143,27 @@ export default {
         id: "queries-after-table",
         subskill: "dynamo-keys",
         question:
-          "A team builds a DynamoDB table keyed by user ID, then learns that support must list tickets by status. What went wrong?",
+          "A DynamoDB table of support tickets has partition key `userId` and is sorted by creation time. Later, each agent needs the tickets assigned to them, newest first. Which change lets one Query return that list?",
         options: [
           {
             correct: false,
-            text: "Nothing: a table is designed first, and queries are added later at no cost.",
-            wrongIdea: "A DynamoDB table is designed before the queries are known.",
+            text: "A local secondary index keyed on `agentId`, sorted by creation time",
+            wrongIdea: "A local index can have a partition key of its own.",
+          },
+          {
+            correct: false,
+            text: "A filter on `agentId`, added to the Query that lists a user's tickets",
+            wrongIdea: "A filter can reach items outside the partition that is read.",
           },
           {
             correct: true,
-            text: "The keys were chosen before the access patterns. Add an index keyed on status, and list the patterns before the next table.",
+            text: "A global secondary index keyed on `agentId`, sorted by creation time",
           },
           {
             correct: false,
-            text: "Scan the table with a filter on status; filters make Scans cheap.",
-            wrongIdea: "A filter reduces what a Scan reads.",
-          },
-          {
-            correct: false,
-            text: "Copy the schema of the old relational database and add joins.",
-            wrongIdea: "A DynamoDB table is designed before the queries are known.",
+            text: "No new index: a Query that gives `agentId` where it gave `userId`",
+            wrongIdea:
+              "The queries can be worked out after the table, since any attribute can be looked up.",
           },
         ],
       },
@@ -1150,50 +1171,50 @@ export default {
         id: "query-shape",
         subskill: "dynamo-keys",
         question:
-          "A table of meter readings has partition key `meterId` and sort key `readAt`. Which request is a single Query?",
+          "A table of meter readings has partition key `meterId` and sort key `readAt`, such as `2026-05-01T06:00`. Which request can one Query answer while reading only the items it returns?",
         options: [
           {
             correct: false,
-            text: "Every reading from every meter in the last hour.",
-            wrongIdea: "A Query can span partition keys.",
-          },
-          { correct: true, text: "One meter's readings between two times." },
-          {
-            correct: false,
-            text: "Every meter whose last reading was above a threshold.",
-            wrongIdea: "A DynamoDB table is designed before the queries are known.",
+            text: "Every reading above 50 units from one meter",
+            wrongIdea: "A Query can select on any attribute without reading the rest.",
           },
           {
             correct: false,
-            text: "Readings with a given value, for any meter.",
+            text: "All readings from the last hour, for every meter",
             wrongIdea: "A Query can span partition keys.",
           },
+          {
+            correct: false,
+            text: "One meter's readings taken at 06:00 on any day",
+            wrongIdea: "A sort key can be matched on its end as well as its start.",
+          },
+          { correct: true, text: "The ten most recent readings from one meter" },
         ],
       },
       {
         id: "healthy-but-stale",
         subskill: "cassandra-quorum",
         question:
-          "Three replicas, every node healthy. A client writes at ONE and then reads at ONE. Can it read the old value?",
+          "A user changes their display name, and the next page still shows the old one. This happens about once in a thousand changes. The Cassandra table has three replicas, all healthy, and is written and read at ONE. What explains it?",
         options: [
           {
             correct: false,
-            text: "No. With every node healthy, any setting returns the latest value.",
+            text: "A replica was down for a moment, since healthy replicas always agree with each other.",
             wrongIdea: "Quorum settings do not matter while every node is healthy.",
+          },
+          {
+            correct: false,
+            text: "Two replicas still held the old name, and the read returns what most replicas hold.",
+            wrongIdea: "Cassandra returns the value that most replicas hold.",
           },
           {
             correct: true,
-            text: "Yes. The read can reach a replica the write has not reached yet.",
+            text: "The page was read from a replica that the change had not reached at that moment.",
           },
           {
             correct: false,
-            text: "No. The coordinator always reads the replica it wrote to.",
-            wrongIdea: "Reads and writes always meet on the same replica.",
-          },
-          {
-            correct: false,
-            text: "Only if a node crashes between the write and the read.",
-            wrongIdea: "Quorum settings do not matter while every node is healthy.",
+            text: "The new name was still in the memtable, and a read looks at the files on disk.",
+            wrongIdea: "A write can be read only after it has been flushed.",
           },
         ],
       },
@@ -1212,7 +1233,7 @@ export default {
           {
             correct: false,
             text: "W = 1, R = 1, as long as every node is up",
-            wrongIdea: "Quorum settings do not matter while every node is healthy.",
+            wrongIdea: "Healthy replicas all hold a write as soon as it is acknowledged.",
           },
           {
             correct: false,
@@ -1224,23 +1245,27 @@ export default {
       {
         id: "what-it-maps",
         subskill: "inverted-index",
-        question: "What does an inverted index map?",
+        question:
+          "A search store holds 70 million articles. Why does a search for one rare word come back so fast?",
         options: [
           {
             correct: false,
-            text: "Each document to the terms it contains.",
-            wrongIdea: "Confuses it with the forward index.",
-          },
-          { correct: true, text: "Each term to the documents that contain it." },
-          {
-            correct: false,
-            text: "Each document ID to the only stored copy of the document.",
-            wrongIdea: "A search index can be the source of truth.",
+            text: "The index lists the words of each article, so the store checks a short summary of each.",
+            wrongIdea: "An inverted index maps each document to its words.",
           },
           {
             correct: false,
-            text: "Each term to the next most likely term.",
-            wrongIdea: "Confuses search with prediction.",
+            text: "Each shard keeps its articles sorted by title, so the store can skip most of them.",
+            wrongIdea: "The speed of a word search comes from the order of the documents.",
+          },
+          {
+            correct: true,
+            text: "The index lists the articles that hold each word, so the store reads one short list.",
+          },
+          {
+            correct: false,
+            text: "The store keeps the results of past searches, so the answer is already in memory.",
+            wrongIdea: "Search is fast because of caching.",
           },
         ],
       },
@@ -1267,52 +1292,54 @@ export default {
       {
         id: "not-found-yet",
         subskill: "search-freshness",
-        question: "A product is indexed at t = 0, and a search at t = 0.2 s does not find it. Why?",
+        question:
+          "By default, a search store makes new documents searchable about once a second. Why not after every single write?",
         options: [
           {
             correct: false,
-            text: "It is a bug: a document is searchable the moment it is written.",
-            wrongIdea: "A new document is searchable the moment it is written.",
+            text: "Each refresh rebuilds all the postings lists, which takes most of a second.",
+            wrongIdea: "A new document means building the whole index again.",
+          },
+          {
+            correct: false,
+            text: "Each refresh locks the index, so searches would wait behind every write.",
+            wrongIdea: "Adding to the index blocks the searches that read it.",
+          },
+          {
+            correct: false,
+            text: "Each refresh reads the rows again from the database, which would be overloaded.",
+            wrongIdea: "The search store pulls its documents from the database when it refreshes.",
           },
           {
             correct: true,
-            text: "Searches see new documents only after the next refresh, about once a second by default.",
-          },
-          {
-            correct: false,
-            text: "The document was lost and must be sent again.",
-            wrongIdea: "Not visible means not stored.",
-          },
-          {
-            correct: false,
-            text: "The search hit a replica shard, and replicas are never searched.",
-            wrongIdea: "Replicas are not searched.",
+            text: "Each refresh writes a new segment, and thousands of tiny ones slow the store.",
           },
         ],
       },
       {
         id: "sync-method",
         subskill: "search-freshness",
-        question: "Which way of feeding a search index keeps it in step with the database?",
+        question:
+          "An app saves product changes to PostgreSQL and must get them into a search index. An app server can crash between any two of its calls. Which way still ends with the index matching the table?",
         options: [
           {
             correct: false,
-            text: "Write only to the index, and treat it as the record.",
-            wrongIdea: "A search index can be the source of truth.",
-          },
-          {
-            correct: false,
-            text: "Write to the database and then the index from the app, and expect both to succeed.",
-            wrongIdea: "Two writes from the app cannot fail apart.",
+            text: "Commit to the table, then call the index, and retry that call until it succeeds.",
+            wrongIdea: "A retry loop survives the crash of the server that runs it.",
           },
           {
             correct: true,
-            text: "Capture the database's changes into a queue and apply them in order, with versions, to the index.",
+            text: "Commit the change with an outbox row, and let a worker index from the outbox.",
           },
           {
             correct: false,
-            text: "Index synchronously, so the change is searchable before the user's request returns.",
-            wrongIdea: "A new document is searchable the moment it is written.",
+            text: "Call the table and the index at the same time, and report an error if either fails.",
+            wrongIdea: "An error message undoes the half that went through.",
+          },
+          {
+            correct: false,
+            text: "Call the index first, and commit to the table once the change can be searched.",
+            wrongIdea: "An index that is ahead of the table does no harm.",
           },
         ],
       },
@@ -1320,26 +1347,23 @@ export default {
         id: "store-for-text",
         subskill: "choose-store",
         question:
-          "An online bookshop needs search over titles and blurbs, ranked by relevance. Which design fits?",
+          "A bookshop keeps its orders and 30,000 titles in one PostgreSQL database. It wants to search titles and blurbs, best match first, at about five searches a second. One developer runs it all and wants no second store. Which design fits?",
         options: [
           {
             correct: false,
-            text: "Elasticsearch as the only store of books.",
+            text: "Everything in Elasticsearch, with the orders and payments moved there too",
             wrongIdea: "A search index can be the source of truth.",
           },
           {
-            correct: true,
-            text: "Books in PostgreSQL, fed into Elasticsearch for search.",
+            correct: false,
+            text: "PostgreSQL, with `LIKE '%word%'` on the titles and blurbs",
+            wrongIdea: "A pattern match can put the best match first.",
           },
+          { correct: true, text: "PostgreSQL, with its full-text index on the titles and blurbs" },
           {
             correct: false,
-            text: "PostgreSQL with `LIKE '%term%'` on the blurb.",
-            wrongIdea: "A pattern match ranks results.",
-          },
-          {
-            correct: false,
-            text: "DynamoDB with a Scan and a filter on the blurb.",
-            wrongIdea: "A filter reduces what a Scan reads.",
+            text: "PostgreSQL, with a B-tree index on the titles and blurbs",
+            wrongIdea: "A B-tree finds a word anywhere inside a long text.",
           },
         ],
       },
@@ -1347,26 +1371,26 @@ export default {
         id: "store-for-events",
         subskill: "choose-store",
         question:
-          "A delivery fleet writes 600,000 location pings a second in three regions, read back by vehicle and hour. Which store fits?",
+          "A delivery fleet sends 600,000 location pings a second, spread over three regions, and reads them back by vehicle and hour. Which store and layout fit?",
         options: [
           {
             correct: false,
-            text: "One PostgreSQL primary with an index on vehicle and time.",
-            wrongIdea: "One primary scales to any write rate.",
+            text: "PostgreSQL, with one primary in each region and an index on vehicle and time",
+            wrongIdea: "One primary scales to any write rate once it is close to its writers.",
           },
           {
             correct: true,
-            text: "Cassandra, keyed by vehicle and hour and clustered by time.",
+            text: "Cassandra, partitioned by vehicle and hour, with the pings clustered by time",
           },
           {
             correct: false,
-            text: "DynamoDB, creating the table now and working out the queries later.",
-            wrongIdea: "A DynamoDB table is designed before the queries are known.",
+            text: "Cassandra, partitioned by hour, with the pings clustered by vehicle and time",
+            wrongIdea: "A partition key that matches the time keeps writes spread over the ring.",
           },
           {
             correct: false,
-            text: "Elasticsearch as the store of record.",
-            wrongIdea: "A search index can be the source of truth.",
+            text: "Elasticsearch, with one document for each ping and filters on vehicle and hour",
+            wrongIdea: "A search index can take any write rate and be the only record.",
           },
         ],
       },
@@ -1396,7 +1420,7 @@ export default {
           {
             id: "hot-keys",
             label: "Hot partitions",
-            asks: "Which key can get too busy or too big, and how you split it.",
+            asks: "Which key can get too busy or too big, and how you would split it.",
             subskills: ["dynamo-keys", "cassandra-quorum"],
           },
           {
@@ -1425,7 +1449,7 @@ export default {
           {
             id: "failures",
             label: "Failures",
-            asks: "What happens when a replica is down, and when a write fails part-way.",
+            asks: "What happens to writes and reads with one replica down and with two down, and what a write that fails part of the way leaves behind.",
             subskills: ["cassandra-quorum"],
           },
         ],
@@ -1448,13 +1472,13 @@ export default {
           {
             id: "query",
             label: "Query",
-            asks: "The lists read, how they are combined, and the result.",
+            asks: "The lists read, and the result when every word is required and when any word will do.",
             subskills: ["inverted-index"],
           },
           {
             id: "ranking",
             label: "Ranking",
-            asks: "The order of the results, and why.",
+            asks: "The order of the results when any word will do, and why.",
             subskills: ["inverted-index"],
           },
         ],
@@ -1501,11 +1525,12 @@ export default {
         form: "data-model",
         prompt: "Model chat messages in DynamoDB and in Cassandra, with keys.",
         judgeLooksFor: [
-          "Access patterns listed first: recent messages of a conversation, paging back, and any per-user listing.",
-          "DynamoDB: conversation ID as partition key and a unique, time-sortable message ID as sort key, with a secondary index for any per-user pattern.",
-          "Cassandra: conversation ID, perhaps with a time bucket, as partition key and the message ID as a clustering column in descending order.",
-          "A bucket added to the key for very busy or very old conversations, so a partition stays bounded.",
-          "A consistency level stated for Cassandra, such as LOCAL_QUORUM for writes and reads.",
+          "The reads and writes with rough rates, such as sending a message, reading the newest messages of a conversation and paging back.",
+          "DynamoDB: conversation ID as partition key and a unique, time-sortable message ID as sort key, with a Query for each read, and a secondary index for any pattern those keys cannot answer.",
+          "Cassandra: conversation ID, with or without a time bucket, as partition key and the message ID or time as a clustering column.",
+          "A consistency level for Cassandra's writes and reads, such as LOCAL_QUORUM for both.",
+          "A conversation that can grow too busy or too big, and its key split, such as with a bucket for the day.",
+          "One of the two chosen, with a reason such as who runs it, the cost or the write rate.",
         ],
       },
       {
@@ -1517,7 +1542,7 @@ export default {
           "Yes: 2 + 2 = 4 is more than 3, so any two replicas read include one of the two that acknowledged.",
           "The coordinator returns the value with the newest timestamp among those it read.",
           "One replica down still allows both, and two down makes both fail.",
-          "A failed write is not rolled back, and last-write-wins depends on clocks.",
+          "A write that fails part of the way is not rolled back, so a later read may return it.",
         ],
       },
       {
@@ -1529,7 +1554,7 @@ export default {
           "Terms after lower-casing and splitting: fresh, mint, tea, chocolate, chip, green, ice, cream.",
           "Postings: mint is 1 and 2, tea is 1 and 3, and every other term has one document.",
           "Every word required gives document 1; any word gives 1, 2 and 3, with 1 first because it matches both.",
-          "A note that only two postings lists are read.",
+          "The query reads two lists, the one for mint and the one for tea.",
         ],
       },
       {
@@ -1537,10 +1562,10 @@ export default {
         form: "index-sync",
         prompt: "Keep a product search index in step with the product table.",
         judgeLooksFor: [
-          "The product table is the source of truth, and the index can be rebuilt from it.",
+          "The product table is the source of truth, with a reason such as its transactions, or that the index can be rebuilt from it and not the other way round.",
           "Change data capture or a transactional outbox, not dual writes from the app.",
           "Upserts by product ID with the row version, so redelivered or out-of-order changes cannot regress the index.",
-          "Freshness stated: pipeline lag plus the refresh interval.",
+          "How long a change takes to be searchable, which is the pipeline's lag plus the refresh interval, and what the user sees until then, such as the old price in the results.",
           "A rebuild into a new index followed by an alias switch.",
         ],
       },

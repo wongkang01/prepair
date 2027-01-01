@@ -5,6 +5,7 @@
 // rows with the ref the drill engine knows them by, and the engine serves their public views.
 // Visualisations the page cannot draw yet are left out.
 import { z } from "zod";
+import { MAX_PLAYER_ANSWERS } from "../ai-host/config";
 import type { Subconcept, ViewState } from "../content/schema";
 import { subconceptContent } from "../shared/content";
 import type { IpcHandlers } from "../shared/ipc";
@@ -197,8 +198,8 @@ function reading(s: Subconcept): Extract<ItemContent, { kind: "reading" }> | nul
 function practice(s: Subconcept, readFirst: (subskills: string[]) => string[]): PageSection {
   if (s.track === "system-design") {
     const { multipleChoice, structured, design } = s.questions;
-    // A question's title is its prompt. Questions come after the recall match, closed book
-    // practice, so they point to no lessons.
+    // A question's title is its prompt, up to any code it shows. Questions come after the recall
+    // match, closed book practice, so they point to no lessons. Sections may share an id.
     const question = (
       section: "multipleChoice" | "structured" | "design",
       id: string,
@@ -206,9 +207,9 @@ function practice(s: Subconcept, readFirst: (subskills: string[]) => string[]): 
       label: string,
     ): ItemContent => ({
       kind: "question",
-      key: `practice/${id}`,
+      key: `practice/${section}/${id}`,
       ref: { section, id },
-      title,
+      title: title.split("```")[0]?.trim() ?? title,
       label,
       meta: "",
       readFirst: [],
@@ -293,7 +294,7 @@ function sections(s: Subconcept): PageSection[] {
         {
           kind: "match",
           key: "recall/match",
-          title: "Closed book, 3 to 5 questions with the examiner",
+          title: `Closed book, up to ${MAX_PLAYER_ANSWERS} questions with the examiner`,
           label: "match",
           meta: "",
         },

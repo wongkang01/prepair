@@ -260,10 +260,10 @@ export default {
     {
       id: "size-re-read",
       type: "predict",
-      title: "Re-reading the queue length",
+      title: "level_sums on seven nodes",
       subskills: ["level-size"],
       prompt: [
-        "`level_sums` is meant to return the sum of each level. Its inner loop checks `len(queue)` again before every removal.",
+        "`level_sums` is meant to return the sum of each level, top level first.",
         "The tree is 1 at the root, 2 and 3 below it, and 4, 5, 6 and 7 as leaves, left to right. Give the output without running the code.",
       ],
       program: withNode(py`
@@ -290,25 +290,27 @@ export default {
       `),
       expected: { kind: "prints", stdout: "[10, 11, 7]\n" },
       explanation: [
-        "Every removal lowers `len(queue)` by one and every child added raises it, so the condition keeps moving. The first round removes 1, 2, 3 and 4 before `count` catches up with the shrinking queue, giving 10.",
-        "The second round starts with 5, 6 and 7 waiting, removes 5 and 6, and stops when `count` reaches 2 with one node left: 11. The last round takes 7. The true sums are 1, 5 and 22.",
+        "The inner loop reads `len(queue)` again before every removal. Every removal lowers it by one and every child added raises it, so the condition keeps moving. The first round removes 1, 2, 3 and 4 before `count` catches up with the shrinking queue, giving 10.",
+        "The second round starts with 5, 6 and 7 waiting, removes 5 and 6, and stops when `count` reaches 2 with one node left: 11. The last round takes 7. The true sums are 1, 5 and 22, which the function gives when the length is read once, before the inner loop.",
+        "On a chain each round removes one node and adds at most one, so the loop stops in time and the sums are right. A test on a chain would not find this bug.",
       ],
       followUps: [
         {
-          question: "Change line 15 so that each round reads the length once, before it starts.",
-          line: 15,
-          replacement: "for _ in range(len(queue)):",
-          expected: { kind: "prints", stdout: "[1, 5, 22]\n" },
+          question:
+            "The last line now builds a chain instead: 1, its left child 2, and 2's left child 3. What is printed now?",
+          line: 26,
+          replacement: "print(level_sums(Node(1, Node(2, Node(3)))))",
+          expected: { kind: "prints", stdout: "[1, 2, 3]\n" },
         },
       ],
     },
     {
       id: "pop-not-popleft",
       type: "predict",
-      title: "Taking from the wrong end",
+      title: "visit on six letters",
       subskills: ["queue-order"],
       prompt: [
-        "`visit` is meant to list the tree level by level, but it takes nodes with `pop`, from the back of the deque.",
+        "`visit` is meant to list the tree level by level, each level left to right. `appendleft` adds an item at the front of a deque.",
         "Give the output without running the code.",
       ],
       program: withNode(py`
@@ -318,26 +320,26 @@ export default {
             out = []
             queue = deque([root])
             while queue:
-                node = queue.pop()
+                node = queue.popleft()
                 out.append(node.val)
                 if node.left:
-                    queue.append(node.left)
+                    queue.appendleft(node.left)
                 if node.right:
-                    queue.append(node.right)
+                    queue.appendleft(node.right)
             return out
 
         print(visit(Node("a", Node("b", Node("d"), Node("e")), Node("c", None, Node("f")))))
       `),
       expected: { kind: "prints", stdout: "['a', 'c', 'f', 'b', 'e', 'd']\n" },
       explanation: [
-        "Taking from the same end you add to makes the deque a stack. After a, the newest node is c, so c comes next, then its child f, before b is ever reached.",
+        "Nodes join at the front and leave from the front. Taking from the end you add to makes the deque a stack. After a, the newest node is c, so c comes next, then its child f, before b is ever reached.",
         "The result is a depth-first order that visits the right side first, not a level order.",
       ],
       followUps: [
         {
-          question: "Change line 13 so that the program lists the levels in order.",
+          question: "Change one line, and add none, so that the program lists the levels in order.",
           line: 13,
-          replacement: "node = queue.popleft()",
+          replacement: "node = queue.pop()",
           expected: { kind: "prints", stdout: "['a', 'b', 'c', 'd', 'e', 'f']\n" },
         },
       ],
@@ -551,7 +553,8 @@ export default {
           },
         },
         {
-          question: "Which even value would a preorder DFS meet first, and at what depth?",
+          question:
+            "Which even value would a preorder DFS meet first, at what depth, and why that one?",
           answer:
             "4, at depth 3: preorder goes down the left side through 3 and 9 before it ever looks at 5's side.",
           check: { kind: "judged" },
@@ -766,6 +769,7 @@ export default {
         },
         {
           question: "How many `height` frames are active at the deepest point of the run?",
+          format: "Count, a whole number",
           answer: "16: one per node of the chain and one for the empty child below the last.",
           check: {
             kind: "value",
@@ -778,7 +782,7 @@ export default {
           question:
             "For a perfect tree of n nodes and for a chain of n nodes, give the queue's peak and the stack's depth in Big-O.",
           answer:
-            "Perfect tree: the queue peaks at the bottom level, about n / 2 nodes, O(w) = O(n), while the stack is O(h) = O(log n). Chain: the queue holds one node, O(1), while the stack is O(n). Neither wins on every shape.",
+            "Perfect tree: the queue peaks at O(n), because the bottom level is about half the nodes, and the stack is O(log n). Chain: the queue holds one node, O(1), and the stack is O(n).",
           check: { kind: "judged" },
         },
       ],

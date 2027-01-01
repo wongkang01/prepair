@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Rubric, Subconcept } from "../content/schema";
-import { CLAUDE_MODEL } from "./config";
+import { CLAUDE_MODEL, FULL_LEVEL } from "./config";
 import { claudeEnv, sessionCwd } from "./env";
 import {
   AnswerVerdictSchema,
@@ -14,8 +14,7 @@ import { JUDGE_SYSTEM_PROMPT, judgePrompt } from "./prompts";
 import type { ReadyClaude, TranscriptTurn } from "./types";
 
 const ScoredSchema = z.strictObject({
-  assessed: z.boolean(),
-  score: z.number().int().min(0).max(5),
+  score: z.number().int().min(0).max(FULL_LEVEL),
   evidence: z.string(),
 });
 

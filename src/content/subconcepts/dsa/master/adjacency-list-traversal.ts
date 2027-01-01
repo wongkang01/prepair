@@ -113,9 +113,9 @@ export default {
         title: "Components and cycles",
         statement: "Count connected components, and detect a cycle in an undirected graph.",
         opening:
-          '"Seven depots, Ely, Ripon, Wells, Truro, Derby, Perth and Bath, are joined by the two-way roads Ely-Ripon, Ripon-Wells, Wells-Ely, Truro-Derby and Derby-Perth. Count the separate groups, then tell me whether the network has a cycle."',
+          '"Seven depots, Ely, Ripon, Wells, Truro, Derby, Perth and Bath, are joined by the two-way roads Ely-Ripon, Ripon-Wells, Wells-Ely, Truro-Derby and Derby-Perth. How many separate groups are there, and how would the code that counts them also notice a cycle?"',
         level4:
-          '"I build the adjacency list with an entry for all seven depots, then loop over every depot, and each time I meet one that is not visited I start a traversal from it and add one to the count. That gives three groups: Ely, Ripon and Wells; Truro, Derby and Perth; and Bath on its own, which a loop over the roads alone would miss. The whole loop is O(V + E) because each depot is visited once. For a cycle I run depth-first search and pass down the depot I came from. From Ely to Ripon to Wells, Wells sees Ely, which is visited and is not its parent, so Ely, Ripon and Wells form a cycle. I have to skip the parent, because every two-way road also points back. With union-find, the road Wells-Ely finds both ends already share a root. A quick count agrees: a graph with no cycle and 3 groups over 7 nodes has exactly 4 edges, and this one has 5."',
+          '"I build the adjacency list with an entry for all seven depots, then loop over every depot, and each time I meet one that is not visited I start a traversal from it and add one to the count. That gives three groups: Ely, Ripon and Wells; Truro, Derby and Perth; and Bath on its own, which a loop over the roads alone would miss. The whole loop is O(V + E) because each depot is visited once. To notice a cycle, the same search passes down the depot it came from. From Ely to Ripon to Wells, Wells sees Ely, which is visited and is not its parent, so Ely, Ripon and Wells form a cycle. I have to skip the parent, because every two-way road also points back. With union-find, the road Wells-Ely finds both ends already share a root. A quick count agrees: a graph with no cycle and 3 groups over 7 nodes has exactly 4 edges, and this one has 5."',
         belowLevel4:
           "The player loops only over nodes that appear in edges, or treats the edge back to the parent as a cycle.",
       },
@@ -137,7 +137,7 @@ export default {
         statement:
           "Implement union-find with path compression, and choose it when edges arrive over time and only connectivity matters.",
         opening:
-          '"Roads between villages open one at a time. After each one, say how many villages can now reach the capital."',
+          '"Roads between villages open one at a time, and after each one you must say how many villages can now reach the capital. What do you keep, and what do you do when a road opens?"',
         level4:
           '"Union-find, with a size kept at each root. Each village has a parent pointer and a root is its own parent. `find` follows the pointers to the root, then points every node on the way straight at the root, which is path compression. For a new road I find both roots. If they are equal, the road joins villages that were already connected and nothing changes. Otherwise I hang the smaller group\'s root under the larger one and add the sizes, and the answer is the size at the root of the capital. With compression, and union by size added, each operation is close to constant on average. Searching the graph again after every road would cost O(V + E) each time. Union-find cannot give a path or remove a road, so it only fits when connectivity is all that is asked."',
         belowLevel4:
@@ -226,6 +226,7 @@ export default {
         },
         {
           question: "Which nodes are given a distance on line 21, in order?",
+          format: "Nodes, separated by commas",
           answer:
             "`b`, `c`, `d` and `e`. When `c` reaches `d`, `d` already has a distance from `b`.",
           check: {
@@ -251,7 +252,7 @@ export default {
     {
       id: "cables-union-find",
       type: "trace",
-      title: "Union-find over five cables",
+      title: "Five cables between five machines",
       subskills: ["union-find", "components-and-cycles"],
       prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:algorithm",
@@ -327,7 +328,7 @@ export default {
         },
         {
           question:
-            "At the end, 0 points at 3 and not at the root 4. Is the structure broken? Why not?",
+            "At the end, `parent[0]` is not the root of 0's group. Is the structure broken? Explain.",
           answer:
             "No. `find(parent, 0)` still reaches 4 through 3. Compression only happens during a `find`, and no `find` on 0 ran after 3 was hung under 4.",
           check: { kind: "judged" },
@@ -393,12 +394,12 @@ export default {
           },
         },
         {
-          question: "What are `dist[10]` and `parent[10]`?",
-          answer: "3 and 9: 10 was discovered from 9.",
+          question: "What is `parent[10]` when line 17 runs?",
+          answer: "9: 10 was discovered from 9.",
           check: {
             kind: "value",
-            expr: "(dist[10], parent[10])",
-            expected: "(3, 9)",
+            expr: "parent[10]",
+            expected: "9",
             at: { line: 17 },
           },
         },
@@ -411,7 +412,7 @@ export default {
           question:
             "Why is the first time 10 comes off the queue guaranteed to be the fewest presses?",
           answer:
-            "The queue holds states in order of distance, so every state at distance 2 leaves before any at distance 3. A shorter route to 10 would have put it in the queue earlier.",
+            "The queue holds states in order of distance, so every nearer state leaves before any further one. A shorter route to 10 would have put it in the queue earlier.",
           check: { kind: "judged" },
         },
         {
@@ -425,9 +426,12 @@ export default {
     {
       id: "no-visited-check",
       type: "predict",
-      title: "A visited set that is never read",
+      title: "A walk over three nodes",
       subskills: ["visited-set"],
-      prompt: ["Give the output without running the code."],
+      prompt: [
+        "`visit` should add every node it can reach to `seen`.",
+        "Give the output without running the code.",
+      ],
       program: py`
         graph = {"a": ["b"], "b": ["c"], "c": ["a"]}
         seen = set()
@@ -460,9 +464,12 @@ export default {
     {
       id: "isolated-nodes",
       type: "predict",
-      title: "Counting groups from the edge list",
+      title: "Groups among six nodes",
       subskills: ["components-and-cycles", "adjacency"],
-      prompt: ["Give the output without running the code."],
+      prompt: [
+        "`count_groups(n, pairs)` should return how many separate groups the nodes 0 to n - 1 form when each pair joins two of them.",
+        "Give the output without running the code.",
+      ],
       program: py`
         from collections import defaultdict
 
@@ -497,7 +504,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change one line so that the program counts all three groups.",
+          question: "Change one line so that the count is right.",
           line: 11,
           replacement: "for node in range(n):",
           expected: { kind: "prints", stdout: "3\n" },
@@ -507,9 +514,12 @@ export default {
     {
       id: "parent-edge",
       type: "predict",
-      title: "Cycle check that skips the wrong node",
+      title: "Cycle check on two small graphs",
       subskills: ["components-and-cycles"],
-      prompt: ["Give the output without running the code."],
+      prompt: [
+        "`has_cycle(adj)` should say whether an undirected graph holds a cycle.",
+        "Give the output without running the code.",
+      ],
       program: py`
         def has_cycle(adj):
             seen = set()
@@ -811,9 +821,14 @@ export default {
         },
         {
           question:
-            "Turn the two counts into bounds for V nodes and E edges. When would the matrix not cost more?",
+            "For V nodes and E edges, give the time of each search in Big-O, and say where each bound comes from.",
           answer:
-            "The list version is O(V + E): every node leaves the queue once and every list is read once, 2E entries for an undirected graph. The matrix version is O(V squared), because each node reads a row of V cells. They match only when the graph is dense, with E close to V squared.",
+            "The list version is O(V + E): every node leaves the queue once and every list is read once, 2E entries for an undirected graph. The matrix version is O(V squared), because each node reads a row of V cells.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "For what kind of graph do the two searches cost about the same?",
+          answer: "A dense one, where most pairs of nodes are joined, so E is close to V squared.",
           check: { kind: "judged" },
         },
       ],

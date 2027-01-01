@@ -212,8 +212,7 @@ export default {
         },
         {
           question: "For the last parcel, 8, say in words the question line 6 asks.",
-          answer:
-            "Has a parcel weighing 7 already gone by, and if so, where was the most recent one?",
+          answer: "Has a parcel weighing 7 already gone by, and if so, at which index?",
           check: { kind: "judged" },
         },
       ],
@@ -225,7 +224,7 @@ export default {
       subskills: ["partner-question"],
       prompt: [
         "Both functions count the index pairs `i < j` whose two values add up to `total`.",
-        "`pairs_lookup` keeps a count dictionary, as in DSA-G2.2, and asks how many earlier values are the partner of the current one.",
+        "`pairs_lookup` keeps a dictionary of how often each value has gone by, and asks how many earlier values are the partner of the current one.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:single-function",
@@ -276,9 +275,15 @@ export default {
           },
         },
         {
-          question: "For n values, give the cost of each function in Big-O, time and extra space.",
+          question: "For n values, give the average time of each function in Big-O.",
           answer:
-            "`pairs_brute` makes n(n - 1) / 2 comparisons, O(n squared) time and O(1) extra space. `pairs_lookup` does one lookup and one store per value, O(n) time on average and O(n) extra space.",
+            "`pairs_brute` makes n(n - 1) / 2 comparisons, so O(n squared). `pairs_lookup` does one lookup and one store per value, so O(n).",
+          check: { kind: "judged" },
+        },
+        {
+          question: "For n values, give the extra space of each function in Big-O.",
+          answer:
+            "`pairs_brute` needs O(1), for its two indices and a counter. `pairs_lookup` needs O(n), because the dictionary may hold every value.",
           check: { kind: "judged" },
         },
       ],
@@ -286,10 +291,10 @@ export default {
     {
       id: "store-first",
       type: "predict",
-      title: "partners with the store first",
+      title: "partners on two short lists",
       subskills: ["no-self-pair"],
       prompt: [
-        "This is `partners` with the two steps inside the loop the other way round.",
+        "For each parcel, `partners` looks for the index of another parcel that brings the two weights to `total`, or gives -1. `where.get(k, -1)` gives the value stored for `k`, or -1 when `k` is not a key.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -495,7 +500,8 @@ export default {
           check: { kind: "stdout", expected: "3\n" },
         },
         {
-          question: "Which return statement ends the call, line 6 or line 8?",
+          question: "On which line does the call return? Give the line number.",
+          format: "Line number",
           answer: "Line 8: cy is new to `room_of`, but room 14 already belongs to ben.",
           check: {
             kind: "value",
@@ -516,14 +522,14 @@ export default {
     {
       id: "one-way-only",
       type: "predict",
-      title: "Trains and platforms, one dictionary",
+      title: "Trains and platforms",
       subskills: ["two-way-mapping"],
       prompt: [
-        "Each train should use one platform, and each platform one train. `one_way_ok` is meant to say whether a log keeps both rules.",
+        "Each train should use one platform, and each platform one train. `log_ok` checks a log of `(train, platform)` pairs.",
         "Give the output without running the code.",
       ],
       program: py`
-        def one_way_ok(log):
+        def log_ok(log):
             platform_of = {}
             for train, platform in log:
                 if train in platform_of and platform_of[train] != platform:
@@ -531,9 +537,9 @@ export default {
                 platform_of[train] = platform
             return True
 
-        print(one_way_ok([("t1", 3), ("t2", 3)]))
-        print(one_way_ok([("t1", 3), ("t1", 5)]))
-        print(one_way_ok([("t1", 3), ("t2", 5), ("t1", 3)]))
+        print(log_ok([("t1", 3), ("t2", 3)]))
+        print(log_ok([("t1", 3), ("t1", 5)]))
+        print(log_ok([("t1", 3), ("t2", 5), ("t1", 3)]))
       `,
       expected: { kind: "prints", stdout: "True\nFalse\nTrue\n" },
       explanation: [
@@ -644,7 +650,7 @@ export default {
       title: "pair_values on a sorted copy",
       subskills: ["versus-two-pointers"],
       prompt: [
-        "`pair_values` finds two prices that add up to `total` by sorting a copy and walking one index in from each end of it, the method of DSA-G3.1. `sorted` returns a new list and leaves `nums` as it was.",
+        "`pair_values` finds two prices that add up to `total` by sorting a copy and walking one index in from each end of it. `sorted` returns a new list and leaves `nums` as it was.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:single-function",
@@ -695,9 +701,16 @@ export default {
         },
         {
           question:
-            "Give the time and extra space of this version and of a value-to-index dictionary. Which one can return the original positions?",
+            "For n prices, give the time and the extra space of `pair_values` in Big-O, and say what each one comes from.",
           answer:
-            "This version is O(n log n) time for the sort, and O(n) extra space for the copy; the walk itself needs only two indices. The dictionary is O(n) time on average and O(n) space. Only the dictionary keeps the original positions; sorting moves the values.",
+            "O(n log n) time, from the sort; the walk after it is only O(n). O(n) extra space, from the sorted copy; the walk needs only two indices.",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "Another version makes one pass over `prices` with a dictionary from value to index. Which of the two can return positions in `prices` directly, and why?",
+          answer:
+            "The dictionary version. It stores the position of each price it has passed. Sorting moves the values, so `lo` and `hi` are positions in the copy and say nothing about `prices`.",
           check: { kind: "judged" },
         },
       ],

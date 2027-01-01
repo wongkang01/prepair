@@ -344,6 +344,8 @@ export interface GameResult {
   parts: {
     category: GamePartCategory;
     title: string;
+    /** The subconcept the part came from, shown once the game is over. */
+    topic: string | null;
     credit: number | null;
     feedback: string | null;
   }[];

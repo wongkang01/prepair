@@ -72,9 +72,9 @@ export default {
         statement:
           "Read, add, update and delete dictionary entries, and use `get` to avoid `KeyError`.",
         opening:
-          '"`fees = {"gym": 35, "pool": 16}`. Say what each line does, run in this order: `fees["sauna"]`, `fees.get("sauna", 0)`, `fees["pool"] = 18`, `del fees["gym"]`, and `del fees["gym"]` once more."',
+          '"`fees = {"gym": 35, "pool": 16}`. Say what each line does, run in this order: `fees.get("sauna", 0)`, `fees["pool"] = 18`, `del fees["gym"]`, and last `fees["sauna"]`."',
         level4:
-          '"`fees["sauna"]` raises KeyError, because square brackets demand the key. `fees.get("sauna", 0)` gives 0 and adds nothing, so `fees` still has two entries. `fees["pool"] = 18` finds the key and replaces 16 with 18; the same line with a new key would add an entry. `del fees["gym"]` removes that entry, and the second `del` raises KeyError, because the key is gone. So I use `[]` when a missing key is a bug I want to hear about, and `get` with a default when missing is normal. Each of these finds its key directly, without looking through the other entries, however many there are."',
+          '"`fees.get("sauna", 0)` gives 0 and adds nothing, so `fees` still has two entries. `fees["pool"] = 18` finds the key and replaces 16 with 18; the same line with a new key would add an entry. `del fees["gym"]` removes that entry, and running it again would raise KeyError, because the key is gone. `fees["sauna"]` raises KeyError, because square brackets demand the key. So I use `[]` when a missing key is a bug I want to hear about, and `get` with a default when missing is normal."',
         belowLevel4:
           "The player thinks `get` adds the key, or that `d[k] = v` fails when `k` is new.",
         followUps: [
@@ -154,20 +154,29 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `totals` after each turn?",
-          answer:
-            "`{'tea': 2}`, then `{'tea': 2, 'bun': 1}`, `{'tea': 5, 'bun': 1}`, `{'tea': 5, 'bun': 1, 'jam': 4}` and `{'tea': 5, 'bun': 3, 'jam': 4}`.",
+          question: "What is `totals` after the second turn of the loop?",
+          answer: "`{'tea': 2, 'bun': 1}`: each of the first two turns adds a key.",
           check: {
             kind: "value",
             expr: "totals",
-            expected:
-              "[{'tea': 2}, {'tea': 2, 'bun': 1}, {'tea': 5, 'bun': 1}, {'tea': 5, 'bun': 1, 'jam': 4}, {'tea': 5, 'bun': 3, 'jam': 4}]",
-            at: { line: 3, when: "loop_index(3) >= 1", hit: "all" },
+            expected: "{'tea': 2, 'bun': 1}",
+            at: { line: 3, when: "loop_index(3) == 2" },
+          },
+        },
+        {
+          question: "What is `totals` after the third turn?",
+          answer: "`{'tea': 5, 'bun': 1}`: 3 is added to the 2 already stored under tea.",
+          check: {
+            kind: "value",
+            expr: "totals",
+            expected: "{'tea': 5, 'bun': 1}",
+            at: { line: 3, when: "loop_index(3) == 3" },
           },
         },
         {
           question: "On each turn, before line 4 runs, is `item` already a key?",
           answer: "No, no, yes, no, yes. Turns 1, 2 and 4 add a key; turns 3 and 5 update one.",
+          format: "Yes or no for each turn, in order",
           check: {
             kind: "value",
             expr: "item in totals",
@@ -192,9 +201,10 @@ export default {
           check: { kind: "stdout", expected: "{'tea': 5, 'bun': 3, 'jam': 4}\n3 5\n" },
         },
         {
-          question: "If line 4 were `totals[item] = totals[item] + qty`, what would happen?",
+          question:
+            "If line 4 were `totals[item] = totals[item] + qty`, what would happen, and on which turn?",
           answer:
-            '`KeyError` on the first turn: `totals["tea"]` is read before any tea has been stored.',
+            '`KeyError`, on the first turn: `totals["tea"]` is read before any tea has been stored.',
           check: { kind: "judged" },
         },
       ],
@@ -235,9 +245,7 @@ export default {
       type: "predict",
       title: "get, del and in on stock",
       subskills: ["dict-entries", "iterate"],
-      prompt: [
-        "Give the output without running the code. If it raises, say which exception and what was printed first.",
-      ],
+      prompt: ["Give the output without running the code."],
       program: py`
         stock = {"apple": 5, "pear": 0}
         print(stock.get("plum"))
@@ -373,9 +381,10 @@ export default {
           check: { kind: "stdout", expected: "3 3 {'ana': 0, 'raj': 1, 'lee': 3}\n" },
         },
         {
-          question: "Which question does `seen` answer, and which does `first_slot` answer?",
+          question:
+            "For one name, what can you find out from `seen`, and what can you find out from `first_slot`?",
           answer:
-            "`seen` answers whether a name has come before: yes or no. `first_slot` answers what goes with a name: the slot of its first visit.",
+            "From `seen`, whether the name has come before: yes or no. From `first_slot`, what goes with the name: the slot of its first visit.",
           check: { kind: "judged" },
         },
         {
@@ -389,31 +398,35 @@ export default {
     {
       id: "list-as-key",
       type: "predict",
-      title: "Squares on a map",
+      title: "Shifts on a rota",
       subskills: ["immutable-keys"],
-      prompt: [
-        "Give the output without running the code. If it raises, say which exception and what was printed first.",
-      ],
+      prompt: ["Give the output without running the code."],
       program: py`
-        spots = {}
-        spots[(2, 3)] = "tree"
-        spots[(0, 1)] = "rock"
-        print(spots[(2, 3)], len(spots))
-        where = [0, 1]
-        print(spots[tuple(where)])
-        print(spots[where])
+        shifts = {}
+        shifts["Mon"] = ["Ana", "Bo"]
+        shifts["Mon"].append("Cy")
+        print(len(shifts), shifts["Mon"])
+        shifts[("Tue", 2)] = ["Di"]
+        print(("Tue", 2) in shifts)
+        shifts[("Wed", [1, 2])] = ["Ed"]
+        print(len(shifts))
       `,
-      expected: { kind: "raises", exception: "TypeError", stdout: "tree 2\nrock\n" },
+      expected: {
+        kind: "raises",
+        exception: "TypeError",
+        stdout: "1 ['Ana', 'Bo', 'Cy']\nTrue\n",
+      },
       explanation: [
-        "A tuple of numbers is a valid key, and `tuple(where)` makes one with the same value as the stored key.",
-        "A list cannot be hashed, so using it as a key raises `TypeError` even for a lookup.",
+        "The rule is about keys, not values: a value can be a list, and appending to it changes nothing about where the entry is filed.",
+        "A tuple of a string and a number cannot change, so it is a valid key, and an equal tuple finds it.",
+        "The tuple on line 7 holds a list. The list could still change, so the tuple cannot be a key, and the line raises `TypeError`.",
       ],
       followUps: [
         {
-          question: "Line 5 becomes `where = (0, 1)`. What is printed now?",
-          line: 5,
-          replacement: "where = (0, 1)",
-          expected: { kind: "prints", stdout: "tree 2\nrock\nrock\n" },
+          question: 'Line 7 becomes `shifts[("Wed", (1, 2))] = ["Ed"]`. What is printed now?',
+          line: 7,
+          replacement: 'shifts[("Wed", (1, 2))] = ["Ed"]',
+          expected: { kind: "prints", stdout: "1 ['Ana', 'Bo', 'Cy']\nTrue\n3\n" },
         },
       ],
     },
@@ -455,15 +468,16 @@ export default {
           check: { kind: "stdout", expected: "2 True True\n" },
         },
         {
-          question: "What would line 3 do if it were `visited.add(path)`?",
-          answer: "Raise `TypeError`: a list cannot be a set element.",
+          question: "If line 4 were deleted, what would line 7 print?",
+          answer:
+            "`1 False False`. Lines 3 and 5 would add equal tuples, which count once, and after the `pop` the path is `[1]`, which was never stored.",
           check: { kind: "judged" },
         },
         {
           question:
-            "Suppose a set could hold the list itself. After line 4, why could a lookup for `[1, 2, 3]` fail to find it?",
+            "Suppose a set could hold the list itself, and line 3 were `visited.add(path)`. After line 4, why could a lookup for `[1, 2, 3]` fail to find it?",
           answer:
-            "The set filed the list by its value, `[1, 2]`, when it was added. Appending changed the value but not where it was filed, so a lookup for `[1, 2, 3]` would look somewhere else. A tuple cannot change, so its place stays right.",
+            "The set filed the list by its value, `[1, 2]`, when it was added. Appending changed the value but not where it was filed, so a lookup for `[1, 2, 3]` would look somewhere else.",
           check: { kind: "judged" },
         },
       ],
@@ -2112,35 +2126,80 @@ export default {
       title: "word_lengths(words)",
       subskills: ["dict-entries"],
       statement: [
-        "A crossword helper needs to know how long each word in its list is.",
-        "Write `word_lengths(words)`, which returns a dictionary mapping each word to its number of letters. A word that appears twice is a single entry.",
+        "Several people type answers into a crossword helper, which needs to know how long each word is.",
+        'Write `word_lengths(words)`, which returns a dictionary mapping each word to its length. The keys are in lower case, so `"Moon"` and `"moon"` are one entry. Hyphens stay in the key but are not letters, so they do not count: `"ice-cream"` has length 8. An empty string is not a word and is left out.',
+        "`s.lower()` returns a copy of `s` in lower case.",
       ],
       starter: py`
         def word_lengths(words):
             pass
       `,
       tests: [
-        { call: 'word_lengths(["sun", "moon"])', expected: "{'sun': 3, 'moon': 4}" },
+        { call: 'word_lengths(["sun", "Moon"])', expected: "{'sun': 3, 'moon': 4}" },
         { call: "word_lengths([])", expected: "{}" },
-        { call: 'word_lengths(["hi", "hi"])', expected: "{'hi': 2}" },
-        { call: 'word_lengths(["", "a"])', expected: "{'': 0, 'a': 1}" },
-        { call: 'word_lengths(["star", "sky", "comet"])["comet"]', expected: "5" },
+        { call: 'word_lengths(["Hi", "hi", "HI"])', expected: "{'hi': 2}" },
+        {
+          call: 'word_lengths(["ice-cream", "merry-go-round"])',
+          expected: "{'ice-cream': 8, 'merry-go-round': 12}",
+        },
+        { call: 'word_lengths(["", "a"])', expected: "{'a': 1}" },
       ],
       reference: py`
         def word_lengths(words):
             lengths = {}
             for w in words:
-                lengths[w] = len(w)
+                letters = 0
+                for ch in w:
+                    if ch != "-":
+                        letters += 1
+                if w != "":
+                    lengths[w.lower()] = letters
             return lengths
       `,
+      alsoAccepted: [
+        py`
+          def word_lengths(words):
+              lengths = {}
+              for w in words:
+                  if w == "":
+                      continue
+                  lengths[w.lower()] = len("".join(w.split("-")))
+              return lengths
+        `,
+      ],
       wrong: [
         {
-          why: "Counts how often each word appears instead of how long it is.",
+          why: 'Takes `len` of the whole word, so the hyphen counts and `"ice-cream"` gets 9.',
           code: py`
             def word_lengths(words):
                 lengths = {}
                 for w in words:
-                    lengths[w] = lengths.get(w, 0) + 1
+                    if w != "":
+                        lengths[w.lower()] = len(w)
+                return lengths
+          `,
+        },
+        {
+          why: "Takes the hyphens out before storing the key, so the key is no longer the word.",
+          code: py`
+            def word_lengths(words):
+                lengths = {}
+                for w in words:
+                    w = "".join(w.lower().split("-"))
+                    if w != "":
+                        lengths[w] = len(w)
+                return lengths
+          `,
+        },
+        {
+          why: "Calls `w.lower()` on a line by itself and throws the result away, so the same word in capitals is a second entry.",
+          code: py`
+            def word_lengths(words):
+                lengths = {}
+                for w in words:
+                    w.lower()
+                    if w != "":
+                        lengths[w] = len("".join(w.split("-")))
                 return lengths
           `,
         },
@@ -2150,17 +2209,8 @@ export default {
             def word_lengths(words):
                 lengths = {}
                 for w in words:
-                    lengths[len(w)] = w
-                return lengths
-          `,
-        },
-        {
-          why: "Returns a list of lengths, which loses which word each length belongs to.",
-          code: py`
-            def word_lengths(words):
-                lengths = []
-                for w in words:
-                    lengths.append(len(w))
+                    if w != "":
+                        lengths[len("".join(w.split("-")))] = w.lower()
                 return lengths
           `,
         },
@@ -2240,58 +2290,78 @@ export default {
       title: "lookup(phonebook, name)",
       subskills: ["dict-entries"],
       statement: [
-        "A phone book is a dictionary from each name to a number stored as text.",
-        'Write `lookup(phonebook, name)`, which returns the number stored for `name` exactly as stored, or `"unknown"` when the name is not in the book. It must not change the phone book.',
+        "A phone book is a dictionary from each name to a list of that person's numbers, oldest first. Each number is stored as text, and a person's list may be empty.",
+        'Write `lookup(phonebook, name)`, which returns the person\'s newest number, or `"unknown"` when the name is not in the book or has no numbers. It must not change the phone book.',
       ],
       starter: py`
         def lookup(phonebook, name):
-            return phonebook[name]
+            return phonebook[name][-1]
       `,
       tests: [
-        { call: 'lookup({"Ada": "0123"}, "Ada")', expected: "'0123'" },
+        { call: 'lookup({"Ada": ["0123", "0456"]}, "Ada")', expected: "'0456'" },
         { call: 'lookup({}, "Bo")', expected: "'unknown'" },
-        { call: 'lookup({"Ada": "0123"}, "ada")', expected: "'unknown'" },
-        { call: 'lookup({"Cy": ""}, "Cy")', expected: "''" },
+        { call: 'lookup({"Ada": ["0123"]}, "ada")', expected: "'unknown'" },
+        { call: 'lookup({"Cy": []}, "Cy")', expected: "'unknown'" },
         {
-          setup: 'book = {"Di": "77"}\nlookup(book, "Ed")',
+          setup: 'book = {"Di": ["77", "88"]}\nlookup(book, "Di")\nlookup(book, "Ed")',
           call: "book",
-          expected: "{'Di': '77'}",
+          expected: "{'Di': ['77', '88']}",
         },
       ],
       reference: py`
         def lookup(phonebook, name):
-            return phonebook.get(name, "unknown")
+            numbers = phonebook.get(name, [])
+            if len(numbers) == 0:
+                return "unknown"
+            return numbers[-1]
       `,
       alsoAccepted: [
         py`
           def lookup(phonebook, name):
-              if name in phonebook:
-                  return phonebook[name]
+              if name in phonebook and phonebook[name] != []:
+                  return phonebook[name][-1]
               return "unknown"
         `,
       ],
       wrong: [
         {
-          why: "Uses `get` with no default, so a missing name gives `None`.",
-          code: py`
-            def lookup(phonebook, name):
-                return phonebook.get(name)
-          `,
-        },
-        {
-          why: 'Leans on truthiness with `or`, so a number stored as `""` is reported as unknown.',
-          code: py`
-            def lookup(phonebook, name):
-                return phonebook.get(name) or "unknown"
-          `,
-        },
-        {
-          why: 'Stores the missing name with the value `"unknown"`, which changes the caller\'s phone book.',
+          why: "Checks only that the name is in the book, so a person with an empty list raises `IndexError`.",
           code: py`
             def lookup(phonebook, name):
                 if name not in phonebook:
-                    phonebook[name] = "unknown"
-                return phonebook[name]
+                    return "unknown"
+                return phonebook[name][-1]
+          `,
+        },
+        {
+          why: 'Gives `get` the default `"unknown"` and then takes its last item, so a missing name gives `"n"`.',
+          code: py`
+            def lookup(phonebook, name):
+                numbers = phonebook.get(name, "unknown")
+                if len(numbers) == 0:
+                    return "unknown"
+                return numbers[-1]
+          `,
+        },
+        {
+          why: "Takes the newest number with `pop`, which removes it from the caller's phone book.",
+          code: py`
+            def lookup(phonebook, name):
+                numbers = phonebook.get(name, [])
+                if len(numbers) == 0:
+                    return "unknown"
+                return numbers.pop()
+          `,
+        },
+        {
+          why: "Stores an empty list for a missing name, which adds an entry to the caller's phone book.",
+          code: py`
+            def lookup(phonebook, name):
+                if name not in phonebook:
+                    phonebook[name] = []
+                if len(phonebook[name]) == 0:
+                    return "unknown"
+                return phonebook[name][-1]
           `,
         },
       ],

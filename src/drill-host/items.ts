@@ -3,14 +3,15 @@
 // kinds: trace, predict, code, table, multipleChoice, form and written.
 import { randomInt } from "node:crypto";
 import type { z } from "zod";
-import type {
-  AnswerTableSchema,
-  CheckpointSchema,
-  FormSchema,
-  MultipleChoiceSchema,
-  Outcome,
-  Program,
-  Subconcept,
+import {
+  type AnswerTableSchema,
+  type CheckpointSchema,
+  type FormSchema,
+  type MultipleChoiceSchema,
+  normaliseExact,
+  type Outcome,
+  type Program,
+  type Subconcept,
 } from "../content/schema";
 import type { HiddenTest } from "./protocol";
 import type { CheckpointInput, FollowUpView, ItemRef, ItemView, SubconceptDrills } from "./types";
@@ -195,11 +196,40 @@ const INPUTS: Record<Checkpoint["check"]["kind"], CheckpointInput> = {
   judged: "text",
 };
 
-/** How a checkpoint is answered: a raises check that records a line asks for the line too. */
+/**
+ * How a checkpoint is answered: a raises check that records a line asks for the line too, and a
+ * question that asks how many wants a count, whatever the program is read for.
+ */
 function checkpointInput(c: Checkpoint): CheckpointInput {
+  if (c.check.kind === "value" && /\bhow many\b/i.test(c.question)) return "count";
   return c.check.kind === "raises" && c.check.line !== undefined
     ? "exception-line"
     : INPUTS[c.check.kind];
+}
+
+/**
+ * How many levels of brackets in a value checkpoint's answer are the content's own way of holding
+ * what the question asks for, not something the program prints: one where `expr` puts several
+ * values together, `(left, right)`, and one where the point is read on every hit. The player
+ * cannot know which brackets those are, so the marker takes any, or none.
+ */
+export function freeBrackets(check: Checkpoint["check"]): number {
+  if (check.kind !== "value") return 0;
+  const together = /^(?:[([]|(?:list|tuple|sorted)\()/.test(check.expr);
+  return (together ? 1 : 0) + (check.at?.hit === "all" ? 1 : 0);
+}
+
+/** How to write a checkpoint's answer, when the words for its input do not say it. */
+function checkpointFormat(c: Checkpoint): string | undefined {
+  if (c.format || c.check.kind !== "value") return c.format;
+  const free = /^[([]/.test(c.check.expected) ? freeBrackets(c.check) : 0;
+  if (free > 1) return "In order, such as (1, 2), (3, 4)";
+  if (free > 0) return "In order, separated by commas";
+  const asks = c.question.split(/(?<=[.:?])\s+/).at(-1) ?? "";
+  return /^(?:is|are|was|were|do|does|did|has|have|can|will)\b/i.test(asks) &&
+    /^(?:True|False)$/.test(c.check.expected)
+    ? "Yes or no"
+    : undefined;
 }
 
 /** True when some part of the item goes to the judge (see mark.ts). */
@@ -217,6 +247,44 @@ export function isJudged(item: ContentItem): boolean {
   }
 }
 
+/** Ways of writing "no value", equal where the recorded cell is one of them. */
+export const NO_VALUE = new Set([
+  "none",
+  "nothing",
+  "nobody",
+  "null",
+  "n/a",
+  "na",
+  "-",
+  "--",
+  "gone",
+  "not set",
+  "not set yet",
+  "not read",
+  "not read yet",
+  "not sent",
+  "not sent yet",
+  "unset",
+  "undefined",
+  "absent",
+  "empty",
+  "no value",
+  "no key",
+  "none yet",
+  "not used",
+  "unused",
+]);
+
+/** What an exact column's empty boxes say: its own format, or how to write a cell with no value. */
+function cellFormat(
+  table: AnswerTable,
+  column: { id: string; format?: string | undefined },
+): { format?: string } {
+  const none = table.rows.some((row) => NO_VALUE.has(normaliseExact(row.cells[column.id] ?? "")));
+  const format = column.format ?? (none ? "Write none if there is no value" : undefined);
+  return format ? { format } : {};
+}
+
 /** What the renderer may see of an item: no recorded answers, tests or explanations. */
 export function publicView(
   item: ContentItem,
@@ -229,10 +297,14 @@ export function publicView(
         ...base,
         kind: "trace",
         program: item.program,
-        checkpoints: item.checkpoints.map((c) => ({
-          question: c.question,
-          input: checkpointInput(c),
-        })),
+        checkpoints: item.checkpoints.map((c) => {
+          const format = checkpointFormat(c);
+          return {
+            question: c.question,
+            input: checkpointInput(c),
+            ...(format ? { format } : {}),
+          };
+        }),
       };
     case "predict":
       return {
@@ -267,7 +339,9 @@ export function publicView(
         columns: item.table.columns.map((c) =>
           c.marking === "choice"
             ? { id: c.id, label: c.label, marking: c.marking, options: c.options }
-            : { id: c.id, label: c.label, marking: c.marking },
+            : c.marking === "judged"
+              ? { id: c.id, label: c.label, marking: c.marking }
+              : { id: c.id, label: c.label, marking: c.marking, ...cellFormat(item.table, c) },
         ),
         rows: item.table.rows.map((r) => r.prompt),
       };

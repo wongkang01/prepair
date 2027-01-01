@@ -63,9 +63,9 @@ export default {
         title: "Items and capacity",
         statement: "Define the state as items considered and capacity used.",
         opening:
-          '"A van holds 11 cubic metres, and you have 6 parcels, each with a size and a delivery fee. What does one entry of your table mean, and how many entries does it have?"',
+          '"A van holds 11 cubic metres, and you have 6 parcels, each with a size and a delivery fee. You want the largest total fee from parcels that fit in one trip. What does one entry of your table mean, and which entry is the answer?"',
         level4:
-          '"`best[i][c]` is the largest total fee from the first i parcels, each taken or not, using at most c cubic metres. i runs from 0 to 6 and c from 0 to 11, so the table has 7 times 12 entries, 84, and the answer is `best[6][11]`. Row 0 is all 0: no parcels, no fee. One number is not enough as the state, because whether parcel i fits depends on how much space the earlier parcels used. Filling it is O(n times C) time, and with one row of 12 entries the space is O(C)."',
+          '"`best[i][c]` is the largest total fee from the first i parcels, each taken or not, using at most c cubic metres. i runs from 0 to 6 and c from 0 to 11, and the answer is `best[6][11]`. One number is not enough as the state, because whether parcel i fits depends on how much space the earlier parcels used. Row 0 is all 0: no parcels, no fee. Filling it is O(n times C) time, and if I keep one row the space is O(C)."',
         belowLevel4:
           "The player defines the state by the parcels alone, or cannot say what the capacity index means.",
       },
@@ -131,7 +131,7 @@ export default {
       title: "One row after each item",
       subskills: ["state", "take-or-skip"],
       prompt: [
-        "A hiker packs items given as `(weight, value)`, each at most once, into a bag that holds `cap` kilos. `best[c]` is the largest value that fits in `c` kilos using the items seen so far.",
+        "A hiker packs items given as `(weight, value)`, each at most once, into a bag that holds `cap` kilos.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:algorithm",
@@ -148,7 +148,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `best` once each item has been processed?",
+          question: "Give `best` after each of the three items has been processed.",
+          format: "[...], [...], [...]",
           answer:
             "`[0, 0, 3, 3, 3, 3, 3]`, then `[0, 0, 3, 4, 4, 7, 7]`, then `[0, 0, 3, 4, 6, 7, 9]`.",
           check: {
@@ -159,14 +160,23 @@ export default {
           },
         },
         {
-          question:
-            "For the item (3, 4) at c = 5, what are `best[c]` and `best[c - weight]` just before line 5 runs?",
-          answer:
-            "3 and 3. Skipping keeps 3, from the first item alone; taking adds 4 to `best[2]`, which still holds 3 from the first item, so 7 wins.",
+          question: "For the item (3, 4) at c = 5, what is `best[c]` just before line 5 runs?",
+          answer: "3, from the first item alone. This is what skipping the item keeps.",
           check: {
             kind: "value",
-            expr: "(best[c], best[c - weight])",
-            expected: "(3, 3)",
+            expr: "best[c]",
+            expected: "3",
+            at: { line: 5, when: "weight == 3 and c == 5" },
+          },
+        },
+        {
+          question: "At the same moment, what is `best[c - weight]`?",
+          answer:
+            "3: `best[2]` still holds the value from before this item. Taking the item adds 4 to it, and 7 beats 3.",
+          check: {
+            kind: "value",
+            expr: "best[c - weight]",
+            expected: "3",
             at: { line: 5, when: "weight == 3 and c == 5" },
           },
         },
@@ -182,10 +192,9 @@ export default {
           check: { kind: "runs", line: 5, expected: 12 },
         },
         {
-          question: "What is printed?",
-          answer:
-            "`[0, 0, 3, 4, 6, 7, 9]`. The 9 is the first and third items, 2 + 4 kilos, 3 + 6.",
-          check: { kind: "stdout", expected: "[0, 0, 3, 4, 6, 7, 9]\n" },
+          question: "Which items are in the best load for the whole bag of 6 kilos?",
+          answer: "The first and the third: 2 + 4 kilos, worth 3 + 6 = 9.",
+          check: { kind: "judged" },
         },
       ],
     },
@@ -230,14 +239,13 @@ export default {
           check: { kind: "value", expr: "ways[3][7]", expected: "1" },
         },
         {
-          question:
-            "When `i` is 4 and `c` is 7, what are `ways[i - 1][c]` and `ways[i - 1][c - p]` just before line 10 runs?",
+          question: "When `i` is 4 and `c` is 7, how much does line 10 add?",
           answer:
-            "`ways[3][7]`, 1, for skipping the second 2, and `ways[3][5]`, 2, for taking it: 3 in all.",
+            "2, from `ways[3][5]`: the first three cards make 5 as 2 + 3 or as the 5 alone, and the fourth card brings each to 7.",
           check: {
             kind: "value",
-            expr: "(ways[i - 1][c], ways[i - 1][c - p])",
-            expected: "(1, 2)",
+            expr: "ways[i - 1][c - p]",
+            expected: "2",
             at: { line: 10, when: "i == 4 and c == 7" },
           },
         },
@@ -265,10 +273,10 @@ export default {
     {
       id: "upward-in-one-row",
       type: "predict",
-      title: "The capacity loop runs upward",
+      title: "best_load for two bags",
       subskills: ["zero-one-or-unbounded"],
       prompt: [
-        "Each item should be packed at most once. This `best_load` keeps one row and runs the capacity loop upward.",
+        "Items are given as `(weight, value)`, and each may be packed at most once. `best_load(items, cap)` is meant to return the largest value that fits in a bag of `cap` kilos.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -291,8 +299,7 @@ export default {
       ],
       followUps: [
         {
-          question:
-            "Look at the changed program, where line 4 ensures each item is used at most once. What is printed now?",
+          question: "Look at the changed program, with another line 4. What is printed now?",
           line: 4,
           replacement: "for c in range(cap, weight - 1, -1):",
           expected: { kind: "prints", stdout: "5\n12\n" },
@@ -434,7 +441,7 @@ export default {
     {
       id: "score-sheets",
       type: "trace",
-      title: "Score sheets with totals outside",
+      title: "Score sheets for a ball game",
       subskills: ["loop-order"],
       prompt: [
         "In a ball game, scoring plays are worth the points in `plays`. A score sheet lists the plays in the order they happened, so 2 then 3 and 3 then 2 are different sheets. `ways[t]` counts the sheets that reach exactly `t` points.",
@@ -460,8 +467,9 @@ export default {
           check: { kind: "stdout", expected: "[1, 0, 1, 1, 1, 2, 2, 3, 4, 5]\n" },
         },
         {
-          question: "When `t` is 8, what does line 6 add for each play, in order?",
+          question: "When `t` is 8, line 6 runs once for each play. What does it add each time?",
           answer: "`ways[6]`, 2, for a last play of 2, then `ways[5]`, 2, for a last play of 3.",
+          format: "for the play of 2, for the play of 3",
           check: {
             kind: "value",
             expr: "ways[t - p]",
@@ -480,9 +488,10 @@ export default {
           check: { kind: "runs", line: 6, expected: 15 },
         },
         {
-          question: "Which loop is outside, and why does that count orders separately?",
+          question:
+            "Why does this program count two sheets with the same plays in a different order as two?",
           answer:
-            "The totals. At each total every play is tried as the last one, so a sheet ending in 2 and a sheet ending in 3 are both counted, whatever came before.",
+            "The loop over totals is outside, so at each total every play is tried as the last one. A sheet ending in 2 and a sheet ending in 3 are both counted, whatever came before.",
           check: { kind: "judged" },
         },
       ],
@@ -568,13 +577,13 @@ export default {
           question:
             "Give the running time in terms of n items and capacity C, and say why it is not polynomial in the size of the input.",
           answer:
-            "O(n times C). The input states C in about log C digits, so a capacity one digit longer makes the work about 10 times bigger: exponential in the number of digits, which is called pseudo-polynomial.",
+            "O(n times C). The input states C in about log C digits, so a capacity one digit longer makes the work about 10 times bigger: exponential in the number of digits.",
           check: { kind: "judged" },
         },
         {
           question: "How could the second call be made as cheap as the first?",
           answer:
-            "Divide every weight and the capacity by their common factor, 100, before filling the table. With very few items and a huge capacity, trying all 2 to the n subsets can also beat the table.",
+            "Divide every weight and the capacity by their common factor, 100, before filling the table.",
           check: { kind: "judged" },
         },
       ],

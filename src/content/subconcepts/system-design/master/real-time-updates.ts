@@ -371,9 +371,9 @@ export default {
         title: "Huge audiences",
         statement: "Fan one event out to a very large audience.",
         opening:
-          '"A speech is streamed to 8 million viewers, and each reaction should show up for everyone. How do you fan it out?"',
+          '"A speech is streamed to 8 million viewers, who send 1,250 reactions a second, and everyone should see how the audience is reacting. What do you send the viewers, and how does it reach them all?"',
         level4:
-          '"Viewers of the speech connect to connection servers that each subscribe once to the speech\'s channel. A reaction is published once, pub/sub sends it to each subscribed server, and each server writes it to its own viewers. At 50,000 viewers a server that is 160 servers, so one publish becomes 160 deliveries and 8 million socket writes. The trap is the rate: at 1,000 reactions a second, pushing each one to everyone is 8 billion writes a second. So servers count reactions instead and publish a total once a second, and viewers get one update a second. Comments get the same treatment, a sample or the most liked. One channel per viewer is the alternative I reject: every event would cost 8 million publishes."',
+          '"I send totals, not reactions: a count of each kind, about once a second. Pushing each of 1,250 reactions a second to everyone would be 10 billion socket writes a second, and nobody could read them. Viewers connect to connection servers that each subscribe once to the speech\'s channel. Each server counts the reactions it receives and publishes its counts once a second, they are summed, and pub/sub hands the totals to every subscribed server, which writes them to its own viewers. At 50,000 viewers a server that is 160 servers, so one publish becomes 160 deliveries and 8 million socket writes. Comments get the same treatment, a sample or the most liked. One channel per viewer is the alternative I reject: every event would cost 8 million publishes."',
         belowLevel4:
           "The player publishes once per viewer, or pushes every event to every viewer regardless of the rate.",
       },
@@ -387,28 +387,33 @@ export default {
       title: "One message to two members on other servers",
       subskills: ["routing"],
       prompt: [
-        "Conversation 512 has three members: Ada, Bram and Chen. Ada holds a WebSocket to connection server S1, Bram to S2, and Chen to S3.",
-        "Each connection server subscribes, on a pub/sub layer, to the channel of every conversation that one of its connected users belongs to, and unsubscribes when it no longer has one. A message is stored, with the next number of its conversation, before it is published. The last stored message of conversation 512 is number 76.",
-        "Follow Ada's message. For each event, say which component acts and what it does.",
+        "Conversation 512 has three members: Ada, Bram and Chen. Ada's phone holds a WebSocket to connection server S1, Bram's to S2, and Chen's to S3.",
+        "Each connection server subscribes, on a pub/sub layer, to the channel of every conversation that one of its connected users belongs to, and unsubscribes when it no longer has one. A message is stored, with the next number of its conversation, before it is published. A phone that reconnects says the last number it saw. The last stored message of conversation 512 is number 76.",
+        "Ada has just sent a message, and it has reached S1. Each row names something that has to happen. Say which component does it, and what exactly it does.",
       ],
       table: {
-        promptLabel: "Event",
+        promptLabel: "What has to happen",
         columns: [
           {
             id: "who",
-            label: "Acts",
+            label: "Which component",
             marking: "choice",
-            options: ["Ada", "S1", "Message store", "Pub/sub", "S2", "S3", "Bram", "Chen"],
+            options: [
+              "Ada's phone",
+              "Bram's phone",
+              "Chen's phone",
+              "Message store",
+              "Pub/sub",
+              "S1",
+              "S2",
+              "S3",
+            ],
           },
           { id: "does", label: "What it does", marking: "judged" },
         ],
         rows: [
           {
-            prompt: 'Ada sends "on my way".',
-            cells: { who: "Ada", does: "Sends it to S1 over her WebSocket." },
-          },
-          {
-            prompt: "The message gets its number.",
+            prompt: "The message gets its number. Give the number.",
             cells: {
               who: "Message store",
               does: "Saves it as message 77 of conversation 512.",
@@ -416,44 +421,53 @@ export default {
             calc: { does: "76 + 1" },
           },
           {
-            prompt: "The message leaves S1.",
-            cells: { who: "S1", does: "Publishes message 77 on the channel `conv:512`." },
+            prompt: "The stored message has to reach the pub/sub layer.",
+            cells: { who: "S1", does: "Publishes the message once, on the channel `conv:512`." },
           },
           {
-            prompt: "Copies of the message leave the pub/sub layer.",
+            prompt: "Copies go out to connection servers. Say which servers get one.",
             cells: {
               who: "Pub/sub",
-              does: "Sends one copy to each subscriber of `conv:512`: S1, S2 and S3, 3 in all. S1 is subscribed because Ada is connected to it.",
-            },
-            calc: { does: "3" },
-          },
-          {
-            prompt: "Message 77 is pushed to Bram's phone.",
-            cells: {
-              who: "S2",
-              does: "Pushes message 77 down Bram's WebSocket, the only connection it holds for conversation 512.",
+              does: "Sends one copy to each subscriber of `conv:512`: S1, S2 and S3. S1 is one because Ada is connected to it.",
             },
           },
           {
-            prompt: "Bram's phone records what it has seen.",
-            cells: { who: "Bram", does: "Stores 77 as the last number seen in conversation 512." },
+            prompt: "The message appears on Bram's screen within the second.",
+            cells: { who: "S2", does: "Pushes it down Bram's WebSocket." },
           },
           {
             prompt:
-              "Chen has closed the app, and S3 holds no other member of conversation 512. Who tidies up?",
+              "Bram's place in the conversation has to be remembered, for the day his connection drops.",
+            cells: {
+              who: "Bram's phone",
+              does: "Keeps 77 as the last number it has seen in conversation 512.",
+            },
+            calc: { does: "76 + 1" },
+          },
+          {
+            prompt:
+              "Chen closes the app. Copies of this conversation's messages must stop going where nobody needs them.",
             cells: {
               who: "S3",
-              does: "Unsubscribes from `conv:512`, so later messages are not sent to S3.",
+              does: "Unsubscribes from `conv:512`, because it holds no other member.",
             },
           },
           {
             prompt:
-              "Bram's message 78 has been stored and published while Chen is offline. Who passes it on?",
+              "While Chen is offline, Bram sends the next message, and it is stored and published. Connection servers must get it now. Say which.",
             cells: {
               who: "Pub/sub",
-              does: "Delivers 78 to S1 and S2 only. Chen gets nothing now and reads 78 from the store when he reconnects.",
+              does: "Sends it to S1 and S2 only, the two subscribers left.",
             },
-            calc: { does: "76 + 2" },
+          },
+          {
+            prompt:
+              "An hour later Chen opens the app, and his phone connects to S1. Something must supply what he missed.",
+            cells: {
+              who: "Message store",
+              does: "Returns the messages after 77, the last number his phone saw, when S1 asks for them.",
+            },
+            calc: { does: "76 + 1" },
           },
         ],
       },
@@ -464,8 +478,8 @@ export default {
       title: "The routing rule, two ways",
       subskills: ["routing", "connection-servers"],
       prompt: [
-        "A ride-hailing app pushes trip updates to riders' phones. Riders hold WebSockets to a pool of 30 connection servers, and trip updates are raised by a trip service that holds no connections.",
-        "Write the rule that gets an update for rider R to the server holding R's connection, twice: once with a pub/sub layer and once with consistent hashing of rider IDs onto the 30 servers.",
+        "A ride-hailing app pushes trip updates to riders' phones. Riders hold WebSockets to a pool of 30 connection servers, and trip updates are raised by a trip service that holds no connections. Every update is also stored.",
+        "Write the rule that gets an update for rider R to the server holding R's connection, twice: once with a pub/sub layer and once with consistent hashing of rider IDs onto the 30 servers. Answer each row's question for both.",
       ],
       answer: {
         promptLabel: "Question",
@@ -475,63 +489,63 @@ export default {
         ],
         rows: [
           {
-            prompt: "Where R connects",
+            prompt: "Which server does R connect to?",
             cells: {
-              pubsub: "Any server, by least connections.",
-              hash: "The server that owns R's position on the ring. The balancer, or a lookup the phone calls first, picks it.",
+              pubsub: "Any server, such as the one with the fewest connections.",
+              hash: "The server that owns R's position on the ring.",
             },
           },
           {
-            prompt: "What the server does when R connects",
+            prompt: "What does that server do when R connects, and when R leaves?",
             cells: {
               pubsub: "Subscribes to `rider:R`, and unsubscribes when R disconnects.",
               hash: "Nothing extra: ownership follows from the hash.",
             },
           },
           {
-            prompt: "How the trip service sends an update for R",
+            prompt: "How does the trip service send an update for R?",
             cells: {
               pubsub: "Publishes it on `rider:R`, without knowing which server holds R.",
               hash: "Hashes R and calls the owning server directly.",
             },
           },
           {
-            prompt: "R has the app open on a phone and a tablet",
+            prompt: "R has the app open on a phone and a tablet. How do both get the update?",
             cells: {
-              pubsub: "Both servers subscribe to `rider:R`, so both devices get the update.",
-              hash: "Both devices must connect to R's owner, because only it receives R's updates.",
+              pubsub: "The servers holding them both subscribe to `rider:R`.",
+              hash: "Both devices connect to R's owner, because only it receives R's updates.",
             },
           },
           {
-            prompt: "A connection server dies",
+            prompt:
+              "A connection server dies. Where do its riders go, and how do they get updates sent in between?",
             cells: {
               pubsub:
-                "Its subscriptions vanish. Its riders reconnect anywhere and subscribe again, then catch up from the store.",
-              hash: "Its arc passes to the next server, where its riders reconnect. Updates sent in between must be read from the store.",
+                "They reconnect to any server, which subscribes for them, and read what they missed from the store.",
+              hash: "They reconnect to the next server on the ring, which now owns them, and read what they missed from the store.",
             },
           },
           {
-            prompt: "A 31st server is added",
+            prompt: "A 31st server is added. Which riders have to reconnect?",
             cells: {
-              pubsub: "Nothing moves. New connections start to land on it.",
-              hash: "Riders on the arc it takes over, about 1 in 31 with even spacing, are disconnected and reconnect to it.",
+              pubsub: "None. Only new connections land on it.",
+              hash: "Those on the arc it takes over, about 1 in 31 with even spacing.",
             },
             calc: { hash: "30 + 1" },
           },
           {
-            prompt: "What grows with load",
+            prompt: "Which events cost extra work under each rule, and what work?",
             cells: {
-              pubsub:
-                "Subscribe and unsubscribe traffic on every connect, and the pub/sub layer itself.",
-              hash: "Forced reconnects whenever the set of servers changes.",
+              pubsub: "Every connect and disconnect: one subscribe or unsubscribe each.",
+              hash: "Every change to the set of servers: the riders whose owner changed must reconnect.",
             },
           },
         ],
       },
       markingNotes: [
-        "A registry of rider to server, kept up to date on connect and disconnect, is accepted in place of either column when the player says how a dead server's entries are cleared, such as a short expiry renewed by heartbeats.",
-        "An answer in which the trip service writes to R's socket itself, or any server delivers to R without a route, fails the drill.",
-        "Broadcasting every update to all 30 servers and letting each drop what it does not hold is marked down: it works, but every server handles every update.",
+        "A registry of rider to server, updated on every connect and disconnect, is a third sound rule, as long as a dead server's entries are cleared, such as by a short expiry that heartbeats renew.",
+        "The trip service cannot write to R's socket itself, and neither can a server that does not hold it.",
+        "Sending every update to all 30 servers, each dropping what it does not hold, works but makes every server handle every update.",
       ],
     },
     {
@@ -542,7 +556,7 @@ export default {
       prompt: [
         "Users are placed on connection servers by consistent hashing on a ring of positions 0 to 99. A user belongs to the first server at or after the user's position, going round past 99 to 0. Servers sit at A = 20, B = 55 and C = 85.",
         "Users Uma, Vic, Wes, Xan and Yul hash to positions 10, 30, 60, 90 and 50. A connection is placed when it opens and never moves by itself; a user whose owner changes is disconnected and must reconnect to the new owner.",
-        "Answer each row in order. Later rows keep the changes of earlier ones.",
+        "Answer each row in order, and say why. Later rows keep the changes of earlier ones.",
       ],
       table: {
         promptLabel: "Question",
@@ -563,16 +577,13 @@ export default {
             },
           },
           {
-            prompt: "Server D joins at position 40. Which user's owner changes?",
-            cells: { answer: "Vic", why: "Vic at 30 now reaches D at 40 before B at 55." },
-          },
-          {
-            prompt: "How many of the five users must reconnect because D joined?",
+            prompt:
+              "Server D joins at position 40. Which users must reconnect because of it? Give every name.",
             cells: {
-              answer: "1",
-              why: "Only the arc from 21 to 40 changes owner, and only Vic is on it.",
+              answer: "Vic",
+              why: "Only the arc from 21 to 40 changes owner, and only Vic, at 30, is on it.",
             },
-            calc: { answer: "1", why: ["20 + 1", "40"] },
+            calc: { why: ["20 + 1", "40"] },
           },
           {
             prompt: "Then B crashes. Which server owns Yul now?",
@@ -583,11 +594,14 @@ export default {
               "An event for Yul reaches C while Yul is still reconnecting. Can C push it to Yul now?",
             cells: {
               answer: "No",
-              why: "C does not hold Yul's connection yet. The event must be in the store, and Yul reads it after reconnecting.",
+              why: "C does not hold Yul's connection yet.",
             },
           },
         ],
       },
+      markingNotes: [
+        "An event that arrives between two connections is not lost if it was stored first: the user reads it after reconnecting.",
+      ],
     },
     {
       id: "offline-thirty-seconds",
@@ -595,14 +609,14 @@ export default {
       title: "A phone offline for 30 seconds",
       subskills: ["catch-up"],
       prompt: [
-        "Kai's phone is in conversation 88. It has shown every message up to number 340 when it loses signal for 30 seconds, and messages 341 to 346 are sent meanwhile. Numbers are given by the message store, one conversation at a time.",
-        "The phone reconnects to a different connection server from the one it left. For each design, say how many of the six messages from the gap the phone receives on reconnect, and what it shows.",
+        "Kai's phone is in conversation 88. Each message gets the next number of its conversation before it is sent. The phone has shown every message up to number 340 when it loses signal for 30 seconds, and messages 341 to 346 are sent meanwhile.",
+        "The phone reconnects to a different connection server from the one it left. For each design, say how many of the six messages from the gap the phone receives on reconnect, and what it then shows and why.",
       ],
       table: {
         promptLabel: "Design",
         columns: [
           { id: "received", label: "Messages from the gap", marking: "exact" },
-          { id: "shows", label: "What the phone shows", marking: "judged" },
+          { id: "shows", label: "What the phone shows, and why", marking: "judged" },
         ],
         rows: [
           {
@@ -610,17 +624,17 @@ export default {
             cells: {
               received: "0",
               shows:
-                "A silent gap. Pub/sub delivered 341 to 346 to the servers subscribed at the time, and no server held Kai.",
+                "Nothing of 341 to 346. Pub/sub delivered them to the servers subscribed at the time, and no server held Kai.",
             },
             calc: { received: "0" },
           },
           {
             prompt:
-              "Messages are not stored, but the old server keeps a buffer in memory of what it could not send to each connection.",
+              "Messages are not stored, but each server keeps a buffer in memory of what it could not send to a connection that dropped.",
             cells: {
               received: "0",
               shows:
-                "The same gap. The buffer is on the old server, which drops it once Kai's connection times out.",
+                "Nothing of 341 to 346. They wait in the old server's memory, and the phone is now on another server.",
             },
             calc: { received: "0" },
           },
@@ -628,17 +642,17 @@ export default {
             prompt: "Messages are stored, and the phone sends `after=340`.",
             cells: {
               received: "6",
-              shows: "341 to 346 in order from the store, then live messages.",
+              shows: "341 to 346 in order, read from the store, then live messages.",
             },
             calc: { received: "346 - 340" },
           },
           {
             prompt:
-              "Messages are stored, and the phone asks for messages sent after the time it received message 340, as read on its own clock, which runs 5 s fast. Messages 341 and 342 were sent within 5 s of message 340.",
+              "Messages are stored. This design's phone never looks at the numbers: it asks for messages sent after the time it received message 340, as read on its own clock, which runs 5 s fast. Messages 341 and 342 were sent within 5 s of message 340, and the rest later.",
             cells: {
               received: "4",
               shows:
-                "343 to 346. Messages 341 and 342 are lost without any sign, because their times fall before the phone's wrong cut-off.",
+                "343 to 346. Messages 341 and 342 were sent before the phone's wrong cut-off, and it has no sign that they exist.",
             },
             calc: { received: "346 - 342" },
           },
@@ -648,19 +662,28 @@ export default {
             cells: {
               received: "6",
               shows:
-                "347 may arrive before 345 and 346. The phone holds it until the numbers before it are in, then shows 341 to 347 in order.",
+                "341 to 347 in order, because it holds 347 until the numbers before it are in.",
             },
             calc: { received: "346 - 340" },
           },
           {
             prompt:
-              "Messages are stored, the phone sends `after=340`, but the store keeps only the newest 4 messages of each conversation.",
+              "Messages are stored, the phone sends `after=340`, but the store keeps only the newest 4 messages of each conversation. Say too what the phone can tell from the numbers.",
             cells: {
               received: "4",
               shows:
-                "343 to 346. The phone sees that the first one is not 341, knows 2 are missing, and reloads the conversation another way.",
+                "343 to 346, which is all the store still has. The first one is not 341, so the phone can tell that 2 are missing.",
             },
             calc: { received: "346 - 342", shows: "342 - 340" },
+          },
+          {
+            prompt:
+              "Messages are stored, the phone sends `after=340`, and the server starts live delivery before it reads the store, so 346 arrives both ways. Count each message once.",
+            cells: {
+              received: "6",
+              shows: "341 to 346, once each. It drops the second 346, whose number it already has.",
+            },
+            calc: { received: "346 - 340" },
           },
         ],
       },
@@ -672,52 +695,49 @@ export default {
       subskills: ["catch-up"],
       prompt: [
         "Lia, connected to S1, and Max, connected to S2, post in the same conversation within a few milliseconds of each other. Pub/sub delivers each server's messages in the order that server published them, but the two servers' messages can reach other servers in either order.",
-        "Nia and Oto read the conversation from two other servers. For each design, say whether everyone sees the same order, and what Nia's screen does.",
+        "Nia and Oto read the conversation from two other servers. For each design, say whether their two screens end up in the same order, and what can still look wrong, or arrive late, on Nia's.",
       ],
       table: {
         promptLabel: "Design",
         columns: [
           {
             id: "same",
-            label: "Same order for everyone",
+            label: "Same order in the end",
             marking: "choice",
             options: ["Yes", "No"],
           },
-          { id: "nia", label: "What Nia's screen does", marking: "judged" },
+          { id: "nia", label: "What can still look wrong or arrive late", marking: "judged" },
         ],
         rows: [
           {
             prompt: "Messages carry no number, and each screen shows them as they arrive.",
             cells: {
               same: "No",
-              nia: "Shows whichever arrived first. Oto's screen may show the other order, and a later reply can make no sense.",
+              nia: "A reply can stand above the message it answers, if it arrived first.",
             },
           },
           {
             prompt: "Messages carry the time on the sender's phone, and screens sort by it.",
             cells: {
               same: "Yes",
-              nia: "Sorts by the phones' clocks, so everyone agrees, but a phone whose clock is wrong puts its message in the wrong place, even before a message it answers.",
+              nia: "A phone whose clock is wrong puts its message in the wrong place, even before the one it answers.",
             },
           },
           {
             prompt:
-              "The store gives each message the next number of the conversation as it saves it, and screens sort by that.",
+              "The store gives each message the next number of the conversation as it saves it. Screens show a message as soon as it arrives, and sort by number.",
             cells: {
               same: "Yes",
-              nia: "Shows the store's order, which is the same for everyone and does not depend on any phone's clock.",
+              nia: "A message that arrives late is slotted in above one that is already on the screen.",
             },
           },
           {
-            prompt: "Nia's screen has shown 501 and receives 503.",
+            prompt:
+              "The same numbers, but a screen shows a message only once it has every number before it, and fetches any that do not come.",
             cells: {
               same: "Yes",
-              nia: "Knows 502 is missing, holds 503, and fetches 502 from the store before showing both.",
+              nia: "Nothing is out of place, but a message can appear late, while the one before it is fetched.",
             },
-          },
-          {
-            prompt: "Nia's screen receives 503 twice, once from a catch-up and once live.",
-            cells: { same: "Yes", nia: "Drops the second copy, because it has already shown 503." },
           },
         ],
       },
@@ -728,7 +748,8 @@ export default {
       title: "The cheapest connection that is fresh enough",
       subskills: ["connection"],
       prompt: [
-        "For each feature, choose the cheapest client connection that meets its need, and say why. Where the row asks for a load, give it.",
+        "For each feature, choose the cheapest client connection that meets its need, and say why.",
+        "Where you choose polling, also give the interval you would use and the requests a second it makes.",
       ],
       table: {
         promptLabel: "Feature",
@@ -739,32 +760,24 @@ export default {
             marking: "choice",
             options: ["Polling", "Long polling", "Server-sent events", "WebSockets"],
           },
-          { id: "why", label: "Why, and the load", marking: "judged" },
+          { id: "why", label: "Why", marking: "judged" },
         ],
         rows: [
           {
             prompt:
-              "A parcel page shows the van's arrival time, which may be up to 60 s out of date. 90,000 pages are open at once, and each polls every 30 s. Requests a second?",
+              "A parcel page shows the van's arrival time, which may be up to 60 s out of date. 90,000 pages are open at once.",
             cells: {
               conn: "Polling",
-              why: "3,000 cheap reads a second, which any API handles. A push channel would hold 90,000 connections open for an update a minute.",
+              why: "A change may wait up to 60 s, so a cheap GET on a timer will do, with no connections to hold open. Every 30 s makes 3,000 requests a second.",
             },
             calc: { why: "90_000 / 30" },
-          },
-          {
-            prompt: "The same parcel page polling every 2 s instead. Requests a second?",
-            cells: {
-              conn: "Polling",
-              why: "45,000 a second, 15 times the load, to cut the staleness by at most 28 s on data allowed to be 60 s old.",
-            },
-            calc: { why: ["90_000 / 2", "30 / 2", "30 - 2"] },
           },
           {
             prompt:
               "An auction page shows each new bid the moment it lands. Viewers never send anything over the channel; bidding is an ordinary POST.",
             cells: {
               conn: "Server-sent events",
-              why: "One direction, server to client, needed at once. SSE runs over plain HTTP and resumes from the last event ID after a drop.",
+              why: "It is needed at once and goes one way, from server to client, which a plain HTTP stream carries.",
             },
           },
           {
@@ -772,15 +785,15 @@ export default {
               "A shared whiteboard sends each pen stroke to everyone, from everyone, 30 times a second.",
             cells: {
               conn: "WebSockets",
-              why: "Frequent messages in both directions. A new HTTP request per stroke would cost far more.",
+              why: "Messages are frequent in both directions, and a new HTTP request for each one would cost far more.",
             },
           },
           {
             prompt:
-              "A support chat widget must work inside office networks whose proxies hold back streamed responses and block WebSocket upgrades.",
+              "A support chat widget must show a reply as soon as it is written. It has to work inside office networks whose proxies hold back streamed responses and block WebSocket upgrades.",
             cells: {
               conn: "Long polling",
-              why: "Each long poll is an ordinary request and response, which the proxies pass, and it still answers as soon as a message exists.",
+              why: "Each long poll is an ordinary request and response, which the proxies pass, and it is answered as soon as a message exists.",
             },
           },
           {
@@ -788,12 +801,16 @@ export default {
               "A trading screen shows prices that are useless once a second old, 10 updates a second per symbol, from server to screen only.",
             cells: {
               conn: "Server-sent events",
-              why: "Fast, but in one direction. WebSockets also work and are worth it only if the screen sends orders over the same channel.",
+              why: "Updates are too frequent for polling, and they go in one direction only.",
             },
             accept: { conn: ["WebSockets"] },
           },
         ],
       },
+      markingNotes: [
+        "For the parcel page any interval up to 60 s is right, with the load to match: 90,000 divided by the interval. Polling every 2 s would make 45,000 requests a second for freshness the page does not need.",
+        "WebSockets also suit the trading screen, and pay off once the screen sends orders over the same channel.",
+      ],
     },
     {
       id: "connection-fleet",
@@ -801,82 +818,77 @@ export default {
       title: "A fleet holding 1.8 million connections",
       subskills: ["connection-servers"],
       prompt: [
-        "A chat service holds 1.8 million WebSocket connections. One connection server holds at most 45,000, with headroom kept on top of that. A deploy replaces one server at a time.",
-        "Give each number, and say what it means.",
+        "A chat service holds 1.8 million WebSocket connections. One connection server holds at most 45,000, with headroom kept on top of that. Every new connection needs a TLS handshake and a read of the messages its client missed.",
+        "To drain a server is to send it no new connections and close its open ones a few at a time. Each row asks for a number, and then a question about it. Answer both.",
       ],
       table: {
         promptLabel: "Question",
         columns: [
-          { id: "value", label: "Value", marking: "exact" },
-          { id: "means", label: "What it means", marking: "judged" },
+          { id: "value", label: "Number", marking: "exact" },
+          { id: "means", label: "Answer to the question", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Servers needed.",
-            cells: { value: "40", means: "Sized by connections held, not by requests a second." },
+            prompt:
+              "Servers needed. Most clients send almost nothing all day: why can the fleet not be smaller?",
+            cells: {
+              value: "40",
+              means:
+                "An idle connection still takes its place on a server, so the fleet is sized by connections held and not by messages.",
+            },
             calc: { value: "1_800_000 / 45_000" },
           },
           {
-            prompt: "Connections dropped when one server restarts.",
+            prompt:
+              "A full server dies, and its clients all reconnect within the same second. New connections in that second. What could this do to the rest of the service?",
             cells: {
               value: "45,000",
               means:
-                "Every client on it at once. A socket does not survive the process that holds it.",
+                "The handshakes and catch-up reads all land at once, and can overload the other servers or the message store.",
             },
             calc: { value: "1_800_000 / 40" },
           },
           {
-            prompt: "Those clients all reconnect at once. New connections in that one second.",
-            cells: {
-              value: "45,000",
-              means:
-                "Each with a TLS handshake and a catch-up read, a spike the other servers and the store must absorb.",
-            },
-            calc: { value: "45_000 / 1" },
-          },
-          {
-            prompt: "Each client waits a random time up to 30 s first. New connections a second.",
-            cells: { value: "1,500", means: "The same clients, spread out, so nothing spikes." },
-            calc: { value: "45_000 / 30" },
+            prompt:
+              "The same, but each client first waits a random time up to 30 s. New connections a second. What do the clients give up in exchange?",
+            cells: { value: "1,500", means: "Up to 30 s without live updates." },
+            calc: { value: "45_000 / 30", means: "30" },
           },
           {
             prompt:
-              "A 41st server joins while the others hold 45,000 each, and 41,000 new connections open over the next hour. How many go to the new server under round robin?",
+              "A 41st server joins while the others hold 45,000 each, and 41,000 new connections open over the next hour, under round robin. How many go to the new server? Why does it stay nearly empty?",
             cells: {
               value: "1,000",
-              means:
-                "Its share of new connections only. Existing connections never move, so it stays nearly empty.",
+              means: "It gets only its share of the new connections, and the open ones never move.",
             },
             calc: { value: "41_000 / 41" },
           },
           {
-            prompt: "The same, under least connections.",
+            prompt:
+              "The same, under least connections. How many go to the new server? When would that stop?",
             cells: {
               value: "41,000",
-              means:
-                "Every new connection goes to the emptiest server until it catches up, which is what long-lived connections need.",
+              means: "Once it holds as many connections as the others.",
             },
             calc: { value: "41_000" },
           },
           {
             prompt:
-              "A rolling deploy of all 40 servers, each drained for 2 minutes. Minutes it takes.",
+              "A rolling deploy drains and restarts all 40 servers one after another, 2 minutes each. Minutes it takes. Why not close each server's connections in one go and finish sooner?",
             cells: {
               value: "80",
-              means:
-                "Draining slowly is what keeps the reconnects spread out, so deploys are slow.",
+              means: "All of that server's clients would then reconnect at the same moment.",
             },
             calc: { value: "40 * 2" },
           },
           {
             prompt:
-              "A phone dies in a lift without closing its socket. The server sends a heartbeat every 25 s and drops a connection after 2 missed replies. Seconds until the slot is freed.",
+              "A phone dies in a lift just after it answered a heartbeat, without closing its socket. The server sends a heartbeat every 25 s, waits 10 s for each reply, and closes the connection when a second reply in a row does not come. Seconds from the phone's death to the close. What do the user's friends see meanwhile?",
             cells: {
-              value: "50",
-              means:
-                "Until then the server still counts the phone as online, so presence lags by up to this long.",
+              value: "60",
+              means: "The user still shows as online.",
             },
-            calc: { value: "25 * 2" },
+            calc: { value: "25 * 2 + 10" },
           },
         ],
       },
@@ -887,70 +899,63 @@ export default {
       title: "One question to 480,000 players",
       subskills: ["big-audience"],
       prompt: [
-        "A live quiz show has 480,000 players, connected evenly to 40 connection servers. Each new question must reach every player within a second. Players also send reactions, 2,000 a second in all, and every player sees reaction totals.",
-        "Give each number, and say what it means for the design.",
+        "A live quiz show has 480,000 players, connected evenly to 40 connection servers. Each new question must reach every player within a second. Players also send reactions, 2,000 a second in all, and every player should see how the others are reacting.",
+        "Each row asks for a number, and then a question about it. Answer both.",
       ],
       table: {
         promptLabel: "Question",
         columns: [
-          { id: "value", label: "Value", marking: "exact" },
-          { id: "means", label: "What it means", marking: "judged" },
+          { id: "value", label: "Number", marking: "exact" },
+          { id: "means", label: "Answer to the question", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Publishes per question, with one pub/sub channel per player.",
-            cells: {
-              value: "480,000",
-              means: "The pub/sub layer does one unit of work per player for every event.",
-            },
+            prompt:
+              "Publishes for one quiz question, with one pub/sub channel per player. What happens to this number when the audience doubles?",
+            cells: { value: "480,000", means: "It doubles too." },
             calc: { value: "480_000 * 1" },
           },
           {
-            prompt: "Publishes per question, with one channel for the game.",
-            cells: {
-              value: "1",
-              means: "The cost of publishing no longer grows with the audience.",
-            },
+            prompt:
+              "Publishes for one quiz question, with one channel for the game. What happens to this number when the audience doubles?",
+            cells: { value: "1", means: "It stays the same." },
             calc: { value: "1" },
           },
           {
-            prompt: "Deliveries from pub/sub per question, with one channel for the game.",
-            cells: { value: "40", means: "One to each subscribed connection server." },
+            prompt:
+              "Deliveries from pub/sub for one quiz question, with one channel for the game. Who receives them?",
+            cells: { value: "40", means: "The connection servers, one each, as its subscribers." },
             calc: { value: "40" },
           },
           {
-            prompt: "Socket writes each server makes per question.",
+            prompt:
+              "Socket writes each server makes for one quiz question. Would a better choice of channels lower this number?",
             cells: {
               value: "12,000",
               means:
-                "Each server copies the question to its own players. This part always grows with the audience.",
+                "No. Each player needs a copy on their own socket, so only more servers or fewer players lower it.",
             },
             calc: { value: "480_000 / 40" },
           },
           {
-            prompt: "Socket writes a second if every reaction is pushed to every player.",
+            prompt:
+              "Socket writes a second if every reaction is pushed to every player. Suppose the fleet could do it: what would a player get out of it?",
             cells: {
               value: "960,000,000",
-              means: "Far beyond the fleet, and nobody can read 2,000 reactions a second anyway.",
+              means: "Nothing useful, because nobody can follow 2,000 reactions a second.",
             },
             calc: { value: "2_000 * 480_000" },
           },
           {
             prompt:
-              "Each server counts the reactions it receives and publishes its count once a second. Pub/sub messages a second for this.",
-            cells: {
-              value: "40",
-              means: "One small count per server, however many reactions arrive.",
-            },
+              "Instead, each server counts the reactions it receives and publishes its counts once a second. Pub/sub messages a second for this. What happens to this number when the reactions double?",
+            cells: { value: "40", means: "It stays the same: one message per server per second." },
             calc: { value: "40 * 1" },
           },
           {
-            prompt: "Socket writes a second if every player gets the summed totals once a second.",
-            cells: {
-              value: "480,000",
-              means:
-                "One small update per player per second: what people can read, and 2,000 times less.",
-            },
+            prompt:
+              "Socket writes a second if every player gets the summed counts once a second. How many times fewer is that than one write per reaction per player?",
+            cells: { value: "480,000", means: "2,000 times fewer." },
             calc: { value: "480_000 * 1", means: "2_000 * 480_000 / 480_000" },
           },
         ],
@@ -1388,23 +1393,26 @@ export default {
         id: "forecast-page",
         subskill: "connection",
         question:
-          "A weather page shows a forecast that the source updates every 10 minutes. How should the page get updates?",
+          "200,000 people keep a weather page open. The source publishes a new forecast every 18 minutes, and readers do not mind one that is a few minutes old. Which plan meets that need for the least work on your servers?",
         options: [
-          { correct: true, text: "Poll every few minutes." },
           {
             correct: false,
-            text: "A WebSocket, because polling is never the right answer.",
-            wrongIdea: "Polling is never the right answer.",
+            text: "A poll every 3 seconds, so that a new forecast shows almost at once",
+            wrongIdea: "Fresher data is worth its cost even when nobody needs it.",
           },
           {
             correct: false,
-            text: "Server-sent events, because polling always wastes requests.",
-            wrongIdea: "Polling is never the right answer.",
+            text: "A server-sent events stream, which costs nothing between two forecasts",
+            wrongIdea: "An open connection is free while nothing is sent on it.",
+          },
+          {
+            correct: true,
+            text: "A poll every 3 minutes, answered from a copy that a CDN keeps for a minute",
           },
           {
             correct: false,
-            text: "A long poll held open for 10 minutes.",
-            wrongIdea: "Holds a connection open for a change a timer would catch.",
+            text: "A WebSocket, which spares the servers all requests with no news in them",
+            wrongIdea: "The cost lies in requests, and connections held open do not count.",
           },
         ],
       },
@@ -1417,44 +1425,45 @@ export default {
           {
             correct: false,
             text: "Server-sent events",
-            wrongIdea: "Server-sent events carry only server to client.",
+            wrongIdea: "A server-sent events stream carries messages both ways.",
           },
           { correct: true, text: "WebSockets" },
           {
             correct: false,
             text: "Long polling",
-            wrongIdea: "A new request for every message, in both directions, at 12 a second.",
+            wrongIdea: "A new request for every message costs little, even at 12 a second.",
           },
           {
             correct: false,
             text: "Polling once a second",
-            wrongIdea: "Cannot carry 12 updates a second, either way.",
+            wrongIdea: "One request a second can keep up with 12 updates a second.",
           },
         ],
       },
       {
         id: "polling-fits",
         subskill: "connection",
-        question: "Which feature is best served by plain polling?",
+        question:
+          "A team wants to use plain polling for a new feature. Which fact about the feature is enough to show that it will do?",
         options: [
           {
             correct: false,
-            text: "None: polling is never the right answer.",
-            wrongIdea: "Polling is never the right answer.",
+            text: "Its data changes only a few times an hour.",
+            wrongIdea: "What changes rarely can wait, even a fire alarm.",
           },
           {
             correct: false,
-            text: "A one-to-one chat",
-            wrongIdea: "Chat needs messages in about a second, both ways.",
+            text: "Its clients never send anything back.",
+            wrongIdea: "One-way traffic calls for polling, and two-way traffic for a push.",
           },
           {
             correct: true,
-            text: "A page of daily sales totals that may be 5 minutes old",
+            text: "Its users can learn of a change a minute late.",
           },
           {
             correct: false,
-            text: "Other users' cursors on a shared document",
-            wrongIdea: "Cursors move many times a second, both ways.",
+            text: "Its audience is too large to hold a connection each.",
+            wrongIdea: "Polling is cheaper than open connections at any interval.",
           },
         ],
       },
@@ -1462,28 +1471,27 @@ export default {
         id: "notification-route",
         subskill: "routing",
         question:
-          "A notification for user 4,481 is created by the billing service. User 4,481's WebSocket is held by connection server 19. How does it get there?",
+          "A billing service raises a notification for user 4,481, whose WebSocket is on one of 64 connection servers. Which design delivers it without giving work to the other 63?",
         options: [
           {
             correct: false,
-            text: "The billing service pushes it to user 4,481 itself.",
+            text: "The servers share one queue, and whichever takes the notification pushes it to the user.",
             wrongIdea:
               "Any server can deliver to a client without knowing which server holds the connection.",
           },
           {
             correct: true,
-            text: "Server 19 subscribed to user 4,481's channel when the user connected, so a publish on that channel reaches it.",
+            text: "Each server subscribes to a channel per connected user, and billing publishes on this user's.",
           },
           {
             correct: false,
-            text: "The load balancer forwards it to user 4,481's socket.",
-            wrongIdea:
-              "Any server can deliver to a client without knowing which server holds the connection.",
+            text: "Billing posts it to the load balancer, which passes it to the server with the user's socket.",
+            wrongIdea: "A load balancer can look up which server holds a given user's socket.",
           },
           {
             correct: false,
-            text: "It is sent to every client on every server, and clients drop what is not theirs.",
-            wrongIdea: "Sends every event to everyone, so cost grows with all users.",
+            text: "Each server subscribes to one channel for all users, and drops what is not for its own.",
+            wrongIdea: "Receiving a message and dropping it is no work.",
           },
         ],
       },
@@ -1491,27 +1499,27 @@ export default {
         id: "hash-ring-grows",
         subskill: "routing",
         question:
-          "Users are placed on connection servers by consistent hashing of their IDs. What happens when a server is added?",
+          "Users are placed on connection servers by consistent hashing of their IDs, and a server joins the ring. Users who now belong to it reconnect to it at once, but one sender learns of it a few seconds later. What happens to the events it sends in those seconds?",
         options: [
           {
-            correct: true,
-            text: "Users on the arc it takes over are disconnected and reconnect to it; everyone else stays.",
+            correct: false,
+            text: "All are delivered, since a user's hash leads to the same server before and after the change.",
+            wrongIdea: "Consistent hashing keeps every user on one server for good.",
           },
           {
             correct: false,
-            text: "Every user reconnects, because every position changes owner.",
-            wrongIdea: "Treats a ring like hashing modulo the number of servers.",
+            text: "Nearly all go astray, since one more server changes the owner of nearly every user.",
+            wrongIdea: "A ring moves as many users as hashing modulo the number of servers.",
           },
           {
             correct: false,
-            text: "Senders keep using the old owner, which delivers to the moved users anyway.",
+            text: "All are delivered, since a server passes on events for users whose sockets it lacks.",
             wrongIdea:
               "Any server can deliver to a client without knowing which server holds the connection.",
           },
           {
-            correct: false,
-            text: "The moved connections carry over to the new server without a break.",
-            wrongIdea: "A WebSocket connection survives a server restart.",
+            correct: true,
+            text: "Those for users on the moved arc go astray, since their old owner no longer holds them.",
           },
         ],
       },
@@ -1519,22 +1527,25 @@ export default {
         id: "two-senders",
         subskill: "catch-up",
         question:
-          "Messages carry no sequence number. Two members post at the same moment from different connection servers. What do the other members see?",
+          "To keep a group chat in order, each connection server numbers the messages it receives 1, 2, 3 and so on, and screens sort by number. Two members on different servers post at the same moment. What follows for the others?",
         options: [
           {
-            correct: false,
-            text: "The same order everywhere, because pub/sub keeps messages in order.",
-            wrongIdea: "Messages arrive in order without a sequence number.",
-          },
-          { correct: true, text: "Possibly different orders on different screens" },
-          {
-            correct: false,
-            text: "The order in which they were typed",
-            wrongIdea: "Messages arrive in order without a sequence number.",
+            correct: true,
+            text: "The numbers can be equal, and two screens can show the pair in different orders.",
           },
           {
             correct: false,
-            text: "The same order everywhere, because the network delivers in order.",
+            text: "The numbers can be equal, but pub/sub hands the pair to all screens in one order.",
+            wrongIdea: "Pub/sub puts messages from all servers into one order.",
+          },
+          {
+            correct: false,
+            text: "The numbers differ, because servers in one group keep their counts in step.",
+            wrongIdea: "Counters kept by separate servers agree without any coordination.",
+          },
+          {
+            correct: false,
+            text: "The numbers can be equal, but the order of arrival settles it the same way on all.",
             wrongIdea: "Messages arrive in order without a sequence number.",
           },
         ],
@@ -1543,19 +1554,23 @@ export default {
         id: "missed-count",
         subskill: "catch-up",
         question:
-          "A phone reconnects and says the last message it saw was 4,170. The conversation is now at 4,183. How many messages should the server send before the live ones?",
+          "A phone that last saw message 4,170 reconnects when its conversation is at 4,183. The server subscribes it to live messages. Then message 4,184 is stored and published. Then the server reads the store from 4,171 on and sends what it finds. How many messages does the phone receive, repeats included?",
         options: [
           {
             correct: false,
-            text: "0, because the connection resumes where it left off",
-            wrongIdea: "A WebSocket connection survives a server restart.",
+            text: "13",
+            wrongIdea: "Nothing sent during the reconnect reaches the phone.",
           },
-          { correct: true, text: "13" },
-          { correct: false, text: "14", wrongIdea: "Sends message 4,170 again." },
           {
             correct: false,
-            text: "4,183",
-            wrongIdea: "Resends the whole history instead of what was missed.",
+            text: "14",
+            wrongIdea: "The server leaves out of the catch-up what it has already sent live.",
+          },
+          { correct: true, text: "15" },
+          {
+            correct: false,
+            text: "16",
+            wrongIdea: "The catch-up starts with the last message the phone saw.",
           },
         ],
       },
@@ -1563,26 +1578,26 @@ export default {
         id: "deploy-drops",
         subskill: "connection-servers",
         question:
-          "A connection server holding 50,000 WebSockets is restarted for a deploy. What happens to those connections?",
+          "A connection server holding 50,000 WebSockets is restarted for a deploy, behind a load balancer. What does each of its clients get?",
         options: [
           {
             correct: false,
-            text: "They move to another server with the process.",
+            text: "A short silence, after which the same connection carries on",
             wrongIdea: "A WebSocket connection survives a server restart.",
+          },
+          {
+            correct: false,
+            text: "No break, as the balancer joins its connection to another server",
+            wrongIdea: "A balancer can move an open WebSocket from one server to another.",
+          },
+          {
+            correct: false,
+            text: "A closed connection, which the new server process opens again",
+            wrongIdea: "A server can open a WebSocket to a client that has lost its own.",
           },
           {
             correct: true,
-            text: "They all drop, and the clients must reconnect, each after a random wait.",
-          },
-          {
-            correct: false,
-            text: "They pause and carry on when the server is back.",
-            wrongIdea: "A WebSocket connection survives a server restart.",
-          },
-          {
-            correct: false,
-            text: "The load balancer keeps them open and replays them.",
-            wrongIdea: "A balancer cannot keep a connection whose server process has exited.",
+            text: "A closed connection, with no updates until it opens a new one",
           },
         ],
       },
@@ -1590,27 +1605,26 @@ export default {
         id: "new-servers-idle",
         subskill: "connection-servers",
         question:
-          "After 8 connection servers are added to 24 busy ones, the new servers stay nearly empty for hours. Why?",
+          "Eight connection servers are added to 24 busy ones behind a round-robin balancer, and hours later they are still nearly empty. Which change would even out the connections?",
         options: [
           {
+            correct: false,
+            text: "Switching to least connections, so that open connections move to the empty servers",
+            wrongIdea: "Least connections also moves connections that are already open.",
+          },
+          {
             correct: true,
-            text: "Existing connections never move, and round robin gives the new servers only their share of new connections.",
+            text: "Closing a few connections a minute on the busy servers, so that clients connect afresh",
           },
           {
             correct: false,
-            text: "Any server can serve any client, so load should already be even; the new ones are broken.",
-            wrongIdea:
-              "Any server can deliver to a client without knowing which server holds the connection.",
+            text: "Giving the new servers more weight, so that open connections are shared out again",
+            wrongIdea: "A change of weights makes a balancer place every open connection again.",
           },
           {
             correct: false,
-            text: "New servers cannot subscribe to pub/sub channels until they restart.",
-            wrongIdea: "Invents a limit; subscribing is a normal call.",
-          },
-          {
-            correct: false,
-            text: "Clients prefer older servers because their certificates are cached.",
-            wrongIdea: "Blames the client for a placement choice the balancer made.",
+            text: "Subscribing the new servers to every channel, so that they take over some users",
+            wrongIdea: "A server that receives a user's messages can take over that user.",
           },
         ],
       },
@@ -1623,7 +1637,7 @@ export default {
           {
             correct: false,
             text: "One publish per viewer, on each viewer's own channel",
-            wrongIdea: "Makes the cost of every event grow with the audience.",
+            wrongIdea: "A publish per viewer costs about the same as a publish per event.",
           },
           {
             correct: true,
@@ -1631,14 +1645,14 @@ export default {
           },
           {
             correct: false,
-            text: "The commenter's server writes it straight to all 2 million sockets.",
+            text: "No publish: the commenter's server writes it straight to all 2 million sockets",
             wrongIdea:
               "Any server can deliver to a client without knowing which server holds the connection.",
           },
           {
             correct: false,
-            text: "Store it, and have every viewer poll every 100 ms.",
-            wrongIdea: "Twenty million requests a second to save a fraction of a second.",
+            text: "No publish: store it, and have every viewer poll every 100 ms",
+            wrongIdea: "Very fast polling is cheaper than holding connections open.",
           },
         ],
       },
@@ -1646,23 +1660,26 @@ export default {
         id: "reaction-flood",
         subskill: "big-audience",
         question:
-          "Viewers send 5,000 reactions a second to a stream with 1 million viewers. What should each viewer receive?",
+          "A stream has 1 million viewers, who send 5,000 reactions a second. All of them should see how the crowd is reacting, and the connection servers can make 3 million socket writes a second in all. Which plan stays within that?",
         options: [
           {
             correct: false,
-            text: "Every reaction, pushed as it arrives",
-            wrongIdea: "Ignores that the cost is reactions times viewers.",
-          },
-          { correct: true, text: "A total per kind of reaction, about once a second" },
-          {
-            correct: false,
-            text: "Every reaction, in a strict global order",
-            wrongIdea: "Pays for an order nobody can read at 5,000 a second.",
+            text: "Publish each reaction once, and let every server copy it to its own viewers.",
+            wrongIdea: "One publish per event makes any rate of events cheap to deliver.",
           },
           {
             correct: false,
-            text: "Nothing: reactions should only be counted at the end",
-            wrongIdea: "Drops the live feature instead of shaping it.",
+            text: "Send each viewer the reactions themselves, in batches of 200 at a time.",
+            wrongIdea: "Batching always brings the number of writes down far enough.",
+          },
+          {
+            correct: false,
+            text: "Push each reaction to one viewer in ten, chosen afresh each time.",
+            wrongIdea: "Leaving out most viewers is enough, whatever the rate of events.",
+          },
+          {
+            correct: true,
+            text: "Send each viewer the count of each kind of reaction, once a second.",
           },
         ],
       },
@@ -1715,7 +1732,7 @@ export default {
           {
             id: "storage",
             label: "Storage",
-            asks: "Where missed messages are kept, and for how long.",
+            asks: "Where messages are kept for a phone that is offline, from what moment, and for how long.",
             subskills: ["catch-up"],
           },
           {
@@ -1750,7 +1767,7 @@ export default {
           {
             id: "entities",
             label: "Core entities",
-            asks: "The things the system stores.",
+            asks: "The things the system stores, including what it must remember for people who are offline.",
             subskills: ["catch-up"],
           },
           {
@@ -1762,13 +1779,13 @@ export default {
           {
             id: "components",
             label: "Components",
-            asks: "The components and the calls between them, including the connection servers and how events reach them.",
+            asks: "The components and the calls between them: the kind of connection clients hold, and why that kind, the connection servers, and how events reach them.",
             subskills: ["routing", "connection-servers"],
           },
           {
             id: "data-flow",
             label: "Data flow",
-            asks: "Numbered steps for one event from sender to every recipient, and for a reconnect.",
+            asks: "Numbered steps for one event from its sender to every recipient, with the point at which the sender is told it was sent, and for a reconnect.",
             subskills: ["routing", "catch-up"],
           },
           {
@@ -1790,7 +1807,7 @@ export default {
           "One channel per video, subscribed once by each connection server that has viewers.",
           "One publish per comment, one delivery per server, and one socket write per viewer, with the numbers for 100,000 viewers.",
           "Sampling or batching comments when they arrive faster than anyone can read.",
-          "What happens to viewers when a connection server restarts.",
+          "How many connection servers there are and how viewers are placed on them, and what happens to viewers when one restarts.",
         ],
       },
       {
@@ -1816,7 +1833,7 @@ export default {
         judgeLooksFor: [
           "Requirements: users can send messages in one-to-one and group chats and receive those sent while offline, with numbers such as users online, messages a second and delivery within a second.",
           "Entities and messages: chats, members, messages and what each user or device has yet to receive, with the send, deliver and acknowledge messages on the live connection.",
-          "A two-way connection such as a WebSocket held by many connection servers, and a way to reach the server that holds a recipient, such as pub/sub or a registry.",
+          "A two-way connection such as a WebSocket, with the reason, held by many connection servers, and a way to reach the server that holds a recipient, such as pub/sub or a registry.",
           "The message stored before the sender is told it was sent, so a crash does not lose it.",
           "Numbered steps for one message from the sender to every recipient, including a group.",
           "Numbered steps for a phone coming back online: it gets everything it missed, such as from an inbox or by last message number, and a repeated message is recognised by its ID.",
@@ -1831,9 +1848,9 @@ export default {
         id: "live-comments",
         form: "design",
         prompt:
-          "Design live comments for video streams: viewers post comments, and everyone watching a stream sees new comments within a couple of seconds, including streams with millions of viewers.",
+          "Design live comments for video streams: viewers post comments, everyone watching a stream sees new comments within a couple of seconds, and people who join late can scroll back through earlier ones. Some streams have millions of viewers.",
         judgeLooksFor: [
-          "Requirements: viewers can post a comment and see new ones within a couple of seconds, with numbers such as viewers on the largest stream and comments a second.",
+          "Requirements: viewers can post a comment, see new ones within a couple of seconds and read earlier ones, with numbers such as viewers on the largest stream and comments a second.",
           "Entities and API: comments tied to a stream, an endpoint to post one, an endpoint to page through earlier ones, and the message that carries new comments to viewers.",
           "A live connection from server to viewer, such as server-sent events or a WebSocket, with the reason it suits many readers and few writers.",
           "Each comment stored, then passed to every connection server that has viewers of that stream, such as through pub/sub, and written by each to its own viewers.",

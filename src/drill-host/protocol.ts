@@ -59,6 +59,16 @@ export interface Probe {
   };
 }
 
+/** A typed value and what it is right against. */
+export interface TypedValue {
+  typed: string;
+  /** Python expressions: the recorded answer, and the other values accepted. */
+  expected: string;
+  accept: string[];
+  /** How many outer levels of brackets may be any (items.ts freeBrackets). */
+  freeBrackets: number;
+}
+
 /** The jobs harness.py runs. */
 export type HarnessJob =
   | { kind: "run"; files: PyFile[]; entry: string }
@@ -80,4 +90,4 @@ export type HarnessJob =
   | { kind: "names"; source: string }
   | { kind: "check"; files: PyFile[]; forbidden: string[] }
   /** Content only: typed answers against an expected value and the other values accepted. */
-  | { kind: "values"; items: { typed: string; expected: string; accept: string[] }[] };
+  | { kind: "values"; items: TypedValue[] };

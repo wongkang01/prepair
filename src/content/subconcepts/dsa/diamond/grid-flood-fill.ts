@@ -258,7 +258,7 @@ export default {
       title: "Distances to the nearest charger",
       subskills: ["multi-source-bfs"],
       prompt: [
-        "In a warehouse, `C` marks a charger, `.` a free square and `#` a shelf. `nearest` gives each free square its distance, in moves, from the nearest charger, or -1 if no charger can reach it. Each pass of the `while` loop handles one level.",
+        "In a warehouse, `C` marks a charger, `.` a free square and `#` a shelf. `nearest` gives each free square its distance, in moves, from the nearest charger. Each pass of the `while` loop handles one level.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:stateful",
@@ -286,44 +286,45 @@ export default {
             return dist
 
         for row in nearest(["C..#.",
-                            ".#...",
-                            "...#C"]):
+                            ".#..#",
+                            "..#.C"]):
             print(row)
       `,
       checkpoints: [
         {
           question:
-            "Give the queue at the start of each level, each time line 12 finds it not empty.",
+            "List the queue at the start of each level, each time line 12 finds it not empty, one list per level.",
+          format: "[[(row, col), ...], ...]",
           answer:
-            "`[(0, 0), (2, 4)]`, then `[(1, 0), (0, 1), (1, 4)]`, then `[(2, 0), (0, 2), (0, 4), (1, 3)]`, then `[(2, 1), (1, 2)]`, then `[(2, 2)]`.",
+            "`[(0, 0), (2, 4)]`, then `[(1, 0), (0, 1), (2, 3)]`, then `[(2, 0), (0, 2), (1, 3)]`, then `[(2, 1), (1, 2)]`.",
           check: {
             kind: "value",
             expr: "list(queue)",
             expected:
-              "[[(0, 0), (2, 4)], [(1, 0), (0, 1), (1, 4)], [(2, 0), (0, 2), (0, 4), (1, 3)], [(2, 1), (1, 2)], [(2, 2)]]",
+              "[[(0, 0), (2, 4)], [(1, 0), (0, 1), (2, 3)], [(2, 0), (0, 2), (1, 3)], [(2, 1), (1, 2)]]",
             at: { line: 12, when: "len(queue) > 0", hit: "all" },
           },
         },
         {
           question: "What is `dist` when the second level starts?",
-          answer: "`[[0, 1, -1, -1, -1], [1, -1, -1, -1, 1], [-1, -1, -1, -1, 0]]`",
+          answer: "`[[0, 1, -1, -1, -1], [1, -1, -1, -1, -1], [-1, -1, -1, 1, 0]]`",
           check: {
             kind: "value",
             expr: "dist",
-            expected: "[[0, 1, -1, -1, -1], [1, -1, -1, -1, 1], [-1, -1, -1, -1, 0]]",
+            expected: "[[0, 1, -1, -1, -1], [1, -1, -1, -1, -1], [-1, -1, -1, 1, 0]]",
             at: { line: 12, when: "len(queue) > 0", hit: 2 },
           },
         },
         {
           question: "What is printed?",
-          answer: "`[0, 1, 2, -1, 2]`, `[1, -1, 3, 2, 1]` and `[2, 3, 4, -1, 0]`, one per line.",
+          answer: "`[0, 1, 2, -1, -1]`, `[1, -1, 3, 2, -1]` and `[2, 3, -1, 1, 0]`, one per line.",
           check: {
             kind: "stdout",
-            expected: "[0, 1, 2, -1, 2]\n[1, -1, 3, 2, 1]\n[2, 3, 4, -1, 0]\n",
+            expected: "[0, 1, 2, -1, -1]\n[1, -1, 3, 2, -1]\n[2, 3, -1, 1, 0]\n",
           },
         },
         {
-          question: "(1, 2) is 3 moves from either charger. Which cell sets its distance?",
+          question: "(1, 2) is equally far from both chargers. Which cell sets its distance?",
           answer:
             "(0, 2), which is taken off the queue before (1, 3) in the third level. By the time (1, 3) looks, the distance is no longer -1.",
           check: {
@@ -340,9 +341,9 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "Why are (0, 3) and (2, 3) still -1 at the end?",
+          question: "One free square still holds -1 at the end. Which one, and why?",
           answer:
-            "They are shelves, not free squares, so line 18 never lets the search step onto them.",
+            "(0, 4). Its only neighbours on the plan, (0, 3) and (1, 4), are shelves, so no search ever gets next to it.",
           check: { kind: "judged" },
         },
       ],
@@ -350,10 +351,10 @@ export default {
     {
       id: "delayed-mark",
       type: "predict",
-      title: "Counting fields with marking on the way out",
+      title: "Counting fields of wheat",
       subskills: ["mark-on-reach"],
       prompt: [
-        "A farm map marks wheat with `w`. `count_fields` counts the fields of wheat, cells joined side to side, and also how many times a cell is taken off a queue. It marks a cell only when the cell is taken off.",
+        "A farm map marks wheat with `w`. `count_fields` counts the fields of wheat, cells joined side to side, and also how many times a cell is taken off a queue.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -390,8 +391,7 @@ export default {
       ],
       followUps: [
         {
-          question:
-            "Look at the changed program, where each cell is marked as it is put on the queue. What is printed now?",
+          question: "Look at the changed program. What is printed now?",
           line: 20,
           replacement: "seen.add((nr, nc))\nqueue.append((nr, nc))",
           expected: { kind: "prints", stdout: "(2, 7)\n" },
@@ -401,10 +401,10 @@ export default {
     {
       id: "no-mark",
       type: "predict",
-      title: "A recursive fill that never marks",
+      title: "The size of a patch",
       subskills: ["mark-on-reach", "neighbours"],
       prompt: [
-        "`size` should return how many `o` cells are joined to the start cell. The grid is a list of lists, so it can be changed.",
+        "`size` should return how many `o` cells are joined, side to side, to the start cell, counting that cell too.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -428,8 +428,7 @@ export default {
       ],
       followUps: [
         {
-          question:
-            "Look at the changed program, where each `o` cell is counted once. What is printed now?",
+          question: "Look at the changed program. What is printed now?",
           line: 6,
           replacement: 'grid[r][c] = "x"\ntotal = 1',
           expected: { kind: "prints", stdout: "3\n" },
@@ -557,11 +556,6 @@ export default {
           },
         },
         {
-          question: "How many times does line 8 run?",
-          answer: "5, once per spill: each run starts a new fill.",
-          check: { kind: "runs", line: 8, expected: 5 },
-        },
-        {
           question:
             "(1, 1) is oil, and the scan reaches it at `r` 1. Is it already in `seen` then?",
           answer:
@@ -575,13 +569,14 @@ export default {
         },
         {
           question:
-            "(2, 2) touches (1, 1) and (1, 3) at their corners. Why is it a spill of its own?",
+            "Suppose line 7 tested only for oil and not for `seen`. How many sizes would the function return?",
           answer:
-            "Only the four side neighbours are checked on line 14, so cells that meet at a corner are never joined.",
+            "9, one for each oil cell. Every oil cell would start a fill, and the cells already marked would each add a 1.",
           check: { kind: "judged" },
         },
         {
-          question: "How many spills would there be if diagonal neighbours counted as joined?",
+          question:
+            "How many spills would there be if cells that meet at a corner also counted as joined?",
           answer:
             "3: (2, 2) would join the first two spills into one, and (3, 0) and (3, 4) would stay apart.",
           check: { kind: "judged" },
@@ -612,12 +607,12 @@ export default {
 
         def inland(m):
             rows, cols = len(m), len(m[0])
+            edge = [(0, c) for c in range(cols)] + [(rows - 1, c) for c in range(cols)]
+            edge += [(r, 0) for r in range(rows)] + [(r, cols - 1) for r in range(rows)]
             reached = set()
-            for r in range(rows):
-                for c in range(cols):
-                    on_edge = r == 0 or r == rows - 1 or c == 0 or c == cols - 1
-                    if on_edge and m[r][c] == "~":
-                        flood(m, r, c, reached)
+            for r, c in edge:
+                if m[r][c] == "~":
+                    flood(m, r, c, reached)
             lakes = 0
             for r in range(rows):
                 for c in range(cols):
@@ -638,12 +633,12 @@ export default {
           check: { kind: "stdout", expected: "(7, 3)\n" },
         },
         {
-          question: "How many fills does the border loop start at line 19?",
+          question: "How many times does line 19 start a fill?",
           answer: "1, from (0, 2), the only water on the border.",
           check: { kind: "runs", line: 19, expected: 1 },
         },
         {
-          question: "Which cells are in `reached` once the border loop is done?",
+          question: "Which cells are in `reached` when line 20 runs?",
           answer: "(0, 2), (1, 2) and (1, 1).",
           check: {
             kind: "value",
@@ -653,15 +648,15 @@ export default {
           },
         },
         {
-          question: "How many times does line 24 run?",
-          answer: "7: the five cells of the right-hand lake and the two of the left-hand one.",
-          check: { kind: "runs", line: 24, expected: 7 },
+          question: "How many times is `flood` called in all, counting the calls it makes itself?",
+          answer: "13: once from line 19, then four times from each of the 3 cells it marks.",
+          check: { kind: "runs", line: 2, expected: 13 },
         },
         {
           question:
             "Another way is to start a fill from each water cell and ask whether it ever reaches the edge. Why is starting from the border better?",
           answer:
-            "From the border, every cell is marked at most once, so the whole job is O(rows x cols). Asking from each water cell repeats the same fill for every cell of a lake, which costs up to the square of the number of cells.",
+            "From the border, every cell is marked at most once, so the work grows with the number of cells. Asking from each water cell repeats the same fill for every cell of a lake, which costs up to the square of the number of cells.",
           check: { kind: "judged" },
         },
       ],
@@ -669,10 +664,10 @@ export default {
     {
       id: "two-edges",
       type: "predict",
-      title: "A border loop that checks two edges",
+      title: "Lake cells on a coastal map",
       subskills: ["border-inward"],
       prompt: [
-        "This version of `inland` tries to count lake cells (water cells that do not reach the border), but its border test is wrong.",
+        "`inland` should count the lake cells of a map: water (`~`) that no path of water, moving side to side, joins to the edge of the map.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -727,10 +722,10 @@ export default {
     {
       id: "one-exit-at-a-time",
       type: "predict",
-      title: "Two exits searched one after the other",
+      title: "Walking times in a hall",
       subskills: ["multi-source-bfs"],
       prompt: [
-        "A hall has two exits. `walk_times` should give every square its distance to the nearer exit. It runs a breadth-first search from each exit in turn, with one shared dictionary of distances.",
+        "A hall has two exits. `walk_times` should give every square its distance, in steps, to the nearer exit.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -849,9 +844,9 @@ export default {
         },
         {
           question:
-            "For a plan of R rows and C columns, give the time in Big-O and say what limits each count.",
+            "For a plan of R rows and C columns, what is the time in Big-O, and why can it not be more?",
           answer:
-            "O(R x C). Marking keeps each square to one turn of the `while` loop, and each turn does four checks, so the work is at most 4 x R x C. The queue and `seen` hold at most R x C squares, so the space is O(R x C) too.",
+            "O(R x C). Marking keeps each square to one turn of the `while` loop, and each turn does four checks, so the work is at most 4 x R x C.",
           check: { kind: "judged" },
         },
       ],

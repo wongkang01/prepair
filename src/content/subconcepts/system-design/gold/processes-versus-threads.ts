@@ -327,13 +327,13 @@ export default {
       prompt: [
         "Trace this program. The threads and the process run one at a time, because each is joined before the next starts.",
         '```python\nimport threading\nimport multiprocessing\n\nvisits = 0\nnames = []\n\ndef visit(name):\n    global visits\n    visits += 1\n    names.append(name)\n\nif __name__ == "__main__":\n    a = threading.Thread(target=visit, args=("a",))\n    a.start()\n    a.join()\n    p = multiprocessing.Process(target=visit, args=("p",))\n    p.start()\n    p.join()\n    b = threading.Thread(target=visit, args=("b",))\n    b.start()\n    b.join()\n    print(visits, names)\n```',
-        "For each moment, give `visits` and `names` as the main thread sees them, and say why.",
+        "For each moment, give `visits` and `names` as the main thread sees them, and say why. Each change is made to the program above, on its own.",
       ],
       table: {
         promptLabel: "Moment",
         columns: [
           { id: "visits", label: "visits", marking: "exact" },
-          { id: "names", label: "names, or printed line", marking: "judged" },
+          { id: "names", label: "names", marking: "judged" },
           { id: "why", label: "Why", marking: "judged" },
         ],
         rows: [
@@ -365,20 +365,21 @@ export default {
             calc: { visits: "1 + 1" },
           },
           {
-            prompt: "What the last line prints",
+            prompt:
+              "At the end, when line 19 makes `b` with `multiprocessing.Process` instead of `threading.Thread`",
             cells: {
-              visits: "2",
-              names: "`2 ['a', 'b']`",
-              why: "Two of the three calls ran in the main thread's process.",
+              visits: "1",
+              names: "`['a']`",
+              why: "Only the call for `a` now runs in the main thread's process. The other two change globals of their own.",
             },
-            calc: { visits: "1 + 1" },
+            calc: { visits: "0 + 1" },
           },
           {
             prompt:
-              'Change line 16 to `p = threading.Thread(target=visit, args=("p",))`. What does the last line print now?',
+              "At the end, when line 16 makes `p` with `threading.Thread` instead of `multiprocessing.Process`",
             cells: {
               visits: "3",
-              names: "`3 ['a', 'p', 'b']`",
+              names: "`['a', 'p', 'b']`",
               why: "All three calls now run as threads of one process and share both globals.",
             },
             calc: { visits: "1 + 1 + 1" },
@@ -534,73 +535,77 @@ export default {
       subskills: ["costs"],
       prompt: [
         "A server handles 400 requests a second. On its machine, starting a process takes 20 ms of CPU time and starting a thread takes 0.05 ms. A switch between two processes costs 5 µs, and a switch between two threads of one process costs 2 µs, before any cache effects. Copying data between processes runs at 2,000 MB a second.",
-        "Work out each cost, and say what it tells you.",
+        "For each row, work out the value, then answer the question after it.",
       ],
       table: {
-        promptLabel: "Question",
+        promptLabel: "Value, then a question",
         columns: [
           { id: "value", label: "Value", marking: "exact" },
-          { id: "meaning", label: "What it tells you", marking: "judged" },
+          { id: "meaning", label: "Answer to the question", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "CPU time spent each second starting one new process per request, in ms",
+            prompt:
+              "CPU time spent each second starting one new process per request, in ms. How many cores does that keep busy?",
             cells: {
               value: "8,000",
-              meaning:
-                "8 seconds of CPU every second: eight cores doing nothing but starting processes.",
+              meaning: "8 cores, doing nothing but starting processes",
             },
             calc: { value: "400 * 20", meaning: "400 * 20 / 1000" },
           },
           {
-            prompt: "CPU time spent each second starting one new thread per request, in ms",
+            prompt:
+              "CPU time spent each second starting one new thread per request, in ms. What share of one core is that?",
             cells: {
               value: "20",
-              meaning: "2 percent of one core, which is affordable.",
+              meaning: "2 percent",
             },
             calc: { value: "400 * 0.05", meaning: "400 * 0.05 / 1000 * 100" },
           },
           {
-            prompt: "How many times more a process costs to start than a thread",
+            prompt:
+              "How many times more a process costs to start than a thread. What does the kernel have to set up for a process and not for a thread?",
             cells: {
               value: "400",
-              meaning: "The address space is what costs: a thread needs only a stack.",
+              meaning:
+                "An address space. A thread uses the one that is there, and needs only a stack.",
             },
             calc: { value: "20 / 0.05" },
           },
           {
-            prompt: "Start-up cost, in ms, of a pool of 16 worker processes started once",
+            prompt:
+              "Start-up cost, in ms, of a pool of 16 worker processes. Why can the server afford this, when it cannot afford row 1?",
             cells: {
               value: "320",
-              meaning:
-                "Paid once at start-up instead of every second. A pool removes the creation cost from the request path.",
+              meaning: "The pool is started once, and its workers then serve every request.",
             },
             calc: { value: "16 * 20" },
           },
           {
-            prompt: "CPU time each second, in ms, for 10,000 process switches",
+            prompt:
+              "CPU time each second, in ms, for 10,000 process switches. What slows the new process down after the switch itself is over?",
             cells: {
               value: "50",
               meaning:
-                "5 percent of a core, before the cold caches and TLB that a change of address space leaves behind.",
+                "The caches and the TLB hold little that is of use to it, so its first memory accesses are slow.",
             },
-            calc: { value: "10_000 * 5 / 1000", meaning: "10_000 * 5 / 1000 / 1000 * 100" },
+            calc: { value: "10_000 * 5 / 1000" },
           },
           {
-            prompt: "CPU time each second, in ms, for 10,000 thread switches",
+            prompt:
+              "CPU time each second, in ms, for 10,000 switches between threads of one process. Why is each one cheaper than a process switch?",
             cells: {
               value: "20",
-              meaning:
-                "2 percent of a core, and the caches stay useful because the memory is the same.",
+              meaning: "The memory map stays the same, and so does most of what the caches hold.",
             },
-            calc: { value: "10_000 * 2 / 1000", meaning: "10_000 * 2 / 1000 / 1000 * 100" },
+            calc: { value: "10_000 * 2 / 1000" },
           },
           {
-            prompt: "Time, in ms, to hand a 40 MB result from a worker process to its parent",
+            prompt:
+              "Time, in ms, to copy a 40 MB result from a worker process to its parent. What would a worker thread hand over instead?",
             cells: {
               value: "20",
-              meaning:
-                "Plus the time to serialise it. A worker thread hands over a reference to the same object and copies nothing.",
+              meaning: "A reference to the same object, with nothing copied",
             },
             calc: { value: "40 / 2000 * 1000" },
           },
@@ -660,8 +665,8 @@ export default {
             prompt: "Cached address translations in the TLB",
             cells: {
               same: "No",
-              other: "Yes",
-              why: "In case A they stay valid. In case B the old translations are useless to the new process: they are flushed, or ignored where the CPU tags them by address space, and the new process starts cold.",
+              other: "No",
+              why: "Nothing saves or loads them. In case A they stay valid. In case B they are flushed, or ignored where the CPU tags them by address space, and the new process fills the TLB again as it runs.",
             },
           },
         ],
@@ -710,12 +715,12 @@ export default {
           },
           {
             prompt:
-              "The parent needs the child's list. Give `p` a target of its own that also takes a `multiprocessing.Queue` called `q`: it appends to `rows` as `tag` does, then runs `q.put(rows)`. The parent runs `got = q.get()` before `p.join()`. What is `len(got)`?",
+              'Give `p` a target of its own that also takes a `multiprocessing.Queue` called `q`: it appends to `rows` as `tag` does, then runs `q.put(rows)`. The parent runs `got = q.get()`, then `p.join()`, then `got.append("seen")`. What does `print(len(rows))` show after that?',
             cells: {
-              answer: "4",
-              why: "The queue carries a copy of the child's list back through the operating system, which is a cost a thread never pays. A global or a return value would have stayed inside the child.",
+              answer: "3",
+              why: "`got` is a new list, built from the copy that came through the queue. Changing it changes neither the parent's `rows` nor the child's.",
             },
-            calc: { answer: "3 + 1" },
+            calc: { answer: "2 + 1" },
           },
         ],
       },
@@ -727,8 +732,8 @@ export default {
       subskills: ["shared-variables"],
       prompt: [
         "Read this program. `threading.local()` makes an object whose attributes have a separate value in each thread.",
-        '```python\nimport threading\n\nPAGE_SIZE = 20\nseen = {}\nmine = threading.local()\n\nclass Tally:\n    runs = 0\n\n    def __init__(self):\n        self.count = 0\n\ndef work(name, tally, batch):\n    done = len(batch)\n    mine.name = name\n    batch.append(name)\n    tally.count += 1\n    Tally.runs += 1\n    seen[name] = done\n\nt = Tally()\nshared_batch = []\nx = threading.Thread(target=work, args=("x", t, shared_batch))\ny = threading.Thread(target=work, args=("y", t, []))\nx.start()\nx.join()\ny.start()\ny.join()\nprint(seen, t.count, Tally.runs, shared_batch)\n```',
-        "For each value, say whether threads `x` and `y` share it, and why. The last row asks for the printed line.",
+        '```python\nimport threading\n\nPAGE_SIZE = 20\nseen = {}\nmine = threading.local()\n\nclass Tally:\n    runs = 0\n\n    def __init__(self):\n        self.count = 0\n\ndef work(name, tally, batch):\n    done = len(batch)\n    mine.name = name\n    batch.append(name)\n    tally.count += 1\n    Tally.runs += 1\n    seen[name] = done\n\nt = Tally()\nshared_batch = []\nx = threading.Thread(target=work, args=("x", t, shared_batch))\ny = threading.Thread(target=work, args=("y", t, []))\nx.start()\nx.join()\ny.start()\ny.join()\n```',
+        "For each value, say whether threads `x` and `y` share it, and why.",
       ],
       table: {
         promptLabel: "Value",
@@ -737,7 +742,7 @@ export default {
             id: "shared",
             label: "Shared by x and y",
             marking: "choice",
-            options: ["Yes", "No", "Not a question of sharing"],
+            options: ["Yes", "No"],
           },
           { id: "why", label: "Why", marking: "judged" },
         ],
@@ -746,7 +751,7 @@ export default {
             prompt: "`PAGE_SIZE`",
             cells: {
               shared: "Yes",
-              why: "A module global. Nothing writes it, so sharing it is harmless.",
+              why: "A module global, which both threads can read.",
             },
           },
           {
@@ -784,14 +789,6 @@ export default {
               shared: "No",
               why: "`x` gets `shared_batch` and `y` gets a new empty list. `x`'s list is shared with the main thread, but not with `y`.",
             },
-          },
-          {
-            prompt: "The printed line",
-            cells: {
-              shared: "Not a question of sharing",
-              why: "`{'x': 0, 'y': 0} 2 2 ['x']`. Each thread's `batch` was empty when it read its length.",
-            },
-            calc: { why: ["0", "1 + 1"] },
           },
         ],
       },
@@ -855,9 +852,8 @@ export default {
         ],
       },
       markingNotes: [
-        "The reason must name the deciding property: sharing a large in-memory object, or isolation from crashes, untrusted code or leaks.",
-        "For the web server, a pool of threads is a better answer than a new thread per request; give full credit to either with the right reason.",
-        'An answer of "threads, because they are cheaper" for the customer scripts fails the row: cheaper is not safer.',
+        "The reason that decides is either a large object in memory that the units share, or isolation from crashes, untrusted code or leaks. One such reason is enough.",
+        "For the web server, a pool of threads and a new thread for each request are both right.",
       ],
     },
   ],
@@ -1064,23 +1060,24 @@ export default {
       {
         id: "process-owns",
         subskill: "process",
-        question: "What does a running process have that the program file on disk does not?",
+        question:
+          "A process ends without freeing its memory or closing its files. What is still there afterwards?",
         options: [
-          { correct: true, text: "Its own address space, holding its globals, heap and stacks" },
           {
             correct: false,
-            text: "Nothing of its own: every process of one program uses the same variables",
-            wrongIdea: "Two processes share variables by default.",
+            text: "The heap it never freed, until the machine restarts",
+            wrongIdea: "A leak outlives the process that made it.",
+          },
+          { correct: true, text: "The data it had written to disk, until something deletes it" },
+          {
+            correct: false,
+            text: "The files it left open, until another process closes them",
+            wrongIdea: "An open file belongs to the machine rather than to the process.",
           },
           {
             correct: false,
-            text: "Its own heap for each of its threads",
-            wrongIdea: "Each thread has its own heap.",
-          },
-          {
-            correct: false,
-            text: "Only a name in the task manager",
-            wrongIdea: "A process is just the program under another name.",
+            text: "The globals it had set, until the same program starts again",
+            wrongIdea: "Globals belong to the program rather than to one run of it.",
           },
         ],
       },
@@ -1088,23 +1085,23 @@ export default {
         id: "second-copy",
         subskill: "process",
         question:
-          "A shell starts one script twice, as two processes. One of them sets its global `level` to 11. What does the other see?",
+          "A shell starts one script twice, as two processes. One of them sets its global `level` to 11. What does the other find in `level`?",
         options: [
           {
             correct: false,
-            text: "11, because both run the same script",
-            wrongIdea: "Two processes share variables by default.",
+            text: "11, because `level` belongs to the script that both are running",
+            wrongIdea: "A global belongs to the program, so all its processes share one.",
           },
           {
             correct: false,
-            text: "11, once the operating system copies the change across",
-            wrongIdea: "Two processes share variables by default.",
+            text: "11, once the operating system has copied the change across",
+            wrongIdea: "The operating system keeps the processes of one program in step.",
           },
-          { correct: true, text: "Its own `level`, unchanged" },
+          { correct: true, text: "The last value that it gave `level` itself" },
           {
             correct: false,
-            text: "An error, because two processes cannot run one script",
-            wrongIdea: "One program can run as only one process.",
+            text: "11 if it reads `level` after the write, and the old value before",
+            wrongIdea: "Two processes share variables by default, and only the timing matters.",
           },
         ],
       },
@@ -1159,26 +1156,24 @@ export default {
         id: "send-to-child",
         subskill: "costs",
         question:
-          "A parent process puts a 250 MB list on a `multiprocessing.Queue` for a worker process that is already running. What does that cost?",
+          "A parent process puts a 250 MB list on a `multiprocessing.Queue` for a worker process that is already running. What does the worker get?",
         options: [
           {
             correct: false,
-            text: "Nothing: the worker reads the parent's list in place",
-            wrongIdea: "Two processes share variables by default.",
+            text: "A reference to the parent's list, as a thread would",
+            wrongIdea:
+              "A queue between processes hands over a reference, as one between threads does.",
           },
+          { correct: true, text: "A list of its own, rebuilt from bytes that were copied across" },
           {
-            correct: true,
-            text: "The list is serialised and copied across to the worker, which takes time and a second 250 MB",
+            correct: false,
+            text: "The parent's list, copied only if the worker changes it",
+            wrongIdea: "Copy-on-write covers data sent to a process that is already running.",
           },
           {
             correct: false,
-            text: "Nothing, as long as the worker only reads the list",
-            wrongIdea: "Two processes share variables by default.",
-          },
-          {
-            correct: false,
-            text: "The same as handing it to a thread",
-            wrongIdea: "Processes communicate as cheaply as threads.",
+            text: "The parent's list, locked while the worker reads it in place",
+            wrongIdea: "Two processes can use one object if they take turns.",
           },
         ],
       },
@@ -1186,53 +1181,47 @@ export default {
         id: "switch-extra",
         subskill: "costs",
         question:
-          "What does a switch between two processes cost that a switch between two threads of one process does not?",
+          "A team splits a server's 24 threads over two processes. The number of switches a second stays the same, but some of them now cost more. What do those switches add?",
         options: [
           {
             correct: false,
-            text: "Saving the program counter",
-            wrongIdea: "A thread switch saves nothing.",
-          },
-          {
-            correct: true,
-            text: "Changing the memory map, which leaves the new process with cold caches and TLB",
+            text: "Saving the registers, which the threads of one process share",
+            wrongIdea: "The threads of one process share their registers.",
           },
           {
             correct: false,
-            text: "Copying the old process's heap to disk",
-            wrongIdea: "A switch copies memory.",
+            text: "Copying the heap of the old process out of the way",
+            wrongIdea: "A switch moves the contents of memory.",
           },
           {
             correct: false,
-            text: "Nothing: the two cost exactly the same",
-            wrongIdea: "Threads and processes cost the same to switch.",
+            text: "Starting a thread in the process that runs next",
+            wrongIdea: "A switch to another process creates a thread in it.",
           },
+          { correct: true, text: "Changing the memory map, so that cached translations miss" },
         ],
       },
       {
         id: "untrusted-decoders",
         subskill: "isolation",
         question:
-          "A photo site decodes uploaded files with an image library that sometimes crashes on corrupt files. How should the decoders run?",
+          "A photo site decodes uploads with a C library that sometimes hits a segmentation fault on a corrupt file. Which set-up loses only that one upload?",
         options: [
           {
             correct: false,
-            text: "As threads, because they are cheaper and therefore safer",
-            wrongIdea: "Threads are the safer choice because they are cheaper.",
-          },
-          {
-            correct: true,
-            text: "As separate processes, so a crash takes down one decoder and not the site",
+            text: "Threads, with a `try` block around every call to the library",
+            wrongIdea: "A segmentation fault can be caught like an exception.",
           },
           {
             correct: false,
-            text: "As threads, because each thread has its own heap and cannot damage the others",
-            wrongIdea: "Each thread has its own heap.",
+            text: "Threads, from a pool that replaces any worker that dies",
+            wrongIdea: "A crash in native code ends only the thread it happens in.",
           },
+          { correct: true, text: "Processes, from a pool that replaces any worker that dies" },
           {
             correct: false,
-            text: "As threads, because a crash in one thread never affects another",
-            wrongIdea: "A thread is isolated like a process.",
+            text: "One process that only decodes, with a thread for each upload",
+            wrongIdea: "Moving the decoders out of the site also protects them from each other.",
           },
         ],
       },
@@ -1240,26 +1229,23 @@ export default {
         id: "move-to-threads",
         subskill: "isolation",
         question:
-          "A team moves its job runner from one process per job to one thread per job, to save memory. What do they give up?",
+          "A Python job runner moves from one process per job to one thread per job. The jobs are the team's own code. What can happen now that could not happen before?",
         options: [
           {
             correct: false,
-            text: "Nothing: threads are cheaper, so they are also the safer choice",
-            wrongIdea: "Threads are the safer choice because they are cheaper.",
+            text: "A job raises an exception, and the other jobs stop with it",
+            wrongIdea: "An exception in one thread ends all the others.",
           },
           {
             correct: false,
-            text: "Nothing, because the job processes already shared their variables",
-            wrongIdea: "Two processes share variables by default.",
+            text: "A job recurses deeply, and uses up the other jobs' stack",
+            wrongIdea: "The threads of a process share one stack.",
           },
-          {
-            correct: true,
-            text: "Isolation: one job's crash or stray write can now reach every other job",
-          },
+          { correct: true, text: "A job changes a module's setting, and the other jobs see it" },
           {
             correct: false,
-            text: "The ability to share data between jobs",
-            wrongIdea: "Threads share less than processes.",
+            text: "A job waits for a slow file, and the other jobs wait with it",
+            wrongIdea: "A process runs its threads only while none of them is waiting.",
           },
         ],
       },
@@ -1267,50 +1253,47 @@ export default {
         id: "plugin-host",
         subskill: "isolation",
         question:
-          "An editor runs every extension as a thread inside the editor. Which problem follows from that choice?",
+          "An editor runs its extensions as threads. One extension is found reading saved passwords from the editor's memory. Which change stops that and keeps the extension?",
         options: [
           {
             correct: false,
-            text: "None, because threads are the safer choice when they are cheaper",
-            wrongIdea: "Threads are the safer choice because they are cheaper.",
-          },
-          {
-            correct: true,
-            text: "An extension can read or overwrite any of the editor's memory",
+            text: "Give the extension's thread a heap of its own",
+            wrongIdea: "Each thread has its own heap, or can be given one.",
           },
           {
             correct: false,
-            text: "Each extension needs its own copy of the open file",
-            wrongIdea: "Each thread has its own heap.",
+            text: "Keep the passwords in a local variable of the main thread",
+            wrongIdea: "A thread's stack is out of reach of the other threads.",
           },
           {
             correct: false,
-            text: "Extensions cannot see the open file at all",
-            wrongIdea: "Each thread has its own heap.",
+            text: "Take a lock before the passwords are read or written",
+            wrongIdea: "A lock keeps data from code that does not ask for the lock.",
           },
+          { correct: true, text: "Run the extension in a process, and send it the open text" },
         ],
       },
       {
         id: "which-is-shared",
         subskill: "shared-variables",
         question:
-          "Two threads run `def scan(lines): found = []` and then each appends to a module-level list `MATCHES`. Which do they share?",
+          "Two threads run `def scan(lines): found = []` and then each appends to a module-level list `MATCHES`. Which of the two lists do they share?",
         options: [
-          { correct: true, text: "`MATCHES`" },
+          { correct: true, text: "`MATCHES`, because there is one copy of it in the process" },
           {
             correct: false,
-            text: "`found`, because it is created by the same function",
+            text: "`found`, because both threads run the same function",
             wrongIdea: "A function's local variables are shared by every thread that runs it.",
           },
           {
             correct: false,
-            text: "Nothing, because each thread has its own heap",
-            wrongIdea: "Each thread has its own heap.",
+            text: "Both `found` and `MATCHES`, because threads share all memory",
+            wrongIdea: "Sharing an address space makes every local variable a shared one.",
           },
           {
             correct: false,
-            text: "Both `found` and `MATCHES`",
-            wrongIdea: "A function's local variables are shared by every thread that runs it.",
+            text: "Neither, because each thread imports the module for itself",
+            wrongIdea: "Each thread has its own copy of the globals.",
           },
         ],
       },
@@ -1318,27 +1301,24 @@ export default {
         id: "local-escapes",
         subskill: "shared-variables",
         question:
-          "Each of two threads makes `buf = []` inside its function and then appends `buf` to a global list `ALL`. Which statement is true?",
+          'Threads S and R each make `buf = []` inside their function and append it to a global list `ALL`, S first. R then runs `ALL[0].append("x")`. What does S find in its own `buf`?',
         options: [
           {
             correct: false,
-            text: "Neither list can be reached by the other thread, because each thread has its own heap",
-            wrongIdea: "Each thread has its own heap.",
-          },
-          {
-            correct: true,
-            text: "The name `buf` is private to each thread, but both lists can now be reached by either thread through `ALL`",
+            text: "Nothing, because `buf` is a local variable on S's stack",
+            wrongIdea: "An object named by a local variable is out of reach of the other threads.",
           },
           {
             correct: false,
-            text: "Both threads share one `buf`, because they run the same line",
-            wrongIdea: "A function's local variables are shared by every thread that runs it.",
-          },
-          {
-            correct: false,
-            text: "`ALL` holds copies of the lists, so changing a `buf` later changes nothing in `ALL`",
+            text: "Nothing, because `ALL` was given a copy of the list",
             wrongIdea: "Storing an object in a shared list copies it.",
           },
+          {
+            correct: false,
+            text: "The new item, because both threads have one `buf`",
+            wrongIdea: "A function's local variables are shared by every thread that runs it.",
+          },
+          { correct: true, text: "The new item, because `ALL[0]` is the list S made" },
         ],
       },
     ],
@@ -1349,19 +1329,19 @@ export default {
           {
             id: "first",
             label: "First choice",
-            asks: "Why the first system uses the unit it uses, and what that unit protects or saves.",
+            asks: "Why the first system uses the unit it uses: two things that this unit protects or saves.",
             subskills: ["isolation", "process"],
           },
           {
             id: "second",
             label: "Second choice",
-            asks: "Why the second system uses the unit it uses, and what that unit protects or saves.",
+            asks: "Why the second system uses the unit it uses: two things that this unit protects or saves.",
             subskills: ["isolation", "thread"],
           },
           {
             id: "costs",
             label: "What each pays",
-            asks: "The cost of each choice in creation, switching and communication.",
+            asks: "What each choice costs to create, to switch between and to pass data between.",
             subskills: ["costs"],
           },
         ],
@@ -1378,7 +1358,7 @@ export default {
           {
             id: "own",
             label: "Per thread",
-            asks: "Every name that belongs to one thread alone.",
+            asks: "Every name or object that only one thread can reach.",
             subskills: ["shared-variables", "thread"],
           },
           {
@@ -1420,18 +1400,17 @@ export default {
         prompt:
           "A browser runs each tab as a process and a web server runs each request on a thread. Explain both choices.",
         judgeLooksFor: [
-          "Tabs load code from untrusted sites, so a tab must not read another tab's memory.",
-          "A crashed tab takes down only its own process.",
-          "Requests on one server are the server's own code and share its caches and connection pool.",
-          "Threads are cheap to create and switch, which matters at many requests a second.",
-          "The browser pays for isolation with memory and with copying messages between processes.",
+          "Two things a process gives a tab, such as keeping an untrusted site out of other tabs' memory, and a crash that stays in one tab.",
+          "Two things a thread gives a request, such as reading the server's caches and connection pool without a copy, and a cheap start.",
+          "Processes cost more to create and to switch between than threads.",
+          "Messages between processes are copied, while threads pass a reference to the same object.",
         ],
       },
       {
         id: "mark-shared",
         form: "shared-marking",
         prompt:
-          'Mark the shared variables in this 15-line threaded program.\n\n```python\nimport threading\n\nRATE = 1.25\norders = []\n\ndef price(item, qty):\n    subtotal = item["cost"] * qty\n    orders.append(subtotal * RATE)\n    item["sold"] = item.get("sold", 0) + qty\n\nstock = {"cost": 8}\na = threading.Thread(target=price, args=(stock, 2))\nb = threading.Thread(target=price, args=({"cost": 4}, 3))\na.start(); a.join(); b.start(); b.join()\nprint(orders, stock)\n```',
+          'Mark the shared variables in this 15-line threaded program. Count the main thread as a thread too.\n\n```python\nimport threading\n\nRATE = 1.25\norders = []\n\ndef price(item, qty):\n    subtotal = item["cost"] * qty\n    orders.append(subtotal * RATE)\n    item["sold"] = item.get("sold", 0) + qty\n\nstock = {"cost": 8}\na = threading.Thread(target=price, args=(stock, 2))\nb = threading.Thread(target=price, args=({"cost": 4}, 3))\na.start(); a.join(); b.start(); b.join()\nprint(orders, stock)\n```',
         judgeLooksFor: [
           "`RATE` and `orders` are globals, shared by every thread.",
           "`item`, `qty` and `subtotal` are locals, one set per call.",
@@ -1448,8 +1427,7 @@ export default {
           "The program counter, the registers and the stack pointer are saved and loaded.",
           "Between processes, the memory map changes as well.",
           "No useful work runs during the switch itself.",
-          "After a process switch the caches and the TLB are cold, so the new process runs slowly for a while.",
-          "A switch between threads of one process is cheaper because the address space stays.",
+          "After a process switch the caches or the TLB are cold, so the new process runs slowly for a while.",
         ],
       },
     ],

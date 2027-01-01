@@ -144,7 +144,7 @@ export default {
       title: "first_problem on four scripts",
       subskills: ["push-pop-match", "still-waiting", "two-failures"],
       prompt: [
-        "A script checker reads a small shell-like language one word at a time. `if` opens a block that `fi` closes, `do` one that `done` closes, and `case` one that `esac` closes, and blocks can nest. `first_problem(words)` returns the index of the first closing word that does not match, or of the earliest opener left waiting at the end, or -1 if the blocks are fine. The stack holds indices, not words.",
+        "A script checker reads a small shell-like language one word at a time. `if` opens a block that `fi` closes, `do` one that `done` closes, and `case` one that `esac` closes, and blocks can nest. `first_problem(words)` returns the index of the first closing word that does not match, or of the earliest opener left waiting at the end, or -1 if the blocks are fine.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:single-function",
@@ -181,9 +181,10 @@ export default {
           },
         },
         {
-          question: "What does each number on the stack stand for?",
+          question:
+            "What does an entry on `stack` stand for, and why is the top entry the only one the next closing word may close?",
           answer:
-            "The index of an opener whose closing word has not arrived yet. The top is the most recent one, so it is the only one the next closing word may close.",
+            "The index of an opener whose closing word has not arrived yet. The top is the most recent opener, and because blocks nest it has to be closed before any that opened earlier.",
           check: { kind: "judged" },
         },
         {
@@ -195,6 +196,7 @@ export default {
           question: "In the second call, what are `stack` and `w` when line 10 returns?",
           answer:
             "`[0, 2]` and `fi`: the top opener is the `do` at index 2, which a `fi` cannot close.",
+          format: "stack, w",
           check: {
             kind: "value",
             expr: "(stack, w)",
@@ -220,7 +222,7 @@ export default {
     {
       id: "ends-open",
       type: "predict",
-      title: "A checker with no end test",
+      title: "problem_at on four lines",
       subskills: ["two-failures"],
       prompt: [
         '`problem_at(text)` returns the index of the first closer that cannot be matched, or -1. The editor treats -1 as "brackets fine".',
@@ -262,10 +264,10 @@ export default {
     {
       id: "queue-instead",
       type: "predict",
-      title: "Matching against the oldest opener",
+      title: "matched_pairs on four strings",
       subskills: ["still-waiting"],
       prompt: [
-        "`matched_pairs(text)` counts how many closers match before the first one that does not. It keeps the waiting openers in a `deque` and takes them from the left.",
+        "`matched_pairs(text)` is meant to count how many closers match before the first one that does not.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -464,6 +466,7 @@ export default {
           question: "For the first `sub`, what are `a` and `b`?",
           answer:
             "`a` is 6 and `b` is 4: `b` is popped first, so it is the right-hand side, and the result is 2.",
+          format: "a, b",
           check: {
             kind: "value",
             expr: "(a, b)",
@@ -490,7 +493,7 @@ export default {
         },
         {
           question:
-            "How would you make a short program fail with a clear message instead of `IndexError`?",
+            "How would you change `run` so that a program that runs out of values fails with a clear message?",
           answer:
             "Before popping for an operation, check `len(stack) < 2` and raise `ValueError` naming the instruction.",
           check: { kind: "judged" },
@@ -500,10 +503,10 @@ export default {
     {
       id: "operand-order",
       type: "predict",
-      title: "Two pops in one expression",
+      title: "A shorter stack machine",
       subskills: ["token-stream"],
       prompt: [
-        "A shorter version of the controller pops both operands in one expression.",
+        "A toy controller runs instructions, one per string. `push n` puts a number on the stack, and `add` and `sub` replace the top two numbers with their result.",
         "Give the output without running the code.",
       ],
       program: py`

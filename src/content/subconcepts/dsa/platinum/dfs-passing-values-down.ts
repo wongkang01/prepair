@@ -221,6 +221,7 @@ export default {
         },
         {
           question: "How many `codes` frames are active when 7 is reached?",
+          format: "Count, a whole number",
           answer: "4: the root, 1, 5 and 7, the path from the root.",
           check: {
             kind: "value",
@@ -240,10 +241,10 @@ export default {
     {
       id: "shared-list-stored",
       type: "predict",
-      title: "Storing the shared path",
+      title: "trails on a park map",
       subskills: ["undo"],
       prompt: [
-        "`trails` collects every root-to-leaf path of a park map, with one list `path` shared by every call.",
+        "`trails` is meant to collect every root-to-leaf path of a park map in `out`.",
         "Give the output without running the code.",
       ],
       program: withNode(py`
@@ -270,7 +271,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 12 so that each stored path keeps its contents.",
+          question: "Change one line so that `found` holds the two paths.",
           line: 12,
           replacement: "out.append(path[:])",
           expected: {
@@ -283,10 +284,10 @@ export default {
     {
       id: "no-pop",
       type: "predict",
-      title: "A path that is never undone",
+      title: "walks on five letters",
       subskills: ["undo"],
       prompt: [
-        "`walks` stores a copy of the path at each leaf, but nothing ever removes a value from `path`.",
+        '`walks` is meant to store every root-to-leaf path as one string. `"-".join(path)` makes a new string from the letters in `path`, with a dash between them.',
         "Give the output without running the code.",
       ],
       program: withNode(py`
@@ -295,35 +296,37 @@ export default {
                 return
             path.append(node.val)
             if node.left is None and node.right is None:
-                out.append(path[:])
+                out.append("-".join(path))
             walks(node.left, path, out)
             walks(node.right, path, out)
 
         got = []
-        walks(Node(1, Node(2, Node(4), Node(5)), Node(3)), [], got)
+        walks(Node("a", Node("b", Node("d"), Node("e")), Node("c")), [], got)
         print(got)
       `),
-      expected: { kind: "prints", stdout: "[[1, 2, 4], [1, 2, 4, 5], [1, 2, 4, 5, 3]]\n" },
+      expected: { kind: "prints", stdout: "['a-b-d', 'a-b-d-e', 'a-b-d-e-c']\n" },
       explanation: [
-        "The first leaf, 4, is stored correctly.",
-        "Then 4 stays in the list, so 5 is appended after it, and 3 after both. Each stored path holds every node visited so far in preorder, not the path from the root.",
+        "All the calls share one list, and no call takes its own letter off again. The first leaf, d, is stored correctly.",
+        "Then d stays in the list, so e is appended after it, and c after both. Each string holds every node visited so far in preorder, not the path from the root.",
+        "There are two cures: each call removes its letter once both of its calls have returned, or each call builds a list of its own, which copies the path at every node.",
       ],
       followUps: [
         {
-          question: "Replace line 14 with the same call followed by the missing undo.",
-          line: 14,
-          replacement: "walks(node.right, path, out)\npath.pop()",
-          expected: { kind: "prints", stdout: "[[1, 2, 4], [1, 2, 5], [1, 3]]\n" },
+          question:
+            "Change only line 10, where a letter joins the path, so that the program prints `['a-b-d', 'a-b-e', 'a-c']`.",
+          line: 10,
+          replacement: "path = path + [node.val]",
+          expected: { kind: "prints", stdout: "['a-b-d', 'a-b-e', 'a-c']\n" },
         },
       ],
     },
     {
       id: "even-ends",
       type: "trace",
-      title: "even_ends with append and pop",
+      title: "even_ends on six nodes",
       subskills: ["undo", "leaf-only"],
       prompt: [
-        "`even_ends` collects the root-to-leaf paths that end at an even leaf, with one shared list.",
+        "`even_ends` collects the total of each root-to-leaf path that ends at an even leaf. One list, `path`, is shared by every call.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:recursion",
@@ -333,7 +336,7 @@ export default {
                 return
             path.append(node.val)
             if node.left is None and node.right is None and node.val % 2 == 0:
-                out.append(path[:])
+                out.append(sum(path))
             even_ends(node.left, path, out)
             even_ends(node.right, path, out)
             path.pop()
@@ -376,8 +379,8 @@ export default {
         },
         {
           question: "What is printed?",
-          answer: "`[[7, 3, 8], [7, 6, 2]]`",
-          check: { kind: "stdout", expected: "[[7, 3, 8], [7, 6, 2]]\n" },
+          answer: "`[18, 15]`: 7 + 3 + 8, then 7 + 6 + 2.",
+          check: { kind: "stdout", expected: "[18, 15]\n" },
         },
         {
           question: "How many times does line 15 run?",
@@ -386,9 +389,9 @@ export default {
         },
         {
           question:
-            "Each copy on line 12 costs the length of the path. Bound the total work for n nodes and height h.",
+            "Each `sum` on line 12 costs the length of the path. Bound the total work in Big-O for n nodes and height h, and say why.",
           answer:
-            "The walk is O(n). A copy costs at most h + 1 and happens at most once per leaf, so the copies add O(n h) at worst, which dominates on a tall tree with many leaves.",
+            "O(n h) at worst. The walk itself is O(n), but each leaf can add a sum over up to h + 1 values, and a tall tree can have many leaves.",
           check: { kind: "judged" },
         },
       ],
@@ -396,10 +399,10 @@ export default {
     {
       id: "none-is-not-a-leaf",
       type: "predict",
-      title: "Counting paths at None",
+      title: "count_paths on two trees",
       subskills: ["leaf-only"],
       prompt: [
-        "`count_paths` is meant to count the root-to-leaf paths whose total is at most `limit`. It checks the total when it reaches `None`.",
+        "`count_paths` is meant to count the root-to-leaf paths whose total is at most `limit`.",
         "Give the output without running the code.",
       ],
       program: withNode(py`
@@ -421,7 +424,7 @@ export default {
       followUps: [
         {
           question:
-            "Look at the changed program, where line 11 checks for a leaf first before recursing. What is printed now?",
+            "Line 11 is replaced by the three lines shown, and nothing else changes. What is printed now?",
           line: 11,
           replacement:
             "if node.left is None and node.right is None:\n    return 1 if total <= limit else 0\nreturn count_paths(node.left, total, limit) + count_paths(node.right, total, limit)",
@@ -631,7 +634,7 @@ export default {
     {
       id: "pivots",
       type: "trace",
-      title: "pivots: one value down, two up",
+      title: "pivots on seven nodes",
       subskills: ["down-or-up", "path-parameter"],
       prompt: [
         "A node is a pivot when the sum of the values above it, its ancestors, equals the sum of the values below it, its descendants. `pivots(node, above)` receives the sum above `node` and returns two numbers: the sum of its whole subtree and the number of pivots in it.",
@@ -695,9 +698,9 @@ export default {
         },
         {
           question:
-            "Which value travels down and which travels up? Could the sum above be returned up instead?",
+            "Could a call get the sum above its node from what its two recursive calls return, instead of from `above`? Say why.",
           answer:
-            "The sum of the ancestors travels down as `above`; the sum of the subtree travels up. The sum above depends only on ancestors, which a call's children know nothing about, so it can only come down.",
+            "No. That sum depends only on the node's ancestors, and the calls on its children return facts about what is below it. Only the parent knows it, so it has to come down.",
           check: { kind: "judged" },
         },
       ],
@@ -705,10 +708,10 @@ export default {
     {
       id: "shared-default",
       type: "predict",
-      title: "A list as a default argument",
+      title: "leaf_names called twice",
       subskills: ["helper"],
       prompt: [
-        "`leaf_names` avoids a helper by giving `out` a default value, so callers can pass only the root.",
+        "`leaf_names(root)` is meant to return the names at the leaves of one tree.",
         "Give the output without running the code.",
       ],
       program: withNode(py`
@@ -731,7 +734,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 17 so that the second call prints only its own leaf.",
+          question: "Change one line so that each call prints the leaves of its own tree only.",
           line: 17,
           replacement: 'print(leaf_names(Node("fir"), []))',
           expected: { kind: "prints", stdout: "['ash', 'elm']\n['fir']\n" },

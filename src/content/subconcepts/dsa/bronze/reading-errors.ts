@@ -55,7 +55,7 @@ export default {
         title: "Syntax, runtime, logic",
         statement: "Classify a failure as a syntax error, a runtime error or a logic error.",
         opening:
-          '"Three programs fail. One is meant to print a weekly total, prints 0 and ends normally. One prints four lines, then stops at line 6 with TypeError. One prints nothing at all, because its last line is missing a colon. Classify each, and say how you know."',
+          '"Three programs fail. One is meant to print a weekly total, prints 0 and ends normally. One prints four lines, then stops at line 6 with TypeError. One prints nothing at all, because its last line is missing a colon. Which kind of error is each?"',
         level4:
           '"The first is a logic error: it ran to the end and gave a wrong answer, and nothing told me, so I only know by comparing with the answer I expected. The second is a runtime error: lines 1 to 5 ran, and line 6 asked for something its values could not do. The third is a syntax error: Python reads the whole file before running any of it, so even the first line never printed. A runtime error can hide in a branch that only some inputs reach, so a program that works for some inputs is not proved correct. The logic error is the costly one, because I need a test with a known answer to catch it."',
         belowLevel4:
@@ -90,9 +90,9 @@ export default {
         statement:
           "Predict which of `IndexError`, `KeyError`, `TypeError`, `ValueError`, `NameError` or `ZeroDivisionError` a snippet raises.",
         opening:
-          '"Name the exception each line raises: `[1, 2][2]`, `{"a": 1}["b"]`, `"3" * "3"`, `int("3.5")`, `7 % 0`, and `prnt(1)` where `prnt` was never defined."',
+          '"Name the exception each line raises: `{"a": 1}["b"]`, `"3" * "3"` and `int("3.5")`."',
         level4:
-          '"`[1, 2][2]` is IndexError: a two-item list has positions 0 and 1. The dictionary lookup is KeyError, because it holds no key "b"; `get` would give None instead. Multiplying two strings is TypeError: a string can be repeated by an int, not by a string. `int("3.5")` is ValueError: it is a string, the right type, but not text of a whole number. `7 % 0` is ZeroDivisionError, like `/` and `//`. `prnt(1)` is NameError, and only when that line runs. The type tells me what to look at: a position, a key, a type, a value, a name or a divisor."',
+          '"The dictionary lookup is KeyError, because it holds no key "b"; `get` would give None instead. Multiplying two strings is TypeError: a string can be repeated by an int, not by a string. `int("3.5")` is ValueError: it is a string, the right type, but not text of a whole number. The exception tells me what to look at: a key, a type or a value."',
         belowLevel4: "The player mixes up TypeError and ValueError, or IndexError and KeyError.",
         followUps: [
           {
@@ -145,25 +145,25 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Which two values does the first turn compare?",
-          answer: "`temps[1]`, which is 5, with `temps[0]`, which is 3.",
+          question: "On the first turn, what are `temps[i + 1]` and `temps[i]`?",
+          answer: "`temps[1]` is 5 and `temps[0]` is 3.",
+          format: "temps[i + 1], then temps[i]",
           check: {
             kind: "value",
             expr: "(temps[i + 1], temps[i])",
             expected: "(5, 3)",
-            accept: ["(3, 5)"],
             at: { line: 4, hit: 1 },
           },
         },
         {
-          question: "What are `i` and `count` when line 4 is reached on the last turn?",
-          answer: "`i` is 3 and `count` is 2: 5 beat 3 and 8 beat 4.",
-          check: {
-            kind: "value",
-            expr: "(i, count)",
-            expected: "(3, 2)",
-            at: { line: 4, hit: "last" },
-          },
+          question: "What is `i` when line 4 is reached for the last time?",
+          answer: "`3`: `range(4)` gives 0, 1, 2 and 3.",
+          check: { kind: "value", expr: "i", expected: "3", at: { line: 4, hit: "last" } },
+        },
+        {
+          question: "What is `count` when line 4 is reached for the last time?",
+          answer: "`2`: 5 beat 3 and 8 beat 4.",
+          check: { kind: "value", expr: "count", expected: "2", at: { line: 4, hit: "last" } },
         },
         {
           question: "Which exception ends the run, and on which line?",
@@ -172,19 +172,18 @@ export default {
           check: { kind: "raises", exception: "IndexError", line: 4 },
         },
         {
-          question: "How many times is line 4 reached?",
-          answer: "Four times, once per turn. The fourth one raises.",
-          check: { kind: "runs", line: 4, expected: 4 },
-        },
-        {
           question: "What is printed before the error?",
           answer: "`checking`. The second `print` never gets a value to show.",
           check: { kind: "stdout", expected: "checking\n" },
         },
         {
-          question: "Change line 3 so the loop stops one turn earlier. What is printed then?",
-          answer:
-            "`for i in range(len(temps) - 1):`. The last turn then compares positions 3 and 2, and the program prints `checking`, then `2`.",
+          question: "Write line 3 so that the loop stops one turn earlier.",
+          answer: "`for i in range(len(temps) - 1):`",
+          check: { kind: "judged" },
+        },
+        {
+          question: "If the loop stopped one turn earlier, what would the program print?",
+          answer: "`checking`, then `2`. The last turn would compare positions 3 and 2.",
           check: { kind: "judged" },
         },
       ],
@@ -192,7 +191,7 @@ export default {
     {
       id: "four-deep",
       type: "trace",
-      title: "A traceback four entries deep",
+      title: "report on three rows",
       subskills: ["read-traceback"],
       prompt: [
         "`min(row)` gives the smallest number in `row`.",
@@ -228,6 +227,7 @@ export default {
         {
           question:
             "Which frames are active when the program fails, from the top of the traceback to the bottom? Give the function names, separated by commas, starting with `module`.",
+          format: "Function names, separated by commas",
           answer: "The module, `report`, `spread` and `mean`: one entry each.",
           check: {
             kind: "value",
@@ -259,9 +259,9 @@ export default {
           check: { kind: "stdout", expected: "" },
         },
         {
-          question: "The failure is in `mean`. Is that where the bug is? Why?",
+          question: "In which function would you fix this, and why there?",
           answer:
-            "Not necessarily. `mean` is right for any list with a number in it. The empty row came from the caller's data, so the fix belongs where an empty row should be skipped or reported: in `spread`, or wherever the rows were built.",
+            "In `spread`, which should skip or report an empty row, because `mean` is right for any list with a number in it. Any place is right with a sound reason: `mean` could say what it gives for an empty list, and the rows could be checked where they are built.",
           check: { kind: "judged" },
         },
         {
@@ -276,11 +276,9 @@ export default {
     {
       id: "one-past-the-end",
       type: "predict",
-      title: "A while loop with <=",
+      title: "Names beside scores",
       subskills: ["which-exception", "off-by-one"],
-      prompt: [
-        "Give the output without running the code. If it raises, say which exception and what was printed first.",
-      ],
+      prompt: ["Give the output without running the code."],
       program: py`
         names = ["Ana", "Ben", "Cy"]
         scores = [70, 85, 90]
@@ -313,9 +311,7 @@ export default {
       type: "predict",
       title: "int of every part",
       subskills: ["which-exception", "classify"],
-      prompt: [
-        "Give the output without running the code. If it raises, say which exception and what was printed first.",
-      ],
+      prompt: ["Give the output without running the code."],
       program: py`
         raw = "12, 7, x, 30"
         parts = raw.split(", ")
@@ -346,7 +342,7 @@ export default {
       subskills: ["which-exception"],
       prompt: [
         "`seats` and `booked` are dictionaries: `seats[team]` is the number stored under the key `team`.",
-        "Give the output without running the code. If it raises, say which exception and what was printed first.",
+        "Give the output without running the code.",
       ],
       program: py`
         seats = {"red": 40, "blue": 0, "green": 25}
@@ -379,7 +375,7 @@ export default {
     {
       id: "no-message",
       type: "predict",
-      title: "to_celsius with no error",
+      title: "to_celsius on two temperatures",
       subskills: ["classify"],
       prompt: [
         "`to_celsius` should turn a Fahrenheit temperature into Celsius, rounded down: subtract 32, then multiply by 5 and floor-divide by 9.",
@@ -415,7 +411,7 @@ export default {
     {
       id: "pair-window",
       type: "trace",
-      title: "best_pair misses a pair",
+      title: "best_pair over four days",
       subskills: ["off-by-one", "classify"],
       prompt: [
         "`best_pair` should return the largest total of two neighbouring days' sales.",
@@ -461,19 +457,19 @@ export default {
         },
         {
           question: "How many pairs of neighbours does the loop add?",
-          answer: "Three pairs, and the loop adds two.",
+          answer: "Two. The list has three pairs of neighbours, so one is missed.",
           check: { kind: "runs", line: 4, expected: 2 },
         },
         {
-          question: "Is this a syntax, runtime or logic error?",
+          question: "Is this a syntax, runtime or logic error? How can you tell?",
           answer:
             "A logic error: the program runs to the end and gives a wrong answer with no message.",
           check: { kind: "judged" },
         },
         {
-          question: "What should line 3 be, and what does the last turn read then?",
+          question: "Write line 3 so that `best_pair` is right for this list.",
           answer:
-            "`for start in range(len(sales) - 1):`. The last `start` is 2, so the last turn reads positions 2 and 3.",
+            "`for start in range(len(sales) - 1):`. The last turn then adds positions 2 and 3.",
           check: { kind: "judged" },
         },
       ],

@@ -252,7 +252,7 @@ export default {
       subskills: ["request-steps"],
       prompt: [
         "A browser loads `https://tickets.example/` for the first time. Nothing is cached, and the page is served over TLS 1.3.",
-        "The eight steps below are shuffled. Give each its position, the protocol it belongs to, and why it cannot come earlier.",
+        "The eight steps below are shuffled. Give each its position, the protocol it belongs to, and what it has to wait for. If a step waits for nothing, say so.",
       ],
       table: {
         promptLabel: "Step (shuffled)",
@@ -269,7 +269,7 @@ export default {
             marking: "choice",
             options: ["DNS", "TCP", "TLS", "HTTP"],
           },
-          { id: "why", label: "Why not earlier", marking: "judged" },
+          { id: "why", label: "What it waits for", marking: "judged" },
         ],
         rows: [
           {
@@ -277,7 +277,7 @@ export default {
             cells: {
               position: "7th",
               protocol: "HTTP",
-              why: "The request needs the open connection and the agreed keys.",
+              why: "The open connection and the agreed keys.",
             },
           },
           {
@@ -285,7 +285,7 @@ export default {
             cells: {
               position: "3rd",
               protocol: "TCP",
-              why: "It needs the IP address, which only the DNS answer gives.",
+              why: "The IP address, which the DNS answer gives.",
             },
           },
           {
@@ -293,7 +293,7 @@ export default {
             cells: {
               position: "1st",
               protocol: "DNS",
-              why: "Nothing else can start without an address to send to.",
+              why: "Nothing. It comes first.",
             },
           },
           {
@@ -301,7 +301,7 @@ export default {
             cells: {
               position: "8th",
               protocol: "HTTP",
-              why: "It answers the request, so the request must have arrived.",
+              why: "The browser's request, which it answers.",
             },
           },
           {
@@ -309,7 +309,7 @@ export default {
             cells: {
               position: "5th",
               protocol: "TLS",
-              why: "TLS messages travel inside the TCP connection, so the connection must be open.",
+              why: "An open TCP connection, because TLS messages travel inside it.",
             },
           },
           {
@@ -317,7 +317,7 @@ export default {
             cells: {
               position: "2nd",
               protocol: "DNS",
-              why: "It answers the lookup.",
+              why: "The browser's question, which it answers.",
             },
           },
           {
@@ -325,7 +325,7 @@ export default {
             cells: {
               position: "6th",
               protocol: "TLS",
-              why: "It answers the ClientHello.",
+              why: "The ClientHello, which it answers.",
             },
           },
           {
@@ -333,7 +333,7 @@ export default {
             cells: {
               position: "4th",
               protocol: "TCP",
-              why: "It answers the SYN.",
+              why: "The SYN, which it answers.",
             },
           },
         ],
@@ -476,24 +476,24 @@ export default {
       prompt: [
         "The server is 50 ms away there and back, and the DNS resolver 20 ms. A DNS lookup costs one round trip to the resolver, or none when the browser has the address cached.",
         "A TCP handshake costs one round trip, TLS 1.3 one more, and TLS 1.2 two more. HTTP/3 runs over QUIC, which sets up the connection and its encryption together in one round trip. The request costs one round trip to the first byte. Ignore the time the server spends working.",
-        "Count the round trips, including the one to the resolver, give the time to the first byte, and name what was skipped.",
+        "Count the round trips, including the one to the resolver, and give the time to the first byte. Then name the steps that a cached answer or an open connection saved, or write none.",
       ],
       table: {
         promptLabel: "Request",
         columns: [
           { id: "trips", label: "Round trips", marking: "exact" },
           { id: "ms", label: "Time to first byte (ms)", marking: "exact" },
-          { id: "skipped", label: "Skipped", marking: "judged" },
+          { id: "skipped", label: "Saved by a cache or an open connection", marking: "judged" },
         ],
         rows: [
           {
             prompt: "First visit over HTTPS with TLS 1.3, nothing cached",
-            cells: { trips: "4", ms: "170", skipped: "Nothing." },
+            cells: { trips: "4", ms: "170", skipped: "None." },
             calc: { trips: "1 + 1 + 1 + 1", ms: "20 + 3 * 50" },
           },
           {
             prompt: "First visit over HTTPS with TLS 1.2, nothing cached",
-            cells: { trips: "5", ms: "220", skipped: "Nothing. TLS 1.2 costs a round trip more." },
+            cells: { trips: "5", ms: "220", skipped: "None. TLS 1.2 costs a round trip more." },
             calc: { trips: "1 + 1 + 2 + 1", ms: "20 + 4 * 50" },
           },
           {
@@ -501,7 +501,7 @@ export default {
             cells: {
               trips: "1",
               ms: "50",
-              skipped: "The lookup and both handshakes. The connection and its keys are reused.",
+              skipped: "The lookup and both handshakes.",
             },
             calc: { trips: "1", ms: "1 * 50" },
           },
@@ -511,7 +511,7 @@ export default {
             cells: {
               trips: "3",
               ms: "150",
-              skipped: "Only the lookup. A new connection pays both handshakes again.",
+              skipped: "The lookup. A new connection pays for both handshakes again.",
             },
             calc: { trips: "1 + 1 + 1", ms: "3 * 50" },
           },
@@ -520,7 +520,7 @@ export default {
             cells: {
               trips: "2",
               ms: "100",
-              skipped: "The lookup, and there is no TLS handshake at all.",
+              skipped: "The lookup. Plain HTTP has no TLS handshake to save.",
             },
             calc: { trips: "1 + 1", ms: "2 * 50" },
           },
@@ -530,7 +530,7 @@ export default {
               trips: "3",
               ms: "120",
               skipped:
-                "Nothing, but QUIC does the work of the TCP and TLS handshakes in one round trip.",
+                "None. QUIC does the work of both handshakes in one round trip, on a first visit too.",
             },
             calc: { trips: "1 + 1 + 1", ms: "20 + 2 * 50" },
           },
@@ -544,14 +544,14 @@ export default {
       subskills: ["layers"],
       prompt: [
         "Assume the smallest headers: 20 bytes for TCP, 8 for UDP and 20 for IPv4. Ignore the link layer.",
-        "For each message, give its size once the transport layer has wrapped it, its size once the network layer has wrapped that, and what the new headers say.",
+        "For each message, give its size once the transport layer has wrapped it, its size once the network layer has wrapped that, and two things the transport header says.",
       ],
       table: {
         promptLabel: "Message",
         columns: [
           { id: "segment", label: "After transport (bytes)", marking: "exact" },
           { id: "packet", label: "After network (bytes)", marking: "exact" },
-          { id: "says", label: "What the headers say", marking: "judged" },
+          { id: "says", label: "Two things the transport header says", marking: "judged" },
         ],
         rows: [
           {
@@ -559,7 +559,7 @@ export default {
             cells: {
               segment: "420",
               packet: "440",
-              says: "TCP adds the two ports and the sequence and acknowledgement numbers. IP adds the two addresses and a hop limit.",
+              says: "The source and destination ports, and the sequence number of its first byte.",
             },
             calc: { segment: "400 + 20", packet: "400 + 20 + 20" },
           },
@@ -568,7 +568,7 @@ export default {
             cells: {
               segment: "44",
               packet: "64",
-              says: "UDP adds only the ports, a length and a checksum. IP adds the addresses.",
+              says: "The source and destination ports, and the datagram's length. There is no sequence number.",
             },
             calc: { segment: "36 + 8", packet: "36 + 8 + 20" },
           },
@@ -577,7 +577,7 @@ export default {
             cells: {
               segment: "20",
               packet: "40",
-              says: "Every byte is header. An acknowledgement is pure overhead.",
+              says: "The source and destination ports, and the number of the next byte it is waiting for.",
             },
             calc: { segment: "0 + 20", packet: "0 + 20 + 20" },
           },
@@ -586,21 +586,24 @@ export default {
             cells: {
               segment: "98",
               packet: "118",
-              says: "The same UDP and IP headers as the DNS query. Small messages pay a large share in headers.",
+              says: "The source and destination ports, and a checksum. UDP numbers nothing, so the game numbers its own updates.",
             },
             calc: { segment: "90 + 8", packet: "90 + 8 + 20" },
           },
         ],
       },
+      markingNotes: [
+        "Any two fields of the right header will do. For TCP: the ports, the sequence and acknowledgement numbers, the flags, the window or the checksum. For UDP: the ports, the length or the checksum.",
+      ],
     },
     {
       id: "headers-by-layer",
       type: "predict",
-      title: "Which layer wrote this field",
+      title: "Eight fields of one packet",
       subskills: ["layers"],
       prompt: [
         "A browser sends one HTTPS request. Each row is a field somewhere in the packet that leaves the laptop.",
-        "Say which layer added it and who reads it.",
+        "Say which layer added it, who reads it, and what they use it for.",
       ],
       table: {
         promptLabel: "Field",
@@ -611,7 +614,7 @@ export default {
             marking: "choice",
             options: ["Application", "Transport", "Network"],
           },
-          { id: "reader", label: "Who reads it, and why", marking: "judged" },
+          { id: "reader", label: "Who reads it, and what for", marking: "judged" },
         ],
         rows: [
           {
@@ -662,7 +665,8 @@ export default {
             prompt: "Source port 52114",
             cells: {
               layer: "Transport",
-              reader: "The laptop, to match the reply to the browser tab's connection.",
+              reader:
+                "The server's operating system: with the source address it tells this connection from every other, and it is where the reply is sent.",
             },
           },
           {
@@ -674,6 +678,9 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "Source port: the laptop is right too, because the reply carries the number back as its destination port and the laptop uses it to find the connection.",
+      ],
     },
     {
       id: "tcp-promises",
@@ -868,9 +875,9 @@ export default {
         ],
       },
       markingNotes: [
-        'The film row is the trap: "video means UDP" fails it. A recorded film is streamed over TCP because the buffer absorbs delay.',
-        "For the film or the editor, a player who chose UDP and names QUIC earns the reason mark only, for saying that QUIC rebuilds reliable, ordered delivery on top of UDP.",
-        "For the drone, TCP earns the reason mark only if the player names the cost: a lost reading delays every newer one behind it.",
+        "Video does not always mean UDP: a recorded film goes over TCP, because the buffer hides the delay of a resend.",
+        "QUIC runs over UDP and builds reliable, ordered delivery on top of it. For the film or the editor, a reason that says so is sound, although the transport asked for here is raw UDP.",
+        "TCP would work for the drone at a price: one lost reading delays every newer one behind it. A reason that says so is sound.",
       ],
     },
   ],
@@ -1137,26 +1144,27 @@ export default {
       {
         id: "why-tls-second",
         subskill: "request-steps",
-        question: "Why does the TLS handshake come after the TCP connection?",
+        question:
+          "A browser sends its TLS ClientHello only once the TCP connection is open. Why does it have to wait?",
         options: [
           {
             correct: true,
-            text: "TLS messages travel over the TCP connection, so the connection must exist first.",
+            text: "The ClientHello travels as bytes inside the connection, so it needs one.",
           },
           {
             correct: false,
-            text: "It does not: TLS comes first, so that the TCP handshake is encrypted.",
-            wrongIdea: "The TLS handshake comes before the TCP connection.",
+            text: "The TCP handshake agrees the keys that the ClientHello is encrypted with.",
+            wrongIdea: "The TCP handshake sets up the encryption.",
           },
           {
             correct: false,
-            text: "TLS needs a fresh DNS answer, which arrives during the TCP handshake.",
-            wrongIdea: "DNS is consulted on every request.",
+            text: "The TCP handshake brings the certificate that the ClientHello replies to.",
+            wrongIdea: "The certificate comes with the TCP connection.",
           },
           {
             correct: false,
-            text: "It is only a convention; either order works.",
-            wrongIdea: "The TLS handshake can come before the TCP connection.",
+            text: "The server chooses a certificate by the address it reads from the SYN.",
+            wrongIdea: "TLS needs to know who the client is before it can start.",
           },
         ],
       },
@@ -1236,23 +1244,23 @@ export default {
         id: "repeat-visit-skips",
         subskill: "round-trips",
         question:
-          "A user returns to a site the next morning. The browser opens a new connection, and the DNS answer is still cached. Which round trips are skipped?",
+          "A news site uses TLS 1.3, closes a connection after three idle minutes, and its DNS record may be cached for a day. A reader opens one article, reads for eight minutes, then opens the next. Which round trips come before the first byte of the second article?",
         options: [
-          { correct: true, text: "Only the DNS lookup" },
           {
             correct: false,
-            text: "None, because every request starts with a DNS lookup",
-            wrongIdea: "DNS is consulted on every request.",
+            text: "The request",
+            wrongIdea: "A connection stays open for as long as the page does.",
           },
           {
             correct: false,
-            text: "The TCP and TLS handshakes, because the server remembers the browser",
+            text: "The DNS lookup, then the request",
             wrongIdea: "A new connection can reuse an old connection's handshakes.",
           },
+          { correct: true, text: "The TCP and TLS handshakes, then the request" },
           {
             correct: false,
-            text: "Everything except the HTTP request",
-            wrongIdea: "The connection from yesterday is still open.",
+            text: "The DNS lookup, the TCP and TLS handshakes, then the request",
+            wrongIdea: "DNS is consulted on every request.",
           },
         ],
       },
@@ -1263,7 +1271,7 @@ export default {
         options: [
           {
             correct: false,
-            text: "Every byte arrives within a fixed time.",
+            text: "Every byte arrives in order, and within a time agreed in the handshake.",
             wrongIdea: "TCP guarantees when data arrives and not only that it arrives.",
           },
           {
@@ -1272,12 +1280,12 @@ export default {
           },
           {
             correct: false,
-            text: "Each write arrives as one separate message.",
+            text: "Every write arrives whole and in order, as one message for each write.",
             wrongIdea: "TCP keeps message boundaries.",
           },
           {
             correct: false,
-            text: "The receiving program has processed every byte that was acknowledged.",
+            text: "Every acknowledged byte has been read by the program at the other end.",
             wrongIdea: "An acknowledgement comes from the program, not from TCP.",
           },
         ],
@@ -1286,76 +1294,77 @@ export default {
         id: "tcp-cost-live",
         subskill: "tcp",
         question:
-          "A live video call runs over TCP and one packet is lost. What does TCP's guarantee cost the call?",
+          "A live video call runs over TCP. It plays each frame 45 ms after it was sent, and a resend takes 310 ms. One packet is lost. What does the viewer see?",
         options: [
           {
             correct: false,
-            text: "Nothing, because TCP delivers every packet on time.",
-            wrongIdea: "TCP guarantees when data arrives and not only that it arrives.",
+            text: "One damaged frame, and then the frames after it at their usual time",
+            wrongIdea: "TCP hands on what arrives after a gap.",
           },
           {
             correct: true,
-            text: "Everything behind the lost packet waits for its resend, so the picture freezes and then catches up.",
+            text: "A frozen picture, and then a burst of frames that are already late",
           },
           {
             correct: false,
-            text: "The lost packet is skipped and the call carries on.",
-            wrongIdea: "TCP drops lost data the way UDP does.",
-          },
-          {
-            correct: false,
-            text: "The resend is guaranteed to arrive within one round trip, so the delay is too small to notice.",
+            text: "No change, since the resend slots into place before it is missed",
             wrongIdea: "TCP guarantees when data arrives and not only that it arrives.",
+          },
+          {
+            correct: false,
+            text: "A dropped call, since a lost packet closes the TCP connection",
+            wrongIdea: "A TCP connection fails at the first loss.",
           },
         ],
       },
       {
         id: "udp-offers",
         subskill: "udp",
-        question: "Which statement describes UDP?",
+        question: "What does UDP do with the datagrams a program gives it?",
         options: [
           {
             correct: false,
-            text: "It is TCP with the handshake removed, so it delivers everything in order, only faster.",
+            text: "It sends each one without a handshake, and resends any that are lost.",
             wrongIdea: "UDP is TCP with the slow parts removed.",
+          },
+          {
+            correct: false,
+            text: "It sends each one once, and tells the program which ones were lost.",
+            wrongIdea: "UDP reports a loss to the sender.",
           },
           {
             correct: true,
-            text: "It sends each datagram on its own, with no connection, no resend and no ordering. The application decides what to do about loss.",
+            text: "It sends each one once, and leaves the program to notice any loss.",
           },
           {
             correct: false,
-            text: "It still resends lost data, but skips the acknowledgements.",
-            wrongIdea: "UDP is TCP with the slow parts removed.",
-          },
-          {
-            correct: false,
-            text: "It encrypts each datagram by default.",
-            wrongIdea: "Encryption belongs to the transport.",
+            text: "It sends each one once, and hands them over in the order they left.",
+            wrongIdea: "UDP puts datagrams back in order.",
           },
         ],
       },
       {
         id: "udp-workload",
         subskill: "udp",
-        question: "Which workload suits UDP best?",
+        question:
+          "A crane is driven by remote control over a mobile network that loses some packets. Which of its data suits UDP best?",
         options: [
           {
             correct: false,
-            text: "Uploading a signed contract, because UDP is the faster transport",
-            wrongIdea: "UDP is TCP with the slow parts removed.",
-          },
-          { correct: true, text: "Live voice, where a late packet is worth nothing" },
-          {
-            correct: false,
-            text: "A bank transfer, because UDP skips the handshake",
-            wrongIdea: "UDP is TCP with the slow parts removed.",
+            text: "The command to lower a hook, which has to get through quickly",
+            wrongIdea: "UDP is the choice whenever something is urgent.",
           },
           {
             correct: false,
-            text: "Downloading a software update",
+            text: "The day's camera recording, which is a very large file to send",
             wrongIdea: "Any large transfer is faster over UDP.",
           },
+          {
+            correct: false,
+            text: "The log of finished lifts, which is one short line every hour",
+            wrongIdea: "Small messages do not need TCP.",
+          },
+          { correct: true, text: "The joystick's position, which is sent afresh every 25 ms" },
         ],
       },
     ],
@@ -1378,7 +1387,7 @@ export default {
           {
             id: "total",
             label: "Total",
-            asks: "The count before the first byte, and the time for latencies you state.",
+            asks: "The round trips before the first byte of the page on the first visit, and the time they take.",
             subskills: ["round-trips"],
           },
         ],
@@ -1429,12 +1438,13 @@ export default {
         id: "profile-page",
         form: "round-trip-list",
         prompt:
-          "List every network round trip in loading a profile page, and mark the ones that can be skipped on a repeat visit.",
+          "List every network round trip in loading a profile page, and mark the ones that can be skipped on a repeat visit.\n\nThe page is served over HTTPS with TLS 1.3. Once its HTML has arrived, it makes one call to the same server for the profile data, and loads one photo from a CDN under another host name. On the first visit nothing is cached. The DNS resolver is 8 ms away there and back, the server 110 ms and the CDN 24 ms.",
         judgeLooksFor: [
           "The DNS lookup, then the TCP handshake, then the TLS handshake, then the request for the page, in that order.",
-          "The requests the page makes afterwards, such as its data and images, on the same connection where possible.",
+          "The data call as one round trip on the connection that is already open.",
+          "The photo as a lookup, a TCP handshake, a TLS handshake and a request of its own, because it comes from another host.",
           "On a repeat visit, the lookup is skipped while the answer is cached, and the handshakes are skipped only if the connection is still open.",
-          "A total with stated latencies, such as one resolver round trip plus three to the server for TLS 1.3.",
+          "Four round trips before the first byte of the page: 8 ms to the resolver and three of 110 ms to the server, 338 ms in all.",
         ],
       },
       {
@@ -1445,7 +1455,7 @@ export default {
         judgeLooksFor: [
           "TCP for the file download, because every byte is needed.",
           "UDP for game position updates, because a newer update replaces a lost one.",
-          "UDP for a DNS lookup, because it is one small question and answer, with the client asking again if no answer comes, and TCP for large answers.",
+          "UDP for a DNS lookup, because it is one small question and answer, with the client asking again if no answer comes.",
           "UDP for the video call, because late media is useless.",
           "TCP for the payment API, because every byte must arrive and in order, under HTTPS.",
         ],
@@ -1454,7 +1464,7 @@ export default {
         id: "video-call-loss",
         form: "explanation",
         prompt:
-          "Describe what a video call does about a lost packet, and why it does not ask for it again.",
+          "A video call runs over UDP. Describe how it notices a lost packet, what it does about it, and why it does not ask for the packet again.",
         judgeLooksFor: [
           "It notices the gap from the sequence numbers it puts in each packet.",
           "It hides the loss: it repeats or blends the last audio, or shows a frame with a small flaw, and may ask for a fresh key frame.",

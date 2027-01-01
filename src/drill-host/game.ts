@@ -64,6 +64,12 @@ const codeLines = (program: Program): string[] =>
     .flatMap((code) => code.split("\n"))
     .filter((line) => line.trim() !== "");
 
+/** The lines of a code item's reference solution that its starter does not already give. */
+const writtenLines = (item: Extract<ContentItem, { kind: "code" }>): number => {
+  const starter = codeLines(item.starter);
+  return codeLines(item.reference).filter((line) => !starter.includes(line)).length;
+};
+
 /**
  * Seconds a player at the item's level is expected to spend on it, from its size: the lines of
  * code to read or write and the answers to give. An estimate, not a measurement; placement
@@ -88,14 +94,26 @@ export function itemSeconds(item: ContentItem): number {
     }
     case "code": {
       // The starter is read; only the reference's other lines are written.
-      const starter = codeLines(item.starter);
-      const written = codeLines(item.reference).filter((line) => !starter.includes(line));
-      return 90 + 5 * starter.length + 25 * written.length;
+      return 90 + 5 * codeLines(item.starter).length + 25 * writtenLines(item);
     }
     case "form":
       return 60 + 75 * item.form.fields.length;
     case "written":
       return 120;
+  }
+}
+
+/** How many answers a trace item asks for. */
+export function answersIn(item: ContentItem): number {
+  switch (item.kind) {
+    case "trace":
+      return item.checkpoints.length;
+    case "predict":
+      return 1 + item.followUps.length;
+    case "table":
+      return item.table.rows.length * item.table.columns.length;
+    default:
+      return 1;
   }
 }
 
@@ -114,6 +132,25 @@ const PLACEMENT_SLOTS = ["trace", "trigger", "trace"] as const;
  * tier would serve the same ones, so traces take their place.
  */
 const MIN_SCENARIOS = 3;
+
+/**
+ * The fewest lines a placement probe's coding item asks for, where the tier has at least
+ * MIN_SUBSTANTIAL such items: a one-line change says little about a tier.
+ */
+const MIN_CODING_LINES = 4;
+const MIN_SUBSTANTIAL = 3;
+
+/**
+ * The fewest trace answers a game needs for its traces to carry their whole share. With one
+ * question alone, one slip would cost that share and fail the game, so the coding item takes the
+ * rest of it. A placement probe's first trace asks for this many answers where one still fits.
+ */
+const MIN_TRACE_ANSWERS = 3;
+/**
+ * A game's traces share their weight by the answers they ask for, up to this many: one question
+ * does not count as much as a whole trace, and a long table does not count for everything.
+ */
+const MAX_TRACE_ANSWERS = 4;
 
 /** A small seeded generator (mulberry32), so a game's items follow from its seed alone. */
 function random(seed: number): () => number {
@@ -171,7 +208,10 @@ export type Plan =
  * itemSeconds: a scenario first, so that it still has room, one coding item of at most
  * PLACEMENT_CODING_SHARE of the time, then traces and scenarios in the order of
  * PLACEMENT_SLOTS, each one that still fits, until one does not.
- * Every probe has a trace and a coding item: where none fits, the shortest is taken.
+ * Every probe has a trace and a coding item: where none fits, the shortest is taken. Its coding
+ * item asks for MIN_CODING_LINES where the tier has enough such items. Traces carry their whole
+ * share only from MIN_TRACE_ANSWERS answers on, and multiple choice the scenarios' only from
+ * MIN_SCENARIOS questions on, so one answer never decides a probe.
  *
  * A tier with fewer than MIN_SCENARIOS scenarios adds none of its own to a game: traces take
  * their places and their share of the score.
@@ -225,11 +265,17 @@ export function planGame(
    */
   const probe = (seconds: number): Record<ItemCategory, Candidate[]> => {
     const chosen: Record<ItemCategory, Candidate[]> = { trace: [], trigger: [], coding: [] };
-    const free = (category: ItemCategory) =>
-      (category === "coding"
-        ? codingPool(inTier)
-        : inTier.filter((c) => c.category === category)
-      ).filter((c) => !used.includes(c));
+    const coding = codingPool(inTier);
+    const substantial = coding.filter(
+      ({ item }) => item.kind !== "code" || writtenLines(item) >= MIN_CODING_LINES,
+    );
+    const traces = inTier.filter((c) => c.category === "trace");
+    const pools = {
+      coding: substantial.length >= MIN_SUBSTANTIAL ? substantial : coding,
+      trace: traces,
+      trigger: inTier.filter((c) => c.category === "trigger"),
+    };
+    const free = (category: ItemCategory) => pools[category].filter((c) => !used.includes(c));
     const shortest = (category: ItemCategory) =>
       free(category).reduce<Candidate | null>(
         (least, c) => (least && itemSeconds(least.item) <= itemSeconds(c.item) ? least : c),
@@ -245,7 +291,10 @@ export function planGame(
           return sum + (least ? itemSeconds(least.item) : 0);
         }, 0);
       const limit = Math.min(most, left - keptBack);
-      const fits = free(category).filter((c) => itemSeconds(c.item) <= limit);
+      const short = free(category).filter((c) => itemSeconds(c.item) <= limit);
+      const longer = short.filter((c) => answersIn(c.item) >= MIN_TRACE_ANSWERS);
+      const first = category === "trace" && chosen.trace.length === 0;
+      const fits = first && longer.length > 0 ? longer : short;
       const fallback = chosen[category].length === 0 ? shortest(category) : null;
       const [item] = fits.length === 0 && fallback ? [fallback] : pick(fits, 1, next, used);
       if (!item) return false;
@@ -290,13 +339,25 @@ export function planGame(
     return { ok: false, why: `Not enough content for this game: ${missing.join(", ")} short` };
   }
   const items: (Candidate | null)[] = [...traces, ...scenarios, ...coding];
+  /** What an item counts for among the items of its category. */
+  const size = ({ category, item }: Candidate) =>
+    category === "trace" ? Math.min(answersIn(item), MAX_TRACE_ANSWERS) : 1;
+  const sizeOf = (category: ItemCategory) =>
+    items.reduce((sum, x) => sum + (x?.category === category ? size(x) : 0), 0);
   // Scenarios keep their share for the places they fill; the rest of it goes to the traces.
-  const filled =
-    kind === "placement" ? Math.min(scenarios.length, 1) : scenarios.length / GAMES[kind].trigger;
+  const places =
+    kind !== "placement"
+      ? GAMES[kind].trigger
+      : scenarios[0]?.item.kind === "multipleChoice"
+        ? MIN_SCENARIOS
+        : 1;
+  const filled = Math.min(scenarios.length / places, 1);
+  const traceShare = PART_WEIGHTS.trace + PART_WEIGHTS.trigger * (1 - filled);
+  const traced = Math.min(sizeOf("trace") / MIN_TRACE_ANSWERS, 1);
   const shares: Record<ItemCategory, number> = {
-    trace: PART_WEIGHTS.trace + PART_WEIGHTS.trigger * (1 - filled),
+    trace: traceShare * traced,
     trigger: PART_WEIGHTS.trigger * filled,
-    coding: PART_WEIGHTS.coding,
+    coding: PART_WEIGHTS.coding + traceShare * (1 - traced),
   };
   const parts: GamePart[] = items.flatMap((c) =>
     c
@@ -306,7 +367,7 @@ export function planGame(
             subconceptId: c.subconcept.id,
             section: c.item.ref.section,
             itemId: c.item.ref.id,
-            weight: shares[c.category] / items.filter((x) => x?.category === c.category).length,
+            weight: (shares[c.category] * size(c)) / sizeOf(c.category),
           },
         ]
       : [],
@@ -365,7 +426,7 @@ export const defenceExamples = (coding: Candidate): { question: string; answer: 
 /**
  * The oral defence of a coding part, as a written item: the subconcept's defence questions, one
  * point each, answered about the player's own solution. With the coding answer (for the judge),
- * the prompt also carries the item, the player's answer to it, and what a level 4 answer on the
+ * the prompt also carries the item, the player's answer to it, and what a full answer on the
  * subskills the item tests sounds like, as context for marking.
  */
 export function defenceItem(
@@ -389,7 +450,7 @@ export function defenceItem(
             `The coding item: ${coding.item.prompt.join(" ")}`,
             `The player's answer to it:\n${answerText(codingAnswer)}`,
             ...asks,
-            "For context only, what level 4 sounds like on the subskills this item tests:",
+            "For context only, examples of full answers on the subskills this item tests. They are not requirements:",
             ...testedSubskills(coding).map((x) => `- ${x.statement} ${x.level4}`),
             "In the feedback, give the right answer to each question the player missed or got wrong, in one sentence each.",
           ],

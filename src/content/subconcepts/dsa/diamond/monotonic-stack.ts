@@ -152,7 +152,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `waiting` after each push?",
+          question: "List `waiting` after each push, one list per day.",
+          format: "[[...], [...], ...]",
           answer: "`[0]`, `[0, 1]`, `[0, 2]`, `[0, 2, 3]`, `[4]`, `[4, 5]`, `[4, 5, 6]`.",
           check: {
             kind: "value",
@@ -167,13 +168,13 @@ export default {
           check: { kind: "runs", line: 6, when: "i == 4", expected: 3 },
         },
         {
-          question: "What is `answer` just after 7 has been pushed?",
-          answer: "`[7, 9, 7, 7, -1, -1, -1]`",
+          question: "What is `answer` just before 7 arrives, when day 3 has been pushed?",
+          answer: "`[-1, 9, -1, -1, -1, -1, -1]`",
           check: {
             kind: "value",
             expr: "answer",
-            expected: "[7, 9, 7, 7, -1, -1, -1]",
-            at: { line: 7, when: "i == 4", moment: "after" },
+            expected: "[-1, 9, -1, -1, -1, -1, -1]",
+            at: { line: 7, when: "i == 3", moment: "after" },
           },
         },
         {
@@ -230,7 +231,8 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `stack` after each push?",
+          question: "List `stack` after each push, one list per day.",
+          format: "[[...], [...], ...]",
           answer: "`[0]`, `[0, 1]`, `[0, 2]`, `[0, 2, 3]`, `[0, 4]`, `[5]`, `[5, 6]`.",
           check: {
             kind: "value",
@@ -241,6 +243,7 @@ export default {
         },
         {
           question: "On day 4, which index is on top once the pops stop, and what is the span?",
+          format: "index, span",
           answer: "Index 0, the queue of 30, so the span is 4 - 0 = 4.",
           check: {
             kind: "value",
@@ -279,27 +282,28 @@ export default {
     {
       id: "left-waiting",
       type: "predict",
-      title: "Who is still waiting at the end",
+      title: "Towers to the west",
       subskills: ["waiting-indices"],
       prompt: [
-        "A row of towers runs from west to east. `next_taller(heights)` gives, for each tower, the height of the next taller tower to its east, or -1. It also returns the indices still on the stack when the scan ends.",
+        "A row of towers is listed from west to east. `taller_west(heights)` gives, for each tower, the height of the nearest taller tower to its west, or -1. It also returns the indices still on the stack when the scan ends.",
         "Give the output without running the code.",
       ],
       program: py`
-        def next_taller(heights):
+        def taller_west(heights):
             answer = [-1] * len(heights)
             waiting = []
-            for i, h in enumerate(heights):
-                while waiting and heights[waiting[-1]] < h:
-                    answer[waiting.pop()] = h
+            for i in range(len(heights) - 1, -1, -1):
+                while waiting and heights[i] > heights[waiting[-1]]:
+                    answer[waiting.pop()] = heights[i]
                 waiting.append(i)
             return answer, waiting
 
-        print(next_taller([6, 3, 8, 2, 5, 1, 4]))
+        print(taller_west([4, 2, 6, 3, 9, 1, 5]))
       `,
-      expected: { kind: "prints", stdout: "([8, 8, -1, 5, -1, 4, -1], [2, 4, 6])\n" },
+      expected: { kind: "prints", stdout: "([-1, 4, -1, 6, -1, 9, 9], [4, 2, 0])\n" },
       explanation: [
-        "Indices 2, 4 and 6, heights 8, 5 and 4, are never popped. Each is taller than every tower to its east, so nothing ever settles it.",
+        "The loop runs from the east end to the west end, so the towers still to come are always the ones further west.",
+        "Indices 4, 2 and 0, heights 9, 6 and 4, are never popped. Each is taller than every tower to its west, so nothing ever settles it.",
         "They are exactly the towers whose answer stays -1, which is why the answer list can start full of -1 and only popped indices are written.",
       ],
       followUps: [
@@ -308,17 +312,17 @@ export default {
             "Look at the changed program, which returns the heights still waiting instead of their indices. What is printed now?",
           line: 8,
           replacement: "return answer, [heights[j] for j in waiting]",
-          expected: { kind: "prints", stdout: "([8, 8, -1, 5, -1, 4, -1], [8, 5, 4])\n" },
+          expected: { kind: "prints", stdout: "([-1, 4, -1, 6, -1, 9, 9], [9, 6, 4])\n" },
         },
       ],
     },
     {
       id: "one-pop",
       type: "predict",
-      title: "The pop loop with an if",
+      title: "Two rows of towers",
       subskills: ["pop-resolve"],
       prompt: [
-        "`next_taller(heights)` should give, for each tower, the height of the next taller tower to its east, or -1. The pop step uses `if` where the pattern has `while`.",
+        "A row of towers is listed from west to east. `next_taller(heights)` should give, for each tower, the height of the next taller tower to its east, or -1.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -352,10 +356,10 @@ export default {
     {
       id: "values-not-indices",
       type: "predict",
-      title: "A stack of values and a dictionary",
+      title: "The next higher reading",
       subskills: ["waiting-indices"],
       prompt: [
-        "A weather station wants, for each reading, the next higher reading. This version keeps the readings themselves on the stack and stores each answer in a dictionary keyed by the reading.",
+        "A weather station wants, for each reading, the next higher reading after it, or -1 if there is none.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -379,7 +383,7 @@ export default {
     {
       id: "strict-or-not",
       type: "predict",
-      title: "Popping on equal values",
+      title: "Higher, or at least as high",
       subskills: ["stack-order", "pop-resolve"],
       prompt: [
         "Two versions find the next reading for each position: `above` wants a strictly higher one, `at_least` a higher or equal one. Each also returns the readings left on its stack, bottom first.",
@@ -485,14 +489,14 @@ export default {
           question:
             "For any list of n values, why can line 6 run at most n times in one call of `next_smaller`, however the values fall?",
           answer:
-            "Line 7 pushes each index exactly once, and an index can be popped only once after it was pushed, so there are never more pops than pushes. In fact the last index is pushed after the final pops, so it is never popped and the most is n - 1.",
+            "Line 7 pushes each index exactly once, and an index can be popped only once after it was pushed, so there are never more pops than pushes.",
           check: { kind: "judged" },
         },
         {
           question:
-            "Give the cost of each function in Big-O, and the input that is worst for the brute force.",
+            "Give the time of each function in Big-O, and a kind of list that is the worst case for the brute force.",
           answer:
-            "`next_smaller` is O(n): n pushes and at most n pops. The brute force is O(n squared): on a rising list it makes n(n - 1) / 2 comparisons.",
+            "`next_smaller` is O(n): n pushes and at most n pops. The brute force is O(n squared). Its worst case is a list where nothing later is smaller, such as a rising one, with n(n - 1) / 2 comparisons.",
           check: { kind: "judged" },
         },
       ],
@@ -500,7 +504,7 @@ export default {
     {
       id: "round-table",
       type: "trace",
-      title: "next_stronger_round at a round table",
+      title: "Five players at a round table",
       subskills: ["circular"],
       prompt: [
         "Players sit round a table. For each player, the next stronger player is the first one met going clockwise, wrapping round past the last seat. `next_stronger_round(strength)` gives that player's strength, or -1.",
@@ -524,12 +528,23 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What are `waiting` and `answer` when the first lap ends?",
-          answer: "`waiting` is `[1, 3, 4]` and `answer` is `[9, -1, 6, -1, -1]`.",
+          question:
+            "What is `waiting` when the first lap ends, just before line 6 runs with `k` at 5?",
+          answer: "`[1, 3, 4]`",
           check: {
             kind: "value",
-            expr: "(waiting, answer)",
-            expected: "([1, 3, 4], [9, -1, 6, -1, -1])",
+            expr: "waiting",
+            expected: "[1, 3, 4]",
+            at: { line: 6, when: "k == 5" },
+          },
+        },
+        {
+          question: "What is `answer` at that same moment?",
+          answer: "`[9, -1, 6, -1, -1]`",
+          check: {
+            kind: "value",
+            expr: "answer",
+            expected: "[9, -1, 6, -1, -1]",
             at: { line: 6, when: "k == 5" },
           },
         },
@@ -544,15 +559,11 @@ export default {
           check: { kind: "stdout", expected: "[9, -1, 6, 9, 5]\n" },
         },
         {
-          question: "Which index is still waiting at the end?",
-          answer: "Index 1, the 9. It is the strongest player, so no lap can find anyone stronger.",
-          check: {
-            kind: "value",
-            expr: "waiting",
-            expected: "[1]",
-            accept: ["1"],
-            at: { line: 11 },
-          },
+          question:
+            "One index is still in `waiting` at the end. Would a third lap take it off? Say why or why not.",
+          answer:
+            "No. It is index 1, the 9, the strongest player at the table, so no lap can meet anyone stronger.",
+          check: { kind: "judged" },
         },
         {
           question: "Why does line 9 push only on the first lap?",
@@ -561,9 +572,9 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "How many turns does the `for` loop make for n players, and what is the cost?",
+          question: "For n players, what are the time and the extra space in Big-O?",
           answer:
-            "2n turns, with each index pushed once and popped at most once, so O(n) time and O(n) space.",
+            "O(n) time: the loop makes 2n turns, and each index is pushed once and popped at most once. O(n) space for the stack and the answers.",
           check: { kind: "judged" },
         },
       ],

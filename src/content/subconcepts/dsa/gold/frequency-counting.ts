@@ -189,15 +189,13 @@ export default {
       `,
       checkpoints: [
         {
-          question: "Give `counts` after each run of line 4.",
-          answer:
-            "`{'p': 1}`, `{'p': 1, 'e': 1}`, `{'p': 2, 'e': 1}`, `{'p': 3, 'e': 1}`, `{'p': 3, 'e': 2}`, `{'p': 3, 'e': 2, 'r': 1}`.",
+          question: "What is `counts` after the fourth run of line 4?",
+          answer: "`{'p': 3, 'e': 1}`: the first four letters are `p`, `e`, `p` and `p`.",
           check: {
             kind: "value",
-            expr: "dict(counts)",
-            expected:
-              "[{'p': 1}, {'p': 1, 'e': 1}, {'p': 2, 'e': 1}, {'p': 3, 'e': 1}, {'p': 3, 'e': 2}, {'p': 3, 'e': 2, 'r': 1}]",
-            at: { line: 4, moment: "after", hit: "all" },
+            expr: "counts",
+            expected: "{'p': 3, 'e': 1}",
+            at: { line: 4, moment: "after", hit: 4 },
           },
         },
         {
@@ -216,7 +214,8 @@ export default {
           check: { kind: "stdout", expected: "{'p': 3, 'e': 2, 'r': 1}\n" },
         },
         {
-          question: "If line 4 were `counts[ch] += 1`, what would happen on the first letter?",
+          question:
+            "If line 4 were `counts[ch] += 1`, what would happen on the first letter, and why?",
           answer: "`KeyError`: `+=` reads `counts['p']` before any value has been stored.",
           check: { kind: "judged" },
         },
@@ -333,7 +332,7 @@ export default {
     {
       id: "first-plate",
       type: "trace",
-      title: "The first plate seen exactly k times",
+      title: "first_with_count on a car park log",
       subskills: ["second-pass"],
       prompt: [
         "A car park barrier logs number plates as cars enter. `first_with_count` returns the index of the first entry, in log order, whose plate appears exactly `k` times in the whole log, or -1.",
@@ -378,13 +377,13 @@ export default {
         },
         {
           question:
-            "K7 is the first plate to be logged twice, at index 2. Why is it not the answer for `k = 2`?",
+            "Suppose the second loop walked the keys of `counts` instead of `plates`. Would it stop at the same plate, and what would the function no longer be able to return?",
           answer:
-            "It comes back a third time at index 5, so its final count is 3. A count is only final once the whole log has been read, which is why the answer needs a second pass.",
+            "It would stop at the same plate: a dictionary keeps its keys in the order they were first added, which is the order the plates first appear in the log. It could no longer return the plate's index in the log.",
           check: { kind: "judged" },
         },
         {
-          question: "What do the two passes cost together, in time?",
+          question: "What do the two passes cost together in Big-O time, for a log of n entries?",
           answer: "O(n) each, so O(n) together.",
           check: { kind: "judged" },
         },
@@ -393,10 +392,10 @@ export default {
     {
       id: "decide-too-early",
       type: "predict",
-      title: "Two shortcuts that skip the second pass",
+      title: "First item that appears twice, written two ways",
       subskills: ["second-pass"],
       prompt: [
-        "Both functions are meant to return the first item, in list order, that appears exactly twice. Here that is `pear`.",
+        "Both functions are meant to return the first item, in list order, that appears exactly twice.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -439,7 +438,7 @@ export default {
     {
       id: "letter-slots",
       type: "trace",
-      title: "Counting letters in a list of 26",
+      title: "letter_table on jazz",
       subskills: ["letter-array"],
       prompt: [
         "`ord(ch)` gives a character's code number. The codes of a to z are consecutive: `ord('a')` is 97 and `ord('b')` is 98.",
@@ -473,14 +472,16 @@ export default {
           check: { kind: "stdout", expected: "1 2 1 26\n" },
         },
         {
-          question: "How many slots does `letter_table` use for a word 800,000 letters long?",
-          answer: "Still 26. The extra space is fixed, O(1), however long the word is.",
+          question:
+            "How much extra space does `letter_table` use for a word of n letters, in Big-O, and why?",
+          answer: "O(1): the list has 26 slots however long the word is.",
           check: { kind: "judged" },
         },
         {
-          question: "What does the list gain over a dictionary here, and what does it give up?",
+          question:
+            "Name one thing the list gains over a dictionary here, and one thing it gives up.",
           answer:
-            "It needs no hashing and a fixed 26 slots, and two tables compare in 26 steps. It only works for the letters a to z; any other character lands in a wrong slot or raises `IndexError`.",
+            "It gains speed, because finding a slot needs no hashing; a size fixed at 26 slots is right too. It gives up every key except the letters a to z: any other character lands in a wrong slot or raises `IndexError`.",
           check: { kind: "judged" },
         },
       ],
@@ -488,10 +489,10 @@ export default {
     {
       id: "capital-letter",
       type: "predict",
-      title: "A capital letter in a 26-slot table",
+      title: "Counting the letters of Tab",
       subskills: ["letter-array"],
       prompt: [
-        "`ord('T')` is 84 and `ord('a')` is 97. A negative index counts from the end of a list, so `counts[-1]` is the last slot.",
+        "`ord('T')` is 84 and `ord('a')` is 97.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -502,7 +503,7 @@ export default {
       `,
       expected: { kind: "prints", stdout: "1 1 0 1\n" },
       explanation: [
-        "`T` gives 84 - 97, which is -13. Slot -13 of a list of 26 is slot 13, the slot for `n`.",
+        "`T` gives 84 - 97, which is -13. A negative index counts from the end of the list, so slot -13 of 26 is slot 13, the slot for `n`.",
         "So the `T` is counted as an `n`, the slot for `t` stays 0, and nothing raises an error.",
       ],
       followUps: [
@@ -570,9 +571,14 @@ export default {
         },
         {
           question:
-            "Another version sorts both lists and then walks them side by side. What does it cost, and what would calling `stock.remove(item)` for each ordered item cost?",
-          answer:
-            "Sorting is O(s log s + r log r), which dominates the walk. `remove` scans the list each time, so r removals cost O(r times s).",
+            "Another version sorts both lists and then walks them side by side. What does it cost in Big-O time?",
+          answer: "O(s log s + r log r): the two sorts cost more than the walk, which is O(s + r).",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "A third version calls `stock.remove(item)` for each ordered item. What does it cost in Big-O time, and why?",
+          answer: "O(r times s): each `remove` scans the list from the front to find its item.",
           check: { kind: "judged" },
         },
       ],
@@ -653,7 +659,7 @@ export default {
       title: "most_common and a missing key",
       subskills: ["build-counts"],
       prompt: [
-        "`c.most_common(1)` returns a list holding the most common item and its count, as a tuple.",
+        "`c.most_common(1)` returns a list holding the most common item and its count, as a tuple. Items with equal counts come in the order they were first seen.",
         "Give the output without running the code.",
       ],
       program: py`

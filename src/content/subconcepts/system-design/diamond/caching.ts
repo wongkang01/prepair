@@ -258,7 +258,7 @@ export default {
         statement:
           "Name the failure modes: stampede, stale data and hot keys, with one fix for each.",
         opening:
-          '"A news site\'s front-page key expires during a breaking story and the database falls over. What happened, and what else can go wrong with this cache?"',
+          '"A news site\'s front-page key expires during a breaking story and the database falls over. What happened, what else can go wrong with this cache, and what is one fix for each?"',
         level4:
           '"That is a stampede: every request that missed went to the database at the same moment. The fix is to let one request rebuild the key while the others wait briefly or get the old copy, or to refresh a hot key a little before it expires. The second failure is stale data: a copy that outlives a change because the write never deleted it. Fix it by deleting on write, with the time to live as a backstop. The third is a hot key: one key so popular that the single cache node holding it is overloaded while the rest idle. Fix it with copies of the key under several names on different nodes, or a short-lived copy in each instance. One edge case in the first fix: the rebuild lock needs its own expiry, or a rebuilder that crashes blocks everyone."',
         belowLevel4:
@@ -423,8 +423,7 @@ export default {
               "No delete: each writer updates the database and then sets the cache to its own value. Writer A sets the database to £6, then writer B sets it to £7. B sets the cache to £7, then A, delayed, sets the cache to £6.",
             cells: {
               sees: "The cache holds £6 while the database holds £7.",
-              lasts:
-                "Up to 300 s, until that copy expires. A delete cannot go wrong this way, because whoever rebuilds reads the latest row.",
+              lasts: "Up to 300 s, until that copy expires.",
             },
           },
         ],
@@ -478,10 +477,10 @@ export default {
           },
           {
             prompt:
-              "To B just before 600 s. In Why, also give how long after the update some customer can still see the old hours.",
+              "To B just before 600 s. In Why, also give the longest time after the update for which any customer can see the old hours, or 0 if none can.",
             cells: {
               sees: "Old hours",
-              why: "500 s, until B's and C's copies expire at 600 s. A customer who refreshes can see both answers.",
+              why: "B's copy lives until 600 s. Some customer can see the old hours for 500 s after the update, until B's and C's copies expire.",
             },
             calc: { why: ["600 - 100", "0 + 600"] },
           },
@@ -589,7 +588,7 @@ export default {
             cells: {
               result: "Miss",
               evicted: "Q, T, P",
-              held: "U, V, W. The job's one-off reads pushed out P, the most popular key.",
+              held: "U, V, W",
             },
           },
           {
@@ -605,9 +604,9 @@ export default {
       title: "Hits under four policies",
       subskills: ["eviction-ttl"],
       prompt: [
-        "A cache starts empty and serves 13 requests in order: P, Q, P, R, S, P, Q, T, P, U, V, W, P.",
+        "A cache starts empty and serves 11 requests in order: K, K, L, K, M, N, L, M, O, L, M.",
         "FIFO evicts the key that was loaded earliest, whatever has been read since. LFU evicts the key with the fewest reads since it was last loaded, and breaks a tie by evicting the least recently used of them.",
-        "For each policy and size, give the number of hits and which requests they are.",
+        "For each policy and size, give the number of hits, which requests they are, and why.",
       ],
       table: {
         promptLabel: "Policy",
@@ -619,37 +618,37 @@ export default {
           {
             prompt: "LRU, room for 3 keys",
             cells: {
-              hits: "3",
-              which: "Requests 3, 6 and 9. The nightly job pushes P out, so request 13 misses.",
+              hits: "5",
+              which:
+                "Requests 2, 4, 8, 10 and 11. K goes at request 7, because it has then gone longest without a read.",
             },
-            calc: { hits: "1 + 1 + 1" },
+            calc: { hits: "2 + 3" },
           },
           {
             prompt: "FIFO, room for 3 keys",
             cells: {
-              hits: "2",
+              hits: "4",
               which:
-                "Requests 3 and 9. S evicts P at request 5 because P was loaded first, though it was just read.",
+                "Requests 2, 4, 7 and 8. N evicts K at request 6, and O evicts L at request 9, because each was loaded first.",
             },
-            calc: { hits: "1 + 1" },
+            calc: { hits: "2 + 2" },
           },
           {
             prompt: "LFU, room for 3 keys",
             cells: {
-              hits: "4",
+              hits: "2",
               which:
-                "Requests 3, 6, 9 and 13. P has the most reads, so the nightly job evicts the keys read once.",
+                "Requests 2 and 4. K keeps its place with three reads although nobody asks for it again, so L, M, N and O push each other out.",
             },
-            calc: { hits: "1 + 1 + 1 + 1" },
+            calc: { hits: "2 + 0" },
           },
           {
             prompt: "LRU, room for 4 keys",
             cells: {
-              hits: "5",
-              which:
-                "Requests 3, 6, 7, 9 and 13. One more slot keeps Q at request 7 and P through the job.",
+              hits: "6",
+              which: "Requests 2, 4, 7, 8, 10 and 11. K, L, M and N all fit until O evicts K.",
             },
-            calc: { hits: "1 + 1 + 1 + 1 + 1" },
+            calc: { hits: "2 + 4" },
           },
         ],
       },
@@ -689,7 +688,7 @@ export default {
             prompt: "Time to live 3,600 s",
             cells: {
               reads: "1",
-              oldest: "An hour, unless the write path deletes the key when the value changes.",
+              oldest: "An hour.",
             },
             calc: { reads: "3_600 / 3_600" },
           },
@@ -697,13 +696,16 @@ export default {
             prompt: "Time to live 60 s, and the key is read 5 times a second instead of 50",
             cells: {
               reads: "60",
-              oldest:
-                "60 s. Reads an hour depend on the time to live, not on how often the key is read.",
+              oldest: "60 s.",
             },
             calc: { reads: "3_600 / 60" },
           },
         ],
       },
+      markingNotes: [
+        "While the key is read often, the database reads in an hour depend on the time to live and not on how often the key is read.",
+        "A write path that deletes the key when the value changes makes every one of these copies younger.",
+      ],
     },
     {
       id: "failure-week",
@@ -712,7 +714,7 @@ export default {
       subskills: ["failure-modes"],
       prompt: [
         "A shop's cache is spread over eight nodes, and each key lives on exactly one node. Each row is one incident.",
-        "Name the failure mode, say what happens with the numbers worked out, and give one fix.",
+        "Name the failure mode, answer the question in the row, and give one fix.",
       ],
       table: {
         promptLabel: "Incident",
@@ -721,52 +723,52 @@ export default {
             id: "mode",
             label: "Failure mode",
             marking: "choice",
-            options: ["Stampede", "Stale data", "Hot key"],
+            options: ["Stampede", "Stale data", "Hot key", "Cold cache", "Cache too small"],
           },
-          { id: "happens", label: "What happens", marking: "judged" },
+          { id: "happens", label: "Answer to the question", marking: "judged" },
           { id: "fix", label: "One fix", marking: "judged" },
         ],
         rows: [
           {
             prompt:
-              "Monday 08:00: the key for today's deals expires. In the next 200 ms, 2,400 requests miss and each queries the database, which takes 600 queries a second.",
+              "Monday 08:00: within 200 ms the database gets the same query 2,400 times, for today's deals. Until then it had run that query once an hour. It can take 600 queries a second. How far over its limit is it?",
             cells: {
               mode: "Stampede",
-              happens: "12,000 queries a second arrive, 20 times what the database takes.",
+              happens: "2,400 queries in 200 ms are 12,000 a second, 20 times its limit.",
               fix: "Let one request rebuild the key while the others wait briefly or get the old copy, or refresh the key a little before it expires.",
             },
             calc: { happens: ["2_400 / 0.2", "2_400 / 0.2 / 600"] },
           },
           {
             prompt:
-              "Tuesday: a seller renames a product. An hour later shoppers still see the old name. The key's time to live is 24 hours, and the write path never touches the cache.",
+              "Tuesday: a seller renames a product, and the database has the new name at once. Shoppers go on seeing the old one. Keys live for 24 hours. For how long can this last?",
             cells: {
               mode: "Stale data",
-              happens:
-                "Every reader gets the old name until the copy expires, up to a day after it was stored.",
+              happens: "Until the copy expires, which is up to 24 hours after the rename.",
               fix: "Delete the key on every write, and keep the time to live as a backstop.",
             },
+            calc: { happens: "24" },
           },
           {
             prompt:
-              "Wednesday: a pop star's profile key gets 150,000 reads a second. One node can serve about 100,000 a second; the node holding the key is overloaded while the other seven are nearly idle.",
+              "Wednesday: a pop star announces a tour, and 150,000 reads a second ask for the star's profile. One node can serve about 100,000 a second. It is overloaded while the other seven are nearly idle. How far over its limit is it, and what share of all eight nodes' capacity do these reads need?",
             cells: {
               mode: "Hot key",
               happens:
-                "The key needs 1.5 times one node's capacity, and adding nodes does not help, because the key still lives on one. Spread over 8 copies it is 18,750 reads a second each.",
+                "It gets 1.5 times what it can serve, yet the reads need only 18.75 percent of what the eight could serve together.",
               fix: "Store copies under several names on different nodes and read a random one, or keep a copy for a few seconds in each instance.",
             },
-            calc: { happens: ["150_000 / 100_000", "150_000 / 8"] },
+            calc: { happens: ["150_000 / 100_000", "150_000 / (8 * 100_000) * 100"] },
           },
           {
             prompt:
-              "Thursday: the cache restarts empty at peak. The service sends 40,000 reads a second, and 95 percent of them normally hit.",
+              "Thursday: the cache is restarted for an upgrade at the busiest hour. The service sends it 40,000 reads a second, and 95 percent of them normally hit. How does the load on the database change?",
             cells: {
-              mode: "Stampede",
-              happens:
-                "Database reads jump from 2,000 to 40,000 a second, 20 times as many, every key at once.",
-              fix: "Warm the cache with the most-read keys before it takes traffic, and cap database reads so that misses wait instead of piling on.",
+              mode: "Cold cache",
+              happens: "It jumps from 2,000 to 40,000 reads a second, 20 times as many.",
+              fix: "Load the most-read keys before the cache takes traffic, or cap the database reads so that misses wait instead of piling on.",
             },
+            accept: { mode: ["Stampede"] },
             calc: {
               happens: ["40_000 * (100 - 95) / 100", "40_000 / (40_000 * (100 - 95) / 100)"],
             },
@@ -842,7 +844,7 @@ export default {
             prompt: "A seller's display name, shown beside each of their listings",
             cells: {
               verdict: "Cache",
-              why: "Read far more than it changes. Delete the key on a rename, with a time to live of minutes to hours as a backstop.",
+              why: "Read far more than it changes: a time to live of minutes to hours, longer if a rename deletes the key.",
             },
           },
         ],
@@ -855,78 +857,59 @@ export default {
       subskills: ["cache-aside", "eviction-ttl"],
       prompt: [
         "A museum's site serves `GET /exhibits/{exhibitId}`. Each page is read about 2,000 times for every edit, curators edit through `PATCH /exhibits/{exhibitId}`, and a page may be up to ten minutes stale. The service instances share one external cache.",
-        "Write the read path with cache-aside, the write path, and what happens when the cache is down, as numbered steps with a reason for each.",
+        "Design the read path with cache-aside, and the write path. For each part, say what the service does, and why where the row asks.",
       ],
       answer: {
         promptLabel: "Part",
-        columns: [
-          { id: "step", label: "Step", marking: "judged" },
-          { id: "why", label: "Why", marking: "judged" },
-        ],
+        columns: [{ id: "step", label: "What the service does", marking: "judged" }],
         rows: [
+          { prompt: "The cache key for one exhibit", cells: { step: "`exhibit:{exhibitId}`" } },
           {
-            prompt: "Key",
+            prompt: "The first step of every read",
+            cells: { step: "Get the key from the cache." },
+          },
+          {
+            prompt: "The rest of the read on a hit",
+            cells: { step: "Return the cached exhibit. The database is not read." },
+          },
+          {
+            prompt: "The rest of the read on a miss, in order",
             cells: {
-              step: "`exhibit:{exhibitId}`",
-              why: "One key per thing read, built the same way on the read path and the write path.",
+              step: "Read the exhibit from the database, store it under the key with a time to live, and return it.",
             },
           },
           {
-            prompt: "Read 1",
+            prompt: "The time to live, and why that long",
             cells: {
-              step: "Get the key from the cache with a short timeout, such as 50 ms.",
-              why: "A slow cache must not make the page slower than the database would.",
+              step: "Ten minutes, the most a page may be stale, so even a copy whose delete was lost is never older.",
             },
           },
           {
-            prompt: "Read 2, on a hit",
+            prompt: "A read of an exhibit ID that does not exist: the answer, and what is stored",
             cells: {
-              step: "Return the cached exhibit with 200.",
-              why: "The common case: no database work.",
+              step: "Return 404. Store nothing, or a not-found marker with a short time to live.",
             },
           },
           {
-            prompt: "Read 3, on a miss",
+            prompt: "A curator's edit, in order, and why in that order",
             cells: {
-              step: "Read the exhibit from the database.",
-              why: "The database is the source of truth.",
+              step: "Update the database row, then delete the key. After the update, a reader that rebuilds the key can only read the new row.",
             },
           },
           {
-            prompt: "Read 4, if there is no such exhibit",
+            prompt:
+              "A read while the cache is down, and what keeps the database from being flooded",
             cells: {
-              step: "Return 404, and store nothing or a not-found marker with a short time to live.",
-              why: "Otherwise every request for a missing ID reaches the database.",
-            },
-          },
-          {
-            prompt: "Read 5",
-            cells: {
-              step: "Store the exhibit with a time to live of ten minutes, then return 200.",
-              why: "The time to live caps staleness at the ten minutes allowed, even if a delete is lost.",
-            },
-          },
-          {
-            prompt: "Write",
-            cells: {
-              step: "Update the database row, then delete the key.",
-              why: "After the update, any reader that rebuilds the key can only read the new row.",
-            },
-          },
-          {
-            prompt: "Cache down",
-            cells: {
-              step: "Skip the cache and read the database, with a cap on database reads in flight.",
-              why: "Pages keep working, and the cap stops the database from taking all the cache's load at once.",
+              step: "Skip the cache and read the database, with a cap on the database reads in flight.",
             },
           },
         ],
       },
       markingNotes: [
-        "Any time to live up to ten minutes is accepted. One with no reason, or longer than ten minutes, is marked down for subskill 3.",
-        "Deleting the key before the update, or setting the new value into the cache instead of deleting, is marked down for subskill 2 unless the player names the race and how it is closed.",
-        "A read path with no time to live does not pass subskill 3.",
-        "A write path that only waits for the time to live is accepted for a ten-minute limit if the player says so explicitly; it is marked down if the player claims edits show at once.",
+        "Any time to live up to ten minutes is right when it follows from the staleness allowed.",
+        "Deleting the key before the update lets a reader put the old page back. Setting the new page into the cache instead of deleting lets two edits finish in the wrong order.",
+        "Leaving an edit to the time to live alone also keeps within ten minutes, but then the edit does not show at once.",
+        "A not-found marker keeps repeated requests for a missing ID away from the database. A lock around the rebuild on a miss is a sound extra.",
       ],
     },
   ],
@@ -1471,23 +1454,23 @@ export default {
         id: "big-catalogue",
         subskill: "where",
         question:
-          "A catalogue of 80 GB is read 45,000 times a second by 14 service instances, and an edit must show everywhere within a second. Where should the cache live?",
+          "Fourteen service instances each cache what they can of an 80 GB catalogue in their own memory. Most reads miss, and after an edit some pages show the new text and others the old. Which change deals with both?",
         options: [
           {
             correct: false,
-            text: "In every layer at once: browsers, a CDN, each instance and a shared cache.",
-            wrongIdea: "Every read should be cached.",
+            text: "Give every instance a larger cache of its own",
+            wrongIdea: "A bigger cache is also a fresher one.",
           },
-          { correct: true, text: "In one external cache that all fourteen instances share." },
+          { correct: true, text: "Move the copies to one cache that all the instances share" },
           {
             correct: false,
-            text: "In each instance's memory, since fourteen copies keep the data more consistent.",
-            wrongIdea: "A cache makes data more consistent.",
+            text: "Give the copies a shorter time to live",
+            wrongIdea: "A shorter time to live costs no hits.",
           },
           {
             correct: false,
-            text: "In each user's browser, with a max-age of a day.",
-            wrongIdea: "A longer time to live is always better.",
+            text: "Send each shopper to the same instance every time",
+            wrongIdea: "A shopper who sees one copy all the time sees the right one.",
           },
         ],
       },
@@ -1495,52 +1478,50 @@ export default {
         id: "browser-copies",
         subskill: "where",
         question:
-          "A page sits in users' browsers with a max-age of one day, and the page changes. What can the server do about those copies?",
+          "Browsers store a page with a max-age of one day, and an hour later the page changes. How do the people who have a copy get the new page?",
         options: [
           {
             correct: false,
-            text: "Delete them with an invalidation call, as it would a key in its own cache.",
-            wrongIdea: "A copy on the client can be deleted from the server.",
+            text: "The server purges the page from their browsers, as it would from a CDN",
+            wrongIdea: "A copy in a browser can be deleted from the server.",
+          },
+          {
+            correct: false,
+            text: "The server sends a shorter max-age, which replaces the one they have",
+            wrongIdea: "A new header reaches copies that are already stored.",
+          },
+          {
+            correct: false,
+            text: "The page gets a new ETag, so each browser drops the copy that it has",
+            wrongIdea: "A browser checks the ETag before every use, even of a fresh copy.",
           },
           {
             correct: true,
-            text: "Nothing until each copy expires or the browser checks again.",
-          },
-          {
-            correct: false,
-            text: "Nothing is needed: a cache keeps every copy in step with the source.",
-            wrongIdea: "A cache makes data more consistent.",
-          },
-          {
-            correct: false,
-            text: "Raise the max-age to a week so that browsers ask less often.",
-            wrongIdea: "A longer time to live is always better.",
+            text: "Their copy runs out at the end of the day, or they reload the page",
           },
         ],
       },
       {
         id: "on-a-miss",
         subskill: "cache-aside",
-        question: "In cache-aside, what does the service do on a miss?",
+        question:
+          "A service uses cache-aside, and a read misses. Who puts the value into the cache?",
         options: [
           {
             correct: false,
-            text: "Returns 404 until a background job fills the cache.",
-            wrongIdea: "The cache is the source of truth.",
+            text: "The cache, which reads the row from the database by itself",
+            wrongIdea: "In cache-aside the cache talks to the database.",
           },
           {
             correct: false,
-            text: "Reads the database and returns the result without storing it.",
-            wrongIdea: "Every later read of the key misses too.",
+            text: "The database, which sends each row it reads to the cache too",
+            wrongIdea: "The database keeps the cache up to date.",
           },
-          {
-            correct: true,
-            text: "Reads the database, stores the result with a time to live, and returns it.",
-          },
+          { correct: true, text: "The service, once it has read the row from the database" },
           {
             correct: false,
-            text: "Reads the database and stores the result with no expiry, since a copy that never expires is best.",
-            wrongIdea: "A longer time to live is always better.",
+            text: "A background job, which copies in the keys that were missed",
+            wrongIdea: "A cache is filled ahead of the reads and not by them.",
           },
         ],
       },
@@ -1549,21 +1530,21 @@ export default {
         subskill: "cache-aside",
         question: "When a value changes, which write path is safest with cache-aside?",
         options: [
-          { correct: true, text: "Update the database, then delete the key." },
+          { correct: true, text: "Update the database, then delete the key" },
           {
             correct: false,
-            text: "Delete the key, then update the database.",
-            wrongIdea: "A reader between the two steps puts the old value back.",
+            text: "Delete the key, then update the database",
+            wrongIdea: "No reader can come in between the two steps.",
           },
           {
             correct: false,
-            text: "Update the database and leave the key, since the cache keeps itself consistent.",
-            wrongIdea: "A cache makes data more consistent.",
+            text: "Update the database, then set the key to the new value",
+            wrongIdea: "Two writers always reach the cache in the order they reached the database.",
           },
           {
             correct: false,
-            text: "Write the new value to the cache only, and let the database catch up later.",
-            wrongIdea: "The cache can be the only copy.",
+            text: "Set the key to the new value, then update the database",
+            wrongIdea: "An update that follows a cache write cannot fail.",
           },
         ],
       },
@@ -1595,46 +1576,36 @@ export default {
         id: "day-long-ttl",
         subskill: "eviction-ttl",
         question:
-          "A team raises every time to live from one minute to one day to lift the hit rate. What gets worse?",
+          "The write path deletes a key whenever its value changes. A team now raises that key's time to live from one minute to one day. What gets riskier?",
         options: [
           {
             correct: false,
-            text: "Nothing: a longer time to live is always better.",
-            wrongIdea: "A longer time to live is always better.",
-          },
-          {
-            correct: true,
-            text: "A copy whose delete is missed can now be a day old, instead of a minute.",
+            text: "Each change now takes up to a day to reach the readers",
+            wrongIdea: "Readers wait for the time to live even when the key is deleted.",
           },
           {
             correct: false,
-            text: "The cache drifts less from the database, so nothing gets worse.",
-            wrongIdea: "A cache makes data more consistent.",
+            text: "The key is now evicted sooner, because it has become older",
+            wrongIdea: "A full cache evicts the copies with the longest time to live.",
           },
+          { correct: true, text: "A delete that fails now leaves an old copy for up to a day" },
           {
             correct: false,
-            text: "Database load goes up.",
-            wrongIdea: "Gets the direction of the trade wrong.",
+            text: "The database now gets a bigger rush whenever the key expires",
+            wrongIdea: "A copy that lives longer draws more misses when it ends.",
           },
         ],
       },
       {
         id: "lru-definition",
         subskill: "eviction-ttl",
-        question: "Which eviction policy drops the key that has gone longest without a read?",
+        question:
+          "A full cache must drop one of two keys. The home page was loaded at 14:00 and read 4,000 times, last at 15:10. The terms page was loaded at 13:00 and read twice, last at 15:55. At 16:00 the cache drops the home page. Which policy does it use?",
         options: [
-          { correct: false, text: "LFU", wrongIdea: "Confuses recency with frequency." },
+          { correct: false, text: "LFU", wrongIdea: "LFU goes by the time of the last read." },
+          { correct: false, text: "FIFO", wrongIdea: "FIFO goes by how long ago a key was read." },
           { correct: true, text: "LRU" },
-          {
-            correct: false,
-            text: "FIFO",
-            wrongIdea: "FIFO goes by when a key was loaded, not by when it was read.",
-          },
-          {
-            correct: false,
-            text: "A long time to live",
-            wrongIdea: "A time to live expires keys by age, not to make room.",
-          },
+          { correct: false, text: "MRU", wrongIdea: "MRU keeps the key that was read last." },
         ],
       },
       {
@@ -1645,100 +1616,69 @@ export default {
         options: [
           {
             correct: false,
-            text: "Add more cache nodes.",
-            wrongIdea: "The key still lives on one node.",
-          },
-          {
-            correct: true,
-            text: "Keep copies of the key under several names on different nodes, or a short-lived copy in each instance.",
+            text: "Add nodes, so that each of them holds fewer keys",
+            wrongIdea: "More nodes share out the reads of a single key.",
           },
           {
             correct: false,
-            text: "Give the key a much longer time to live.",
-            wrongIdea: "A longer time to live is always better.",
+            text: "Give the key a longer time to live, so it is rebuilt less",
+            wrongIdea: "The load on the node comes from rebuilding the key.",
           },
           {
             correct: false,
-            text: "Cache every other key too, so the load evens out.",
-            wrongIdea: "Every read should be cached.",
+            text: "Move the other keys on that node to the idle nodes",
+            wrongIdea: "The other keys on the node are what fills its CPU.",
           },
+          { correct: true, text: "Store the key under several names, on different nodes" },
         ],
       },
       {
         id: "stampede-name",
         subskill: "failure-modes",
         question:
-          "A popular key expires and hundreds of requests query the database at the same moment. What is this, and what is one fix?",
+          "At 01:00 a job loads 50,000 product keys into the cache, each with a time to live of six hours. Every day at 07:00 the database is swamped for a minute. Which change is the simplest cure?",
         options: [
+          { correct: true, text: "Make each key's time to live longer by a random amount" },
           {
-            correct: true,
-            text: "A stampede. Let one request rebuild the key while the others wait or get the old copy.",
+            correct: false,
+            text: "Let one request rebuild a key while others for that key wait",
+            wrongIdea: "A rebuild lock for each key also limits the misses on all the other keys.",
           },
           {
             correct: false,
-            text: "Stale data. Shorten the time to live.",
-            wrongIdea:
-              "Mistakes many requests missing one key at once for a copy that outlived a change.",
+            text: "Halve the time to live, so that fewer changes build up",
+            wrongIdea: "The size of the rush depends on how long the keys have lived.",
           },
           {
             correct: false,
-            text: "A hot key. Add a cache node.",
-            wrongIdea: "Confuses one key's load with many requests missing at once.",
-          },
-          {
-            correct: false,
-            text: "Nothing to fix: the cache keeps all readers consistent while it refills.",
-            wrongIdea: "A cache makes data more consistent.",
-          },
-        ],
-      },
-      {
-        id: "cache-everything",
-        subskill: "what-not",
-        question:
-          "A team proposes caching every database read to cut load. What is the main problem?",
-        options: [
-          {
-            correct: false,
-            text: "None: every read should be cached.",
-            wrongIdea: "Every read should be cached.",
-          },
-          {
-            correct: true,
-            text: "Reads that decide something need the current value, and one-off reads only push useful keys out.",
-          },
-          {
-            correct: false,
-            text: "Only that it makes the data more consistent than the business needs.",
-            wrongIdea: "A cache makes data more consistent.",
-          },
-          {
-            correct: false,
-            text: "Only that each key needs a time to live of at least a day.",
-            wrongIdea: "A longer time to live is always better.",
+            text: "Delete a product's key whenever the product is edited",
+            wrongIdea: "The rush comes from copies that are out of date.",
           },
         ],
       },
       {
         id: "best-candidate",
         subskill: "what-not",
-        question: "Which item is the best one to cache?",
+        question: "Which of these gains the most from a cache?",
         options: [
           {
             correct: false,
-            text: "Every read, including each user's one-off searches",
-            wrongIdea: "Every read should be cached.",
-          },
-          { correct: true, text: "A recipe's text, read thousands of times for each edit" },
-          {
-            correct: false,
-            text: "An account balance used to approve transfers, with a long time to live so it stays consistent",
-            wrongIdea: "A cache makes data more consistent.",
+            text: "A yearly report that takes a minute to build and is opened once",
+            wrongIdea: "The slowest reads gain the most.",
           },
           {
             correct: false,
-            text: "A parking sensor's free-or-taken flag, written every few seconds and read by one report each night",
-            wrongIdea: "Every read should be cached.",
+            text: "The stock count that checkout reads before it accepts an order",
+            wrongIdea: "The most important reads should come from the cache.",
+          },
+          {
+            correct: false,
+            text: "A draft that its author's browser saves and reads every few seconds",
+            wrongIdea: "Anything that is read often gains from a cache.",
+          },
+          {
+            correct: true,
+            text: "A recipe page that cooks open all day and the editors fix weekly",
           },
         ],
       },
@@ -1780,7 +1720,7 @@ export default {
           {
             id: "risks",
             label: "Risks",
-            asks: "The failure modes this cache is open to, with one fix each, and anything kept out of it.",
+            asks: "Two failure modes this cache is open to, with one fix each, and what you keep out of it.",
             subskills: ["failure-modes", "what-not"],
           },
         ],
@@ -1849,7 +1789,8 @@ export default {
           "Miss: read the database, store with a time to live, return. Hit: return the copy.",
           "Update: write the database, then delete the key.",
           "A time to live chosen from the staleness allowed, and an eviction policy such as LRU.",
-          "Stock and price at checkout read from the database, not the cache.",
+          "Two failure modes, such as a stampede on a popular product and a copy that outlives an edit, with a fix for each.",
+          "Something kept out of the cache, such as the stock and the price that checkout uses.",
         ],
       },
       {
@@ -1868,7 +1809,7 @@ export default {
         form: "stampede",
         prompt: "A popular key expires and 5,000 requests miss together. Give two fixes.",
         judgeLooksFor: [
-          "5,000 identical queries reach the database at once, which can overload it so that the key is never rebuilt.",
+          "5,000 identical queries reach the database at once, which can overload it.",
           "A first fix that works, explained, such as a rebuild lock, early refresh, spread expiry or serving the old copy.",
           "A second, different fix that works, explained.",
           "The cost of each fix given, such as waiting readers, a briefly stale value or extra refresh work.",

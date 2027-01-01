@@ -250,9 +250,9 @@ export default {
         title: "Redis structures",
         statement: "Match Redis data structures to uses: strings, hashes, sorted sets and streams.",
         opening:
-          '"A quiz app needs each player\'s profile, a count of answers given today, the 18 fastest finishers this hour, and a log of every answer that two services read at their own pace. Which Redis structure for each, and why?"',
+          '"A quiz app shows the 18 fastest finishers this hour, and keeps a log of every answer that two services read at their own pace. Which Redis structure would you use for each, and why?"',
         level4:
-          '"The profile is a hash, one field per attribute, so I can change the city without rewriting the rest. The daily count is a string used as a counter: INCR is atomic, and I put the date in the key and give it an expiry of a couple of days so old counts clean themselves up. The fastest finishers are a sorted set with the finishing time as the score; ZRANGE from 0 to 17 in ascending order reads them in about log n plus the 18 returned, and ZADD with LT keeps only a player\'s best time. The answer log is a stream: each service reads it through its own consumer group and acknowledges what it has handled, so neither takes entries from the other, and I cap its length. A list would not do for the log, because popping an entry removes it for every reader. The edge case is ties on the board: equal scores are ordered by member name, so I fold a tiebreaker into the score if the order matters. Anything I cannot lose, such as the answers themselves, also goes to the database."',
+          '"The fastest finishers are a sorted set with the finishing time as the score: ZRANGE from 0 to 17 in ascending order reads them in about log n plus the 18 returned, and ZADD with LT keeps only a player\'s best time. A hash or a list would need a sort on every read. The answer log is a stream: each service reads it through its own consumer group and acknowledges what it has handled, so neither takes entries from the other, and I cap its length. A list would not do for the log, because popping an entry removes it for every reader. The edge case is ties on the board: equal scores are ordered by member name, so I fold a tiebreaker into the score if the order matters. Anything I cannot lose, such as the answers themselves, also goes to the database."',
         belowLevel4:
           "The player stores everything as JSON strings, sorts on every read, or uses a list or pub/sub where several readers each need every entry.",
       },
@@ -326,9 +326,9 @@ export default {
         statement:
           "Build a cache from a hash map and a recency list, and distribute it with consistent hashing.",
         opening:
-          '"Build a cache that holds at most 7,000 entries on each of 17 nodes. What does one node use inside, and how does a key find its node?"',
+          '"A cache spreads its keys over 17 nodes, and each node holds at most 7,000 entries. A client stores a new key, and its node is full. Follow the key from the client to its place in the node, and say what makes each step quick."',
         level4:
-          '"Inside a node, a hash map from each key to a node of a doubly linked list kept in order of use. A get finds the key in the map, unlinks its list node and puts it at the head, all in constant time; a set adds at the head, and when the map already holds 7,000 it removes the tail, the least recently used, and deletes it from the map. The map alone would need a scan of all 7,000 to find the oldest, and the list alone a walk to find a key. Each entry also keeps its expiry time, checked on read. Across nodes, clients hash each key onto a ring where every node owns many virtual points, and the key goes to the next point clockwise. An eighteenth node then takes about an eighteenth of the keys, each of which misses once, where moving from hash mod 17 to mod 18 would move about seventeen keys in eighteen and send most reads to the database at once. Virtual points also even out the load. The edge case is a hot key, which one node serves whatever the ring does, so I would copy it to several nodes or cache it in each app server for a few seconds."',
+          '"The client hashes the key onto a ring where every node owns many virtual points, and the next point clockwise names the node, so no central lookup is needed. Inside the node, a hash map leads from each key to its node in a doubly linked list kept in order of use. The node is full at 7,000 entries, so it takes the tail of the list, the least recently used, unlinks it and deletes it from the map, then adds the new entry at the head and to the map. Each of those steps changes a few pointers, so none of them slows down as the node fills. The map alone would need a scan of all 7,000 to find the oldest, and the list alone a walk to find a key. I use a ring because an eighteenth node then takes about an eighteenth of the keys, where moving from hash mod 17 to mod 18 would move about seventeen keys in eighteen and send most reads to the database at once. The edge case is a hot key, which one node serves whatever the ring does, so I would copy it to several nodes or cache it in each app server for a few seconds."',
         belowLevel4:
           "The player describes LRU without the structures that make it constant time, or spreads keys with hash mod N.",
       },
@@ -359,14 +359,14 @@ export default {
           },
           {
             prompt: "`ZADD board:wk31 290 quinn`",
-            cells: { reply: "1", why: "One new member, tied with omar for now." },
+            cells: { reply: "1", why: "One new member." },
             calc: { reply: "1" },
           },
           {
             prompt: "`ZINCRBY board:wk31 75 omar`",
             cells: {
               reply: "365",
-              why: "It adds 75 to omar's 290 and replies with the new score. A member that did not exist would start from 0.",
+              why: "It adds 75 to omar's 290 and replies with the new score.",
             },
             calc: { reply: "290 + 75" },
           },
@@ -374,7 +374,7 @@ export default {
             prompt: "`ZADD board:wk31 380 nadia`",
             cells: {
               reply: "0",
-              why: "nadia exists, so her score becomes 380 and nothing is added. ZADD sets a score; it does not add to it.",
+              why: "nadia is already a member, so her score is set to 380 and nobody is added.",
             },
             calc: { reply: "0" },
           },
@@ -383,7 +383,7 @@ export default {
               "`ZREVRANGE board:wk31 0 2 WITHSCORES` (write each entry as `name score`, separated by commas)",
             cells: {
               reply: "pia 410, nadia 380, omar 365",
-              why: "Highest score first, ranks 0 to 2 inclusive: the top three. It reads the start of an ordered structure, so it costs about log n plus the three returned.",
+              why: "Highest score first, from rank 0 to rank 2 inclusive.",
             },
             calc: { reply: ["410", "380", "290 + 75"] },
           },
@@ -396,7 +396,7 @@ export default {
             prompt: "`ZADD board:wk31 GT 300 pia`",
             cells: {
               reply: "0",
-              why: "GT only ever raises a score, so pia keeps 410. It suits a best-score board.",
+              why: "GT only ever raises a score, so pia keeps 410, and nobody is added.",
             },
             calc: { reply: "0" },
           },
@@ -412,13 +412,13 @@ export default {
             prompt: "`ZREMRANGEBYRANK board:wk31 0 -5`",
             cells: {
               reply: "1",
-              why: "This command counts ranks from the lowest score, and -5 is the fifth from the top, so it removes everyone below the top four. Only quinn goes: at 290 he sorts before rosa by name.",
+              why: "This command counts ranks from the lowest score, and -5 is the fifth from the top, so it removes everyone below the top four. Only quinn goes.",
             },
             calc: { reply: "5 - 4" },
           },
           {
             prompt: "`ZCARD board:wk31`",
-            cells: { reply: "4", why: "Five members, less the one trimmed." },
+            cells: { reply: "4", why: "Five members, less the one removed." },
             calc: { reply: "5 - 1" },
           },
         ],
@@ -505,18 +505,18 @@ export default {
       title: "Two servers on one thread",
       subskills: ["single-thread"],
       prompt: [
-        "One Redis node runs every command, and every script, to the end before it starts the next. The key `seats:f1` holds 5, and app servers S1 and S2 each want to take one seat at the same moment.",
-        "For each case, give the result and why.",
+        "One Redis node runs every command, and every script, to the end before it starts the next. The key `seats:f1` holds 5 at the start of a row unless the row says otherwise, and app servers S1 and S2 each want to take one seat at the same moment.",
+        "Answer each row's question, and say why.",
       ],
       table: {
         promptLabel: "Case",
         columns: [
-          { id: "result", label: "Result", marking: "judged" },
+          { id: "result", label: "Answer", marking: "judged" },
           { id: "why", label: "Why", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Each sends `DECR seats:f1`.",
+            prompt: "Each sends `DECR seats:f1`. What does the key hold afterwards?",
             cells: {
               result: "3",
               why: "Each DECR reads, subtracts and writes as one step, so neither can see the other half done.",
@@ -525,49 +525,45 @@ export default {
           },
           {
             prompt:
-              "Each sends `GET seats:f1`, then `SET seats:f1` to the value minus one. Both GETs run before either SET.",
+              "Each sends `GET seats:f1`, then `SET seats:f1` to the value minus one. Both GETs run before either SET. What does the key hold afterwards?",
             cells: {
-              result: "4, with 2 seats sold",
+              result: "4",
               why: "Each command is atomic, but the pair is not. Both read 5 and both write 4, so one sale is lost.",
             },
-            calc: { result: ["5 - 1", "1 + 1"] },
+            calc: { result: "5 - 1" },
           },
           {
             prompt:
-              "Each sends one script that reads the value and decrements it only if it is above 0.",
+              "The key holds 1. Each sends one script that reads the value and decrements it only if it is above 0. What does each server find out?",
             cells: {
-              result: "3",
-              why: "A script runs as one unit, so the check and the change cannot be split.",
+              result: "One gets the seat, and the other is told there are none left.",
+              why: "A script runs as one unit, so the check and the change cannot be split. The second script to run finds 0.",
             },
-            calc: { result: "5 - 1 - 1" },
-          },
-          {
-            prompt: "`seats:f1` holds 1, and each sends that script.",
-            cells: {
-              result: "0, and one server is told the seats are gone",
-              why: "Whichever script runs first takes the last seat; the second finds 0 and changes nothing.",
-            },
-            calc: { result: "1 - 1" },
+            calc: { why: "1 - 1" },
           },
           {
             prompt:
-              "Meanwhile an admin runs `KEYS *` over 30 million keys, which takes 4 s, while requests arrive at 25,000 a second.",
+              "Requests arrive at 25,000 a second when an admin runs `KEYS *` over 30 million keys, which takes 4 s. How many requests arrive in that time, and what happens to them?",
             cells: {
-              result: "About 100,000 requests wait up to 4 s",
-              why: "Nothing else runs until KEYS finishes. SCAN walks the keys in small batches and lets other commands run between them.",
+              result: "100,000, and each waits up to 4 s.",
+              why: "Nothing else runs until KEYS finishes.",
             },
             calc: { result: ["25_000 * 4", "4"] },
           },
           {
             prompt:
-              "The node's one busy core is at 100 percent, and the node is moved to a machine with 16 cores.",
+              "The node's one busy core is at 100 percent, and the node is moved to a machine with 16 cores of the same speed. How much more can it serve?",
             cells: {
-              result: "Little gain",
-              why: "Commands still run on one thread. Recent versions can use extra threads for network reads and writes, which helps a little; to grow, split the keys across more nodes.",
+              result: "Little more.",
+              why: "Commands still run on one thread, so the other cores cannot run them.",
             },
           },
         ],
       },
+      markingNotes: [
+        "`SCAN` lists the same keys as `KEYS` in small batches, and other commands run between the batches.",
+        "Recent versions can use extra threads to read from and write to the network, which gains a little. To grow further, split the keys over more nodes.",
+      ],
     },
     {
       id: "crash-loses",
@@ -589,7 +585,7 @@ export default {
           {
             prompt: "No persistence and no replica",
             cells: {
-              lost: "Every key.",
+              lost: "All of them: every key is gone.",
               notice:
                 "Every client gets a fresh rate-limit allowance, every user is logged out, and the leaderboard is empty until it is rebuilt from the database.",
             },
@@ -599,7 +595,7 @@ export default {
             cells: {
               lost: "About 94,000: everything in the last 47 s.",
               notice:
-                "Sessions started in the last 47 s are gone, and recent scores vanish from the board until they are replayed from the database.",
+                "Sessions started in the last 47 s are gone, and recent scores are missing from the board until they are replayed from the database.",
             },
             calc: { lost: ["47 * 2_000", "47"] },
           },
@@ -612,24 +608,28 @@ export default {
             calc: { lost: "1 * 2_000" },
           },
           {
-            prompt: "An append-only file, flushed to disk before each write is acknowledged",
+            prompt:
+              "An append-only file, flushed to disk before each write is acknowledged. Say what users notice on an ordinary day too.",
             cells: {
               lost: "None that were acknowledged.",
-              notice: "Nothing lost, but every write now waits for the disk, so writes are slower.",
+              notice:
+                "Nothing from the crash. On an ordinary day every write waits for the disk, so writes are slower.",
             },
           },
           {
             prompt:
               "No persistence, and a replica 150 ms behind the primary is promoted when it crashes",
             cells: {
-              lost: "About 300, each already reported to the client as done.",
-              notice:
-                "Little. Replication is asynchronous, so a write can succeed and still be lost; for counters and sessions that is acceptable.",
+              lost: "About 300: the last 150 ms.",
+              notice: "Little. A few people who had only just logged in must do it again.",
             },
             calc: { lost: "0.15 * 2_000" },
           },
         ],
       },
+      markingNotes: [
+        "A replica receives writes after the client has been told they succeeded, so those last writes were reported as done and are lost all the same.",
+      ],
     },
     {
       id: "lock-commands",
@@ -639,63 +639,66 @@ export default {
       prompt: [
         "Workers W1 and W2 build the monthly statement for account 5512. Before starting, a worker runs `SET lock:stmt:5512 <token> NX PX 8000`, which sets the key only if it is absent, with an expiry of 8 s, and replies `OK` or `nil`. Each attempt uses a fresh random token.",
         "To release, a worker runs a script that deletes the key only if it still holds that worker's token, replying 1 if it deleted and 0 if not. A plain `DEL` replies with the number of keys it deleted. Times are in seconds.",
-        "For each command, give the reply and who holds the lock afterwards.",
+        "For each command, give the reply, and then which token holds the lock and until when.",
       ],
       table: {
         promptLabel: "Command",
         columns: [
           { id: "reply", label: "Reply", marking: "exact" },
-          { id: "lock", label: "Lock afterwards", marking: "judged" },
+          { id: "lock", label: "Lock afterwards: which token, until when", marking: "judged" },
         ],
         rows: [
           {
             prompt: "t = 0: W1 sets with token a1",
-            cells: { reply: "OK", lock: "Held by a1 until t = 8." },
+            cells: { reply: "OK", lock: "a1, until t = 8." },
             calc: { lock: "0 + 8" },
           },
           {
             prompt: "t = 1: W2 sets with token b1",
-            cells: { reply: "nil", lock: "Still a1. W2 must wait and try again." },
+            cells: { reply: "nil", lock: "Still a1, until t = 8." },
             accept: { reply: ["(nil)", "null"] },
+            calc: { lock: "0 + 8" },
           },
           {
             prompt: "t = 3: W1 finishes and releases with a1",
-            cells: { reply: "1", lock: "Free." },
+            cells: { reply: "1", lock: "None: the lock is free." },
             calc: { reply: "1" },
           },
           {
             prompt: "t = 3.5: W2 sets with token b2",
-            cells: { reply: "OK", lock: "Held by b2 until t = 11.5." },
+            cells: { reply: "OK", lock: "b2, until t = 11.5." },
             calc: { lock: "3.5 + 8" },
           },
           {
             prompt: "t = 12: W2 is stuck in a slow call, and W1 sets with token a2",
             cells: {
               reply: "OK",
-              lock: "b2 expired at 11.5, so a2 holds it until t = 20, while W2 still thinks it holds it.",
+              lock: "a2, until t = 20. b2 expired at 11.5.",
             },
-            calc: { lock: ["3.5 + 8", "12 + 8"] },
+            calc: { lock: ["12 + 8", "3.5 + 8"] },
           },
           {
             prompt: "t = 13: W2 finishes and releases with b2",
             cells: {
               reply: "0",
-              lock: "Still a2. The key holds a2, not b2, so the script leaves it.",
+              lock: "Still a2, until t = 20.",
             },
-            calc: { reply: "0" },
+            calc: { reply: "0", lock: "12 + 8" },
           },
           {
-            prompt: "t = 13, if W2 had released with a plain `DEL` instead",
+            prompt:
+              "t = 13, if W2 had released with a plain `DEL` instead. Say too what could go wrong next.",
             cells: {
               reply: "1",
-              lock: "Free, while W1 is still working. A third worker could now take it.",
+              lock: "None, although W1 is still working, so a third worker could take the lock and work at the same time.",
             },
             calc: { reply: "1" },
           },
           {
-            prompt: "t = 15: W1 asks `PTTL lock:stmt:5512`, the milliseconds left",
-            cells: { reply: "5000", lock: "Still a2, for 5 s more." },
-            calc: { reply: "(12 + 8 - 15) * 1_000", lock: "12 + 8 - 15" },
+            prompt:
+              "t = 15, after W2's release with b2: W1 asks `PTTL lock:stmt:5512`, the milliseconds left",
+            cells: { reply: "5000", lock: "Still a2, until t = 20." },
+            calc: { reply: "(12 + 8 - 15) * 1_000", lock: "12 + 8" },
           },
         ],
       },
@@ -703,12 +706,12 @@ export default {
     {
       id: "paused-holder",
       type: "predict",
-      title: "A refund job whose holder pauses",
+      title: "A refund job on two machines",
       subskills: ["lock-expiry"],
       prompt: [
         "A ferry operator's job sends today's pending refunds and marks each one sent. It runs on two machines, M1 and M2, and must not run on both at once; a run that starts after another has finished finds nothing left. A run takes 4 s of work.",
         "Before running, a machine takes a Redis lock with an expiry of 10 s, and gets a fencing token from INCR on a counter. M1 takes the lock at t = 0 s with token 77. M2 tries at t = 0.5, 1.5, 2.5 s and so on, and would get token 78.",
-        "Nothing checks tokens unless a row says so. For each case, say whether it stays safe, and what happens.",
+        "Nothing checks tokens unless a row says so. For each case, give the outcome for the refunds, and say what happens.",
       ],
       table: {
         promptLabel: "Case",
@@ -717,7 +720,7 @@ export default {
             id: "outcome",
             label: "Outcome",
             marking: "choice",
-            options: ["Safe", "Refunds sent twice", "No refunds sent"],
+            options: ["Each sent once", "Some sent twice", "Some left unsent"],
           },
           { id: "what", label: "What happens", marking: "judged" },
         ],
@@ -725,7 +728,7 @@ export default {
           {
             prompt: "M1 pauses for 5 s at t = 1, then finishes.",
             cells: {
-              outcome: "Safe",
+              outcome: "Each sent once",
               what: "M1 finishes at t = 9, before the lock expires at 10, and releases it. M2 gets the lock at 9.5 and finds nothing left.",
             },
             calc: { what: ["4 + 5", "0 + 10", "9 + 0.5"] },
@@ -733,7 +736,7 @@ export default {
           {
             prompt: "M1 pauses for 14 s at t = 1.",
             cells: {
-              outcome: "Refunds sent twice",
+              outcome: "Some sent twice",
               what: "The lock expires at t = 10, and M2 takes it at 10.5 and sends the refunds. M1 wakes at t = 15, still sure it holds the lock, and sends the refunds it read before the pause a second time.",
             },
             calc: { what: ["0 + 10", "10 + 0.5", "1 + 14"] },
@@ -742,8 +745,8 @@ export default {
             prompt:
               "The same 14 s pause, and the payments service refuses a token lower than the highest it has accepted.",
             cells: {
-              outcome: "Safe",
-              what: "M2's refunds carry 78. M1's, sent at t = 15 with 77, are refused, so each refund goes out once.",
+              outcome: "Each sent once",
+              what: "M2's refunds carry 78. M1's, sent at t = 15 with 77, are refused.",
             },
             calc: { what: "1 + 14" },
           },
@@ -751,31 +754,32 @@ export default {
             prompt:
               "The same pause, but M1 checks with GET that the lock still holds its token just before sending, and the pause falls between the check and the send.",
             cells: {
-              outcome: "Refunds sent twice",
-              what: "The check passed before the pause, so it proves nothing about the moment of the send. Only a check at the resource itself closes the gap.",
+              outcome: "Some sent twice",
+              what: "The check passed before the pause. By the time M1 sends, the lock has expired and M2 has sent the same refunds.",
             },
           },
           {
             prompt: "M1 renews the expiry every 3 s while it works, and pauses for 14 s at t = 1.",
             cells: {
-              outcome: "Refunds sent twice",
-              what: "The renewal runs in the paused process, so the first one, due at t = 3, never happens and the lock still expires at 10.",
+              outcome: "Some sent twice",
+              what: "The renewal runs in the paused process, so the first one, due at t = 3, never happens, and the lock still expires at 10.",
             },
             calc: { what: ["0 + 3", "0 + 10"] },
           },
           {
-            prompt: "The lock has no expiry, and M1's machine loses power at t = 2.",
+            prompt:
+              "The lock has no expiry, and M1's machine loses power at t = 2, half way through the refunds. It does not come back.",
             cells: {
-              outcome: "No refunds sent",
-              what: "The key stays for ever, so M2 never gets it and no refunds go out until someone deletes the key by hand.",
+              outcome: "Some left unsent",
+              what: "The key stays for ever, so M2 never gets the lock, and the rest of the refunds wait until someone deletes the key by hand.",
             },
           },
           {
             prompt:
               "The Redis primary fails at t = 2, and the replica promoted in its place had not received M1's lock.",
             cells: {
-              outcome: "Refunds sent twice",
-              what: "M2 takes the lock at t = 2.5 while M1 works until t = 4. Asynchronous replication loses the lock just as it loses any other write.",
+              outcome: "Some sent twice",
+              what: "M2 takes the lock at t = 2.5 while M1 works until t = 4, so both send refunds at once.",
             },
             calc: { what: ["2 + 0.5", "0 + 4"] },
           },
@@ -789,28 +793,28 @@ export default {
       subskills: ["limiter-algorithms"],
       prompt: [
         "The limit is 100 requests a minute per API key, and fixed windows start on the minute. A client that sent nothing earlier sends 100 requests at 12:00:59.6, then 100 more at 12:01:00.3. Each burst counts as one instant.",
-        "For each limiter, give how many of the 200 requests are allowed, and why.",
+        "For each limiter, give how many of the 200 requests are allowed, and how you get that number.",
       ],
       table: {
         promptLabel: "Limiter",
         columns: [
           { id: "allowed", label: "Allowed", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "why", label: "How you get it", marking: "judged" },
         ],
         rows: [
           {
             prompt: "Fixed window: one counter per calendar minute",
             cells: {
               allowed: "200",
-              why: "The first burst fills the 12:00 counter, and the second starts the 12:01 counter at zero: 200 in 0.7 s, twice the limit.",
+              why: "Each minute has its own counter. The first burst fills the one for 12:00, and the second finds the one for 12:01 at zero.",
             },
-            calc: { allowed: "100 + 100", why: ["100 + 100", "round(60.3 - 59.6, 1)"] },
+            calc: { allowed: "100 + 100" },
           },
           {
             prompt: "Sliding log: the time of every allowed request in the last 60 s",
             cells: {
               allowed: "100",
-              why: "At 12:01:00.3 the last 60 s still hold all 100 from the first burst, so every request of the second is refused.",
+              why: "At 12:01:00.3 the last 60 s still hold all 100 from the first burst, so the whole second burst is refused.",
             },
             calc: { allowed: "100 + 0", why: "100" },
           },
@@ -845,11 +849,11 @@ export default {
             prompt: "Token bucket: capacity 20, the same rate, full before the first burst",
             cells: {
               allowed: "21",
-              why: "The cap, not the rate, sets the burst: 20 pass at once and 80 are refused, then the 1.17 tokens earned allow one more.",
+              why: "20 of the first burst pass and empty it, then the 1.17 tokens earned allow one of the second.",
             },
             calc: {
               allowed: "20 + 1",
-              why: ["20", "100 - 20", "round(0.7 * 100 / 60, 2)"],
+              why: ["20", "round(0.7 * 100 / 60, 2)"],
             },
           },
         ],
@@ -863,12 +867,11 @@ export default {
       prompt: [
         "A token bucket holds at most 4 tokens and earns 2 tokens a second, added continuously. It is full at t = 0 s.",
         "On each request it first adds the tokens earned since the last request, up to the cap, then allows the request if at least 1 token is there and spends it. A refused request spends nothing.",
-        "For each request, give the tokens before the decision, the verdict, and the tokens after.",
+        "For each request, give the verdict and the tokens left after it.",
       ],
       table: {
         promptLabel: "Request",
         columns: [
-          { id: "before", label: "Tokens before", marking: "exact" },
           {
             id: "verdict",
             label: "Verdict",
@@ -880,63 +883,63 @@ export default {
         rows: [
           {
             prompt: "1 at t = 0 s",
-            cells: { before: "4", verdict: "Allowed", after: "3" },
-            calc: { before: "4", after: "4 - 1" },
+            cells: { verdict: "Allowed", after: "3" },
+            calc: { after: "4 - 1" },
           },
           {
             prompt: "2 at t = 0.1 s",
-            cells: { before: "3.2", verdict: "Allowed", after: "2.2" },
-            calc: { before: "min(4, round(3 + 0.1 * 2, 2))", after: "round(3.2 - 1, 2)" },
+            cells: { verdict: "Allowed", after: "2.2" },
+            calc: { after: "round(min(4, 3 + 0.1 * 2) - 1, 2)" },
           },
           {
             prompt: "3 at t = 0.2 s",
-            cells: { before: "2.4", verdict: "Allowed", after: "1.4" },
-            calc: { before: "min(4, round(2.2 + 0.1 * 2, 2))", after: "round(2.4 - 1, 2)" },
+            cells: { verdict: "Allowed", after: "1.4" },
+            calc: { after: "round(min(4, 2.2 + 0.1 * 2) - 1, 2)" },
           },
           {
             prompt: "4 at t = 0.3 s",
-            cells: { before: "1.6", verdict: "Allowed", after: "0.6" },
-            calc: { before: "min(4, round(1.4 + 0.1 * 2, 2))", after: "round(1.6 - 1, 2)" },
+            cells: { verdict: "Allowed", after: "0.6" },
+            calc: { after: "round(min(4, 1.4 + 0.1 * 2) - 1, 2)" },
           },
           {
             prompt: "5 at t = 0.4 s",
-            cells: { before: "0.8", verdict: "Refused", after: "0.8" },
-            calc: { before: "min(4, round(0.6 + 0.1 * 2, 2))", after: "0.8" },
+            cells: { verdict: "Refused", after: "0.8" },
+            calc: { after: "round(min(4, 0.6 + 0.1 * 2), 2)" },
           },
           {
             prompt: "6 at t = 0.6 s",
-            cells: { before: "1.2", verdict: "Allowed", after: "0.2" },
-            calc: { before: "min(4, round(0.8 + 0.2 * 2, 2))", after: "round(1.2 - 1, 2)" },
+            cells: { verdict: "Allowed", after: "0.2" },
+            calc: { after: "round(min(4, 0.8 + 0.2 * 2) - 1, 2)" },
           },
           {
             prompt: "7 at t = 1.0 s",
-            cells: { before: "1", verdict: "Allowed", after: "0" },
-            calc: { before: "min(4, round(0.2 + 0.4 * 2, 2))", after: "1 - 1" },
+            cells: { verdict: "Allowed", after: "0" },
+            calc: { after: "round(min(4, 0.2 + 0.4 * 2) - 1, 2)" },
           },
           {
             prompt: "8 at t = 1.1 s",
-            cells: { before: "0.2", verdict: "Refused", after: "0.2" },
-            calc: { before: "min(4, round(0 + 0.1 * 2, 2))", after: "0.2" },
+            cells: { verdict: "Refused", after: "0.2" },
+            calc: { after: "round(min(4, 0 + 0.1 * 2), 2)" },
           },
           {
             prompt: "9 at t = 1.2 s",
-            cells: { before: "0.4", verdict: "Refused", after: "0.4" },
-            calc: { before: "min(4, round(0.2 + 0.1 * 2, 2))", after: "0.4" },
+            cells: { verdict: "Refused", after: "0.4" },
+            calc: { after: "round(min(4, 0.2 + 0.1 * 2), 2)" },
           },
           {
             prompt: "10 at t = 2.9 s",
-            cells: { before: "3.8", verdict: "Allowed", after: "2.8" },
-            calc: { before: "min(4, round(0.4 + 1.7 * 2, 2))", after: "round(3.8 - 1, 2)" },
+            cells: { verdict: "Allowed", after: "2.8" },
+            calc: { after: "round(min(4, 0.4 + 1.7 * 2) - 1, 2)" },
           },
           {
             prompt: "11 at t = 3.0 s",
-            cells: { before: "3", verdict: "Allowed", after: "2" },
-            calc: { before: "min(4, round(2.8 + 0.1 * 2, 2))", after: "3 - 1" },
+            cells: { verdict: "Allowed", after: "2" },
+            calc: { after: "round(min(4, 2.8 + 0.1 * 2) - 1, 2)" },
           },
           {
             prompt: "12 at t = 3.05 s",
-            cells: { before: "2.1", verdict: "Allowed", after: "1.1" },
-            calc: { before: "min(4, round(2 + 0.05 * 2, 2))", after: "round(2.1 - 1, 2)" },
+            cells: { verdict: "Allowed", after: "1.1" },
+            calc: { after: "round(min(4, 2 + 0.05 * 2) - 1, 2)" },
           },
         ],
       },
@@ -948,7 +951,7 @@ export default {
       subskills: ["limiter-algorithms"],
       prompt: [
         "A token bucket lives in Redis as a hash per API key, with the fields `tokens` and `ts`, the time of the last refill in seconds. Its capacity is C tokens and it earns r tokens a second. Many app servers check the same key.",
-        "Write each part of the rule, then apply it to the last three rows, where C = 6 and r = 0.5.",
+        "Write each part of the rule, then apply it to the last three rows, where C = 6 and r = 0.5. In those rows give the tokens available, the verdict and what is stored.",
       ],
       answer: {
         promptLabel: "Part",
@@ -960,44 +963,39 @@ export default {
           },
           {
             prompt: "Tokens available",
-            cells: {
-              answer:
-                "`min(C, tokens + (now - ts) * r)`: earned tokens never take the bucket past its capacity.",
-            },
+            cells: { answer: "`min(C, tokens + (now - ts) * r)`" },
           },
           {
-            prompt: "The decision",
+            prompt: "The decision, and what it does to the tokens",
             cells: {
               answer:
                 "If at least 1 token is available, allow and subtract 1; otherwise refuse and keep the amount.",
             },
           },
           {
-            prompt: "What is written back",
-            cells: {
-              answer:
-                "The new token count and `ts = now`, on a refusal as well, because the earned tokens are now counted in `tokens`.",
-            },
+            prompt: "What is written back, when a request is allowed and when it is refused",
+            cells: { answer: "In both cases, the new token count and `ts = now`." },
           },
           {
-            prompt: "Keeping it correct when two servers check at once",
+            prompt: "How it stays correct when two servers check at once",
             cells: {
               answer:
                 "Read, decide and write in one script on the store, so two servers cannot both read the last token and both allow.",
             },
           },
           {
-            prompt: "Whose clock gives `now`",
+            prompt: "Whose clock gives `now`, and why",
             cells: {
               answer:
                 "One clock for every server, such as the store's, so a server whose clock runs ahead cannot earn tokens that were never due.",
             },
           },
           {
-            prompt: "Idle keys",
+            prompt:
+              "How long the key of a client that stops calling is kept, and what a missing key means",
             cells: {
               answer:
-                "Give the key an expiry of C / r seconds, the time to refill fully, and treat a missing key as a full bucket.",
+                "An expiry of C / r seconds, the time to refill fully. A missing key is a full bucket.",
             },
           },
           {
@@ -1012,18 +1010,17 @@ export default {
           },
           {
             prompt: "Stored 2 tokens at ts = 10; a request at 100",
-            cells: {
-              answer: "6 available, not 47, allowed, and 5 stored with ts = 100.",
-            },
-            calc: { answer: ["min(6, 2 + (100 - 10) * 0.5)", "2 + (100 - 10) * 0.5", "6 - 1"] },
+            cells: { answer: "6 available, allowed, and 5 stored with ts = 100." },
+            calc: { answer: ["min(6, 2 + (100 - 10) * 0.5)", "6 - 1"] },
           },
         ],
       },
       markingNotes: [
-        "Adding r tokens per request, instead of per second elapsed, fails the first row: a busy client would earn tokens by sending more.",
-        "Leaving out the cap fails the second row and the last numeric row: an idle client would bank an unlimited burst.",
-        "A GET, a decision in the app and a SET, as three round trips, fails the atomic row unless the player wraps them in a script or a transaction that checks the value did not change.",
-        "Storing a count of refills instead of `ts` is accepted if the player can still compute the tokens earned since the last request.",
+        "Adding r tokens per request, instead of per second elapsed, would let a busy client earn tokens by sending more.",
+        "Without the cap, an idle client would save up an unlimited burst.",
+        "`ts` moves on a refusal too, because the tokens earned up to `now` are already counted in `tokens`.",
+        "A GET, a decision in the app and a SET are three round trips that two servers can interleave. A transaction that fails when the value has changed is as good as a script.",
+        "Any expiry of at least C / r seconds is right, because the bucket is full by then.",
       ],
     },
     {
@@ -1033,13 +1030,13 @@ export default {
       subskills: ["limiter-algorithms"],
       prompt: [
         "An API runs on 4 servers behind a round-robin balancer, so a client's requests go to the servers in turn unless a row says otherwise. The limit is 10 requests per API key per calendar minute.",
-        "One client sends 24 requests within one minute. For each setup, give how many are allowed, and why.",
+        "One client sends 24 requests within one minute. For each setup, give how many of them are allowed, unless the row asks about another minute, and how you get that number.",
       ],
       table: {
         promptLabel: "Setup",
         columns: [
           { id: "allowed", label: "Allowed", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "why", label: "How you get it", marking: "judged" },
         ],
         rows: [
           {
@@ -1055,15 +1052,15 @@ export default {
               "Each server counts in its own memory and allows up to 3, a quarter of 10 rounded up.",
             cells: {
               allowed: "12",
-              why: "3 on each of 4 servers. It comes close to 10 only because round robin spreads the client evenly.",
+              why: "Each of the 4 servers sees 6 and allows 3.",
             },
-            calc: { allowed: "3 * 4" },
+            calc: { allowed: "3 * 4", why: "24 / 4" },
           },
           {
             prompt: "The same local limit of 3, but the balancer pins each client to one server.",
             cells: {
               allowed: "3",
-              why: "All 24 reach one server, which stops at 3: the limit is now far too strict.",
+              why: "All 24 reach one server, which stops at 3.",
             },
             calc: { allowed: "3" },
           },
@@ -1071,30 +1068,33 @@ export default {
             prompt: "One shared Redis counter: `INCR`, then allow if the result is at most 10.",
             cells: {
               allowed: "10",
-              why: "Each INCR is atomic, so the counts run 1 to 24 with no gaps or repeats, and 14 are refused.",
+              why: "Each INCR is atomic, so the 24 replies run from 1 to 24 with no gaps or repeats, and the first 10 pass.",
             },
-            calc: { allowed: "10", why: "24 - 10" },
+            calc: { allowed: "10" },
           },
           {
             prompt:
               "One shared counter, but each server runs `GET` and then `SET` to the value plus one, allowing if the value read was below 10. Requests arrive in groups of four, one per server, and all four GETs of a group run before any of its SETs.",
             cells: {
               allowed: "24",
-              why: "Each group of 4 reads the same value and writes the same value plus one, so the counter rises by 1 per group and ends at 6.",
+              why: "Each group of 4 reads the same value and writes the same value plus one, so the counter rises by 1 per group and only reaches 6.",
             },
             calc: { allowed: "24", why: ["4", "1", "24 / 4"] },
           },
           {
             prompt:
-              "`INCR`, then a separate `EXPIRE` of 60 s on the key `rl:{key}`, which has no minute in its name. The server crashes between the two commands on the client's first request.",
+              "`INCR`, and when it replies 1, a separate `EXPIRE` of 60 s on the key `rl:{key}`, which has no minute in its name. The server crashes between the two commands on the client's first request. The client sends 24 more requests in the next minute: how many of those are allowed?",
             cells: {
-              allowed: "10",
-              why: "This minute is limited correctly, but the key never expires, so from the next minute on every request is refused. Set the expiry in the same script, or put the minute in the key.",
+              allowed: "0",
+              why: "No later INCR replies 1, so the key never gets an expiry. It still holds the count from the minute before, already past 10.",
             },
-            calc: { allowed: "10" },
+            calc: { allowed: "0" },
           },
         ],
       },
+      markingNotes: [
+        "Setting the expiry in the same script as the INCR, or putting the minute in the key's name, keeps one crash from locking a client out.",
+      ],
     },
     {
       id: "fail-open-closed",
@@ -1102,8 +1102,8 @@ export default {
       title: "When the limiter's store is down",
       subskills: ["fail-open-closed"],
       prompt: [
-        "Each limiter below keeps its counters in one Redis node, and that node is unreachable for 4 minutes. Every app server can still keep a counter in its own memory, and the balancer spreads requests evenly over the servers.",
-        "For each limiter, choose what it does while the store is down, and say why.",
+        "Each limiter below keeps its counters in one Redis node, and that node is unreachable for 4 minutes. Every app server could keep a counter in its own memory meanwhile, and the balancer spreads requests evenly over the servers.",
+        "For each limiter, choose what it does while the store is down. A local limit is one more thing to build and test, so choose it only where open and closed would both do real harm. Say why, with a number where the row lets you work one out.",
       ],
       table: {
         promptLabel: "Limiter",
@@ -1124,26 +1124,23 @@ export default {
               choice: "Open",
               why: "Refusing everyone would be an outage caused by the limiter itself. Four minutes of extra scraping costs little.",
             },
-            accept: { choice: ["Local limit per server"] },
           },
           {
             prompt:
-              "Login: 5 attempts per account per 15 minutes, against password guessing. An attacker can send 50 attempts a second.",
+              "Login: 5 attempts per account per 15 minutes, against password guessing. An attacker can send 50 attempts a second. People who are already logged in are not affected.",
             cells: {
               choice: "Closed",
-              why: "Open would allow 12,000 guesses at one account in 4 minutes. Legitimate users can wait.",
+              why: "Open would allow 12,000 guesses at one account in 4 minutes. Closed only makes people who are logging in wait.",
             },
             calc: { why: "50 * 4 * 60" },
-            accept: { choice: ["Local limit per server"] },
           },
           {
             prompt:
-              "Sign-in codes sent by SMS at £0.04 each, where a fraud ring can trigger 300 messages a second.",
+              "Sign-in codes sent by SMS at £0.04 each, where a fraud ring can trigger 300 messages a second. Users can have the code by email instead.",
             cells: {
               choice: "Closed",
-              why: "Open could send 72,000 messages in 4 minutes, costing £2,880. A local limit on each server caps the cost too.",
+              why: "Open could send 72,000 messages in 4 minutes, costing £2,880. Closed sends users to their email.",
             },
-            accept: { choice: ["Local limit per server"] },
             calc: { why: ["300 * 4 * 60", "round(300 * 4 * 60 * 0.04)"] },
           },
           {
@@ -1151,13 +1148,12 @@ export default {
               "A free plan's 1,000 calls a day, there only to push heavy users towards a paid plan.",
             cells: {
               choice: "Open",
-              why: "A few minutes of free extra calls loses almost nothing, and refusing paying and free users alike would.",
+              why: "A few minutes of free extra calls loses almost nothing, and refusing every user would cost more.",
             },
-            accept: { choice: ["Local limit per server"] },
           },
           {
             prompt:
-              "Calls from 8 servers to a card network that fines the company for going over 200 calls a second in total.",
+              "Calls from 8 servers to a card network that fines the company for going over 200 calls a second in total. Every payment makes one call.",
             cells: {
               choice: "Local limit per server",
               why: "25 a second on each server keeps the total at 200 without the store. Open risks fines, and closed stops every payment.",
@@ -1174,8 +1170,8 @@ export default {
       subskills: ["lru-ring"],
       prompt: [
         "A cache node keeps a hash map from each key to its node in a doubly linked list, ordered by last use, most recent first. It has room for 4 keys.",
-        "A hit moves the key to the head. A set of a new key puts it at the head, first removing the tail from the list and the map if the node is full. A set of an existing key updates it and moves it to the head. A miss changes nothing.",
-        "The list starts as fig, kiwi, lime. For each operation, give the result and the list afterwards, most recent first.",
+        "A hit moves the key to the head. A set of a new key puts it at the head, first removing the tail if the node is full. A set of an existing key updates it and moves it to the head. A miss changes nothing.",
+        "The list starts as fig, kiwi, lime. For each operation, give the result, the list afterwards, and the keys that enter or leave the hash map.",
       ],
       table: {
         promptLabel: "Operation",
@@ -1186,64 +1182,56 @@ export default {
             marking: "choice",
             options: ["Hit", "Miss", "Stored", "Stored, one evicted"],
           },
-          { id: "list", label: "List afterwards", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          {
+            id: "list",
+            label: "List afterwards",
+            marking: "exact",
+            format: "Most recent first, with commas",
+          },
+          { id: "map", label: "Keys that enter or leave the map", marking: "judged" },
         ],
         rows: [
           {
             prompt: "GET lime",
-            cells: {
-              result: "Hit",
-              list: "lime, fig, kiwi",
-              why: "The map finds lime's node at once; unlinking it and linking it at the head changes a few pointers, whatever the size.",
-            },
+            cells: { result: "Hit", list: "lime, fig, kiwi", map: "None." },
           },
           {
             prompt: "SET plum",
-            cells: { result: "Stored", list: "plum, lime, fig, kiwi", why: "A fourth key fits." },
+            cells: { result: "Stored", list: "plum, lime, fig, kiwi", map: "plum enters." },
           },
           {
             prompt: "SET date",
             cells: {
               result: "Stored, one evicted",
               list: "date, plum, lime, fig",
-              why: "The node is full, so the tail, kiwi, leaves the list and the map. The tail pointer finds it with no search.",
+              map: "date enters, and kiwi leaves.",
             },
           },
           {
             prompt: "GET kiwi",
-            cells: {
-              result: "Miss",
-              list: "date, plum, lime, fig",
-              why: "kiwi was evicted. The caller reads the source, and would usually SET it next.",
-            },
+            cells: { result: "Miss", list: "date, plum, lime, fig", map: "None." },
           },
           {
             prompt: "SET fig with a new value",
-            cells: {
-              result: "Stored",
-              list: "fig, date, plum, lime",
-              why: "fig exists, so nothing is evicted: its value changes and it moves from the tail to the head.",
-            },
+            cells: { result: "Stored", list: "fig, date, plum, lime", map: "None." },
           },
           {
             prompt: "GET pear",
-            cells: {
-              result: "Miss",
-              list: "fig, date, plum, lime",
-              why: "Never stored.",
-            },
+            cells: { result: "Miss", list: "fig, date, plum, lime", map: "None." },
           },
           {
             prompt: "SET pear",
             cells: {
               result: "Stored, one evicted",
               list: "pear, fig, date, plum",
-              why: "lime is the least recently used now, so it goes.",
+              map: "pear enters, and lime leaves.",
             },
           },
         ],
       },
+      markingNotes: [
+        "An evicted key has to leave the map as well as the list. Otherwise the map would grow for ever and lead to an entry that no longer exists.",
+      ],
     },
     {
       id: "ring-for-cache",
@@ -1252,14 +1240,14 @@ export default {
       subskills: ["lru-ring"],
       prompt: [
         "A cache tier of 4 nodes holds 2 million keys, spread evenly. It serves 50,000 reads a second, spread evenly over the keys, with a 95 percent hit rate; every miss reads the database. A key that changes node misses until it is cached again.",
-        "For each change, give the keys that change node and the database reads a second just after the change, before anything is cached again.",
+        "For each change, give the keys that change node and the database reads a second just after the change, before anything is cached again. Then say how you get the two numbers.",
       ],
       table: {
         promptLabel: "Change",
         columns: [
           { id: "moved", label: "Keys that change node", marking: "exact" },
           { id: "db", label: "Database reads a second", marking: "exact" },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "why", label: "How you get them", marking: "judged" },
         ],
         rows: [
           {
@@ -1272,12 +1260,12 @@ export default {
             cells: {
               moved: "1,600,000",
               db: "40,500",
-              why: "A key stays only if its hash gives the same remainder mod 4 and mod 5, which is 1 hash in 5. Four in five keys move, and only a fifth of the hits survive.",
+              why: "Four keys in 5 move and miss, so only a fifth of the 47,500 hits are left.",
             },
             calc: {
               moved: "2_000_000 * 4 // 5",
               db: "round(50_000 * (1 - 0.95 / 5))",
-              why: ["1", "5", "4"],
+              why: ["5", "round(50_000 * 0.95)"],
             },
           },
           {
@@ -1285,7 +1273,7 @@ export default {
             cells: {
               moved: "400,000",
               db: "12,000",
-              why: "The new node takes a fifth of the ring, and only those keys move.",
+              why: "The new node takes a fifth of the ring, and only the keys there move and miss.",
             },
             calc: { moved: "2_000_000 // 5", db: "round(50_000 * (1 - 0.95 * 4 / 5))" },
           },
@@ -1294,7 +1282,7 @@ export default {
             cells: {
               moved: "500,000",
               db: "14,375",
-              why: "Only the failed node's quarter moves, spread over the other three by their virtual points.",
+              why: "Only the failed node's quarter of the keys moves and misses.",
             },
             calc: { moved: "2_000_000 // 4", db: "round(50_000 * (1 - 0.95 * 3 / 4))" },
           },
@@ -1303,16 +1291,19 @@ export default {
             cells: {
               moved: "1,500,000",
               db: "38,125",
-              why: "A key stays only if mod 4 and mod 3 agree, 1 hash in 4, so three quarters move, and the database sees about 15 times its usual misses.",
+              why: "Three keys in 4 move and miss, so only a quarter of the 47,500 hits are left.",
             },
             calc: {
               moved: "2_000_000 * 3 // 4",
               db: "round(50_000 * (1 - 0.95 / 4))",
-              why: ["1", "4", "round(50_000 * (1 - 0.95 / 4) / 2_500)"],
+              why: ["4", "round(50_000 * 0.95)"],
             },
           },
         ],
       },
+      markingNotes: [
+        "Under hash mod N a key stays only when both remainders agree: 1 hash in 5 going from 4 nodes to 5, and 1 in 4 going from 4 nodes to 3. Every other key moves.",
+      ],
     },
   ],
 
@@ -1820,22 +1811,22 @@ export default {
         options: [
           {
             correct: false,
-            text: "A hash of player to score, sorted by the app on every read.",
-            wrongIdea: "Sorting on every read is cheap at any size.",
+            text: "Save each score in a sorted set whose append-only file is flushed every second, and read ranks there.",
+            wrongIdea: "An append-only file flushed every second loses nothing in a crash.",
+          },
+          {
+            correct: false,
+            text: "Save each score in a database, and count the higher scores through an index for each rank.",
+            wrongIdea: "An index on the score makes it quick to count everyone above a player.",
           },
           {
             correct: true,
-            text: "A sorted set for ranks, one ZADD per match and one ZREVRANK per read, with each score also saved in a database.",
+            text: "Save each score in a database and in a sorted set, and read each rank from the sorted set.",
           },
           {
             correct: false,
-            text: "A list kept in score order by inserting each score in its place.",
-            wrongIdea: "A list finds a position quickly.",
-          },
-          {
-            correct: false,
-            text: "A sorted set as the only record of every score, with no copy elsewhere.",
-            wrongIdea: "An in-memory store keeps its data through a crash.",
+            text: "Save each score in a database and in a Redis hash, and sort the hash in the app for each rank.",
+            wrongIdea: "Sorting millions of scores on every read is cheap in memory.",
           },
         ],
       },
@@ -1843,50 +1834,26 @@ export default {
         id: "events-for-three-readers",
         subskill: "structures",
         question:
-          "Three services must each read every signup event at their own pace, and a fourth, added later, must start from last Tuesday. Which structure fits?",
+          "Three services must each read every sign-up event at their own pace, and a fourth, added later, must start from last Tuesday. Which design fits?",
         options: [
           {
             correct: false,
-            text: "A pub/sub channel that every service subscribes to.",
-            wrongIdea: "A message sent to an absent subscriber waits for it.",
+            text: "A pub/sub channel, with a subscription that each service keeps open",
+            wrongIdea: "A message sent while a subscriber is away waits for it.",
           },
           {
             correct: false,
-            text: "One list that every service pops from.",
-            wrongIdea: "Popping lets several readers each see every item.",
+            text: "A stream kept for two weeks, read by all the services in one consumer group",
+            wrongIdea: "Every member of a consumer group receives every entry.",
+          },
+          {
+            correct: false,
+            text: "A list for each service, with every event pushed to each list and popped when read",
+            wrongIdea: "A list made later already holds what was pushed before it existed.",
           },
           {
             correct: true,
-            text: "A stream that keeps two weeks of events and trims older ones, with a consumer group per service.",
-          },
-          {
-            correct: false,
-            text: "One sorted set of events, from which each service deletes what it has read.",
-            wrongIdea: "Deleting on read lets several readers each see every item.",
-          },
-        ],
-      },
-      {
-        id: "after-power-cut",
-        subskill: "single-thread",
-        question:
-          "A Redis node with persistence switched off and no replica restarts after a power cut. What does it hold?",
-        options: [
-          {
-            correct: false,
-            text: "Every key, because Redis writes each change to disk.",
-            wrongIdea: "An in-memory store keeps its data through a crash.",
-          },
-          { correct: true, text: "Nothing: every key is gone." },
-          {
-            correct: false,
-            text: "Every key except those written in the last second.",
-            wrongIdea: "An in-memory store keeps its data through a crash.",
-          },
-          {
-            correct: false,
-            text: "Only the keys that had no expiry.",
-            wrongIdea: "Keys without an expiry are kept on disk.",
+            text: "A stream kept for two weeks, read by each service in its own consumer group",
           },
         ],
       },
@@ -1894,23 +1861,26 @@ export default {
         id: "two-incrementers",
         subskill: "single-thread",
         question:
-          "Two app servers each send INCR to the same counter 700 times, at the same time, starting from 0. What is the final value?",
+          "Server A raises a counter 700 times with INCR. At the same time, server B raises it 700 times, one after another, by reading it with GET and writing back one more with SET. It starts at 0. What can it hold at the end?",
         options: [
           {
             correct: false,
-            text: "Somewhere between 700 and 1,400, depending on timing.",
-            wrongIdea: "Two clients' commands can interleave inside one command.",
+            text: "1,400, because Redis runs one command at a time",
+            wrongIdea: "One thread makes a GET and the SET after it act as one step.",
           },
-          { correct: true, text: "1,400" },
           {
-            correct: false,
-            text: "700, because the two servers overwrite each other.",
-            wrongIdea: "Two clients' commands can interleave inside one command.",
+            correct: true,
+            text: "Anything from 700 to 1,400, because B can write over A's increments",
           },
           {
             correct: false,
-            text: "1,400 only if every INCR is wrapped in a transaction.",
-            wrongIdea: "A single command needs a transaction to be atomic.",
+            text: "700, because each server's writes replace the other's",
+            wrongIdea: "Two servers writing one key cancel each other out exactly.",
+          },
+          {
+            correct: false,
+            text: "Anything from 1 to 1,400, because either server's increments can be lost",
+            wrongIdea: "An INCR can be split in two by another client, like a GET and a SET.",
           },
         ],
       },
@@ -1918,52 +1888,53 @@ export default {
         id: "pause-past-expiry",
         subskill: "lock-expiry",
         question:
-          "A lock is taken with SET NX and an expiry of 27 s. The holder stalls for 33 s in a garbage-collection pause, then writes. What can happen?",
+          "A garbage-collection pause of 33 s outlasted a lock's expiry of 27 s, and two workers wrote at once. The team raises the expiry to 22 minutes and changes nothing else. What is true now?",
         options: [
           {
             correct: false,
-            text: "Nothing bad: the expiry makes the lock safe.",
-            wrongIdea: "A lock with an expiry is always safe.",
-          },
-          {
-            correct: false,
-            text: "Redis refuses the holder's write, because its lock has expired.",
-            wrongIdea: "A lock with an expiry is always safe.",
+            text: "Two workers can no longer overlap, and a crashed holder still frees the lock at once.",
+            wrongIdea: "A long expiry is safe and free, because Redis notices when a holder dies.",
           },
           {
             correct: true,
-            text: "Another worker took the lock after 27 s, and both write, unless the resource checks a fencing token.",
+            text: "Two workers can still overlap, and a crashed holder can block the job for 22 minutes.",
           },
           {
             correct: false,
-            text: "Nothing: a lock does not expire while its holder's process is alive.",
-            wrongIdea: "Redis knows whether the holder is still alive.",
+            text: "Two workers can no longer overlap, but a crashed holder can block the job for 22 minutes.",
+            wrongIdea: "An expiry longer than the last pause makes a lock safe.",
+          },
+          {
+            correct: false,
+            text: "Two workers can still overlap, but a crashed holder still frees the lock at once.",
+            wrongIdea: "A lock ends with its holder's connection to Redis.",
           },
         ],
       },
       {
         id: "release-the-lock",
         subskill: "lock-expiry",
-        question: "How should a worker release a Redis lock it took with SET NX and an expiry?",
+        question:
+          "To release its Redis lock, a worker sends GET, compares the reply with its own token, and sends DEL if they match. What can go wrong?",
         options: [
           {
-            correct: false,
-            text: "DEL the key.",
-            wrongIdea: "The key can only hold the caller's own lock.",
-          },
-          {
-            correct: false,
-            text: "GET the key, compare it with its token, then DEL, as two commands.",
-            wrongIdea: "Two separate commands run as one step.",
-          },
-          {
             correct: true,
-            text: "Run one script that deletes the key only if it still holds the worker's token.",
+            text: "The lock expires after the GET and another worker takes it, so the DEL removes that worker's lock.",
           },
           {
             correct: false,
-            text: "Take the lock with no expiry next time, so that releasing is never needed early.",
-            wrongIdea: "A lock with no expiry is safe if the holder always releases it.",
+            text: "Two workers draw the same random token, so the comparison passes for the wrong one of them.",
+            wrongIdea: "Long random tokens are likely to repeat.",
+          },
+          {
+            correct: false,
+            text: "The GET restarts the key's expiry, so a worker that stops before the DEL holds the lock for longer.",
+            wrongIdea: "Reading a key restarts its expiry.",
+          },
+          {
+            correct: false,
+            text: "The DEL fails if the lock has just expired, so the worker must take the lock again to release it.",
+            wrongIdea: "Deleting a key that has already gone is an error.",
           },
         ],
       },
@@ -1971,73 +1942,74 @@ export default {
         id: "fixed-window-edge",
         subskill: "limiter-algorithms",
         question:
-          "A fixed window allows 85 requests per calendar minute. What is the most one client can get through within 2 seconds?",
+          "A fixed window allows 85 requests per calendar minute. What is the most one client can get through in a stretch of 70 seconds?",
         options: [
           {
             correct: false,
             text: "85",
             wrongIdea: "A fixed window never lets through more than its limit.",
           },
-          { correct: true, text: "170" },
           {
             correct: false,
-            text: "86",
-            wrongIdea: "A fixed window never lets through more than its limit.",
+            text: "99",
+            wrongIdea: "A fixed window lets requests through at a steady rate.",
           },
           {
             correct: false,
-            text: "3",
-            wrongIdea: "The limit is spread evenly over the minute.",
+            text: "170",
+            wrongIdea: "A short stretch touches two windows at most.",
           },
+          { correct: true, text: "255" },
         ],
       },
       {
         id: "seven-servers",
         subskill: "limiter-algorithms",
         question:
-          "Seven API servers each enforce 35 requests a minute per user in their own memory, behind a round-robin balancer. How many requests can one user get through in a minute?",
+          "Seven API servers sit behind a round-robin balancer, and each enforces 35 requests a minute per user in its own memory. The team adds four more servers. What happens to the most one user can get through in a minute?",
         options: [
           {
             correct: false,
-            text: "35",
-            wrongIdea: "Each server can count rate limits on its own.",
-          },
-          { correct: true, text: "245" },
-          {
-            correct: false,
-            text: "35, because a balancer sends each user to one server.",
+            text: "It stays at 35.",
             wrongIdea: "Each server can count rate limits on its own.",
           },
           {
             correct: false,
-            text: "5, the limit divided by the servers.",
-            wrongIdea: "Each server enforces its share of the limit automatically.",
+            text: "It rises from 35 to 55.",
+            wrongIdea: "The servers share one limit, which grows with their number.",
           },
+          {
+            correct: false,
+            text: "It stays at 245.",
+            wrongIdea: "A balancer keeps each user on the servers it has used so far.",
+          },
+          { correct: true, text: "It rises from 245 to 385." },
         ],
       },
       {
         id: "exact-across-servers",
         subskill: "limiter-algorithms",
-        question: "Which design keeps a per-user limit exact across many servers?",
+        question:
+          "A sliding-window limiter keeps each user's request times in a Redis sorted set. For each request, an app server sends three commands: remove the old times, count the rest, and add the new time if the count is under the limit. Users get past the limit when many servers check at once. Which change stops that?",
         options: [
           {
-            correct: false,
-            text: "Each server counts locally and sends its counts to the others every minute.",
-            wrongIdea: "Each server can count rate limits on its own.",
-          },
-          {
-            correct: false,
-            text: "A shared counter read with GET and written back with SET.",
-            wrongIdea: "Reading a value and then writing it back is atomic.",
-          },
-          {
             correct: true,
-            text: "A shared store updated by one atomic increment or script, with the expiry set in the same step.",
+            text: "Run the three commands and the decision in one script on the Redis node.",
           },
           {
             correct: false,
-            text: "A fixed window per server, since windows reset together.",
-            wrongIdea: "A fixed window never lets through more than its limit.",
+            text: "Send the three commands in one pipeline, so that they arrive together.",
+            wrongIdea: "Nothing else can run between the commands of a pipeline.",
+          },
+          {
+            correct: false,
+            text: "Count on a replica, so that no check has to wait behind the writes.",
+            wrongIdea: "A replica's count is as current as the primary's.",
+          },
+          {
+            correct: false,
+            text: "Put the three commands in a transaction, and decide in the app from the count.",
+            wrongIdea: "An app can read a reply and choose its next command inside a transaction.",
           },
         ],
       },
@@ -2045,26 +2017,26 @@ export default {
         id: "weather-api-down",
         subskill: "fail-open-closed",
         question:
-          "The limiter for a free public weather API cannot reach its store. What is the best default?",
+          "A free weather API stays up at peak only because its limiter refuses a third of all calls. At peak, the limiter's store goes down. Which fallback serves the most users?",
         options: [
           {
             correct: false,
-            text: "Fail closed and refuse every request until the store is back.",
-            wrongIdea: "A protective component should take the service down with it.",
+            text: "Let every call through, since refusing callers would itself be an outage.",
+            wrongIdea: "Failing open is safe whenever no money is at stake.",
+          },
+          {
+            correct: false,
+            text: "Refuse every call, since the servers cannot carry the full load.",
+            wrongIdea: "Keeping the servers up is worth refusing everyone.",
           },
           {
             correct: true,
-            text: "Fail open, with a rough limit in each server's memory, and alert.",
+            text: "Let each server count in memory and allow its share of the usual total.",
           },
           {
             correct: false,
-            text: "Fail open with no limit at all and tell nobody, since the store will be back.",
-            wrongIdea: "A missing limiter needs no fallback and no alert.",
-          },
-          {
-            correct: false,
-            text: "Hold each request until the store answers, however long that takes.",
-            wrongIdea: "Waiting on a dead dependency costs nothing.",
+            text: "Hold the calls in a queue until the store is back, then apply the limit.",
+            wrongIdea: "Callers can wait out an outage of unknown length.",
           },
         ],
       },
@@ -2072,52 +2044,50 @@ export default {
         id: "sms-limiter-down",
         subskill: "fail-open-closed",
         question:
-          "A limiter guards an endpoint that sends paid SMS codes, and its store goes down. What should it do?",
+          "Two limiters share one store. One covers sign-in texts, which fraudsters keep requesting in bulk at the company's expense; the other covers product searches, which cost it almost nothing. People can also sign in with a password. The store goes down for an hour. Which choice does the least harm?",
         options: [
           {
             correct: false,
-            text: "Fail open, because the store will return with every counter intact.",
-            wrongIdea: "An in-memory store keeps its data through a crash.",
+            text: "Both limiters fail open.",
+            wrongIdea: "A limiter should never stand in a real user's way.",
           },
           {
             correct: false,
-            text: "Fail open, because each server's own counter enforces the same limit.",
-            wrongIdea: "Each server can count rate limits on its own.",
+            text: "Texts fail open, and searches fail closed.",
+            wrongIdea: "The limiter that sees the most traffic is the one to close.",
           },
-          {
-            correct: true,
-            text: "Fail closed, or allow only a strict local limit, because every extra message costs money.",
-          },
+          { correct: true, text: "Texts fail closed, and searches fail open." },
           {
             correct: false,
-            text: "Fail open, because a limiter must never refuse a real user.",
-            wrongIdea: "The same choice suits every limiter.",
+            text: "Both limiters fail closed.",
+            wrongIdea: "A limiter should refuse whatever it cannot count.",
           },
         ],
       },
       {
         id: "why-map-and-list",
         subskill: "lru-ring",
-        question: "Why does an LRU cache pair a hash map with a doubly linked list?",
+        question:
+          "In an LRU cache, a hash map finds an entry and a list keeps the entries in order of use. Why is the list doubly linked?",
         options: [
           {
             correct: false,
-            text: "The list alone is enough, scanning it to find each key.",
-            wrongIdea: "A list finds a key quickly.",
-          },
-          {
-            correct: false,
-            text: "The map alone is enough, scanning its entries for the oldest when full.",
-            wrongIdea: "Finding the oldest entry in a map is quick.",
+            text: "So that a search for a key can start from whichever end of the list is nearer",
+            wrongIdea: "The list is what finds a key.",
           },
           {
             correct: true,
-            text: "The map finds a key at once, and the list gives the least recently used at its tail, so get and set both take constant time.",
+            text: "So that an entry can be cut out of the middle without a walk to the one before it",
           },
           {
             correct: false,
-            text: "The list keeps keys in sorted order, so range reads are fast.",
-            wrongIdea: "The recency list is ordered by key.",
+            text: "So that the least recently used entry can be read without a walk from the head",
+            wrongIdea: "Reading the tail takes links both ways, not a pointer to the tail.",
+          },
+          {
+            correct: false,
+            text: "So that the entries can be listed oldest first as well as most recent first",
+            wrongIdea: "An LRU cache has to list its entries in both directions.",
           },
         ],
       },
@@ -2125,23 +2095,23 @@ export default {
         id: "mod-fifty-three",
         subskill: "lru-ring",
         question:
-          "A cache tier places keys by hash mod 52. A fifty-third node is added. About what share of keys change node?",
+          "A cache tier places each key by its hash mod the number of nodes. It grows from 52 nodes to 53, and a year later from 53 to 106. About what share of the keys changes node each time?",
         options: [
           {
             correct: false,
-            text: "About 1 in 53",
-            wrongIdea: "Modulo hashing moves few keys when a node is added.",
+            text: "1 in 53, then half",
+            wrongIdea: "A new node takes only its own share of the keys under hash mod N.",
           },
-          { correct: true, text: "About 52 in 53" },
+          { correct: true, text: "52 in 53, then half" },
           {
             correct: false,
-            text: "None: the old nodes keep their keys and the new one starts empty.",
-            wrongIdea: "Modulo hashing moves few keys when a node is added.",
+            text: "52 in 53, then 105 in 106",
+            wrongIdea: "Any change of N moves nearly every key.",
           },
           {
             correct: false,
-            text: "Exactly half",
-            wrongIdea: "A node change always splits the keys in two.",
+            text: "1 in 53, then 1 in 106",
+            wrongIdea: "Hash mod N moves as few keys as a ring, however many nodes join.",
           },
         ],
       },
@@ -2153,7 +2123,7 @@ export default {
           {
             id: "structure",
             label: "Structure",
-            asks: "The structure that holds each board, and why it beats the next best.",
+            asks: "The structure that holds each board, and why it beats the next best one.",
             subskills: ["structures"],
           },
           {
@@ -2188,7 +2158,7 @@ export default {
           {
             id: "expiry",
             label: "Time to live",
-            asks: "How an entry's time to live is enforced.",
+            asks: "How an entry's time to live is enforced, for entries that are read again and for those that are not.",
             subskills: ["lru-ring"],
           },
           {
@@ -2240,13 +2210,13 @@ export default {
           {
             id: "choice",
             label: "Choice",
-            asks: "Open, closed or a local limit, and why.",
+            asks: "Open or closed, and why, and a middle way between the two.",
             subskills: ["fail-open-closed"],
           },
           {
             id: "detection",
             label: "Detection",
-            asks: "How the limiter notices the store is down or slow, and how fast.",
+            asks: "How the limiter notices that the store is down or slow, how fast, and what it does about the calls that follow.",
             subskills: ["fail-open-closed", "single-thread"],
           },
           {
@@ -2269,7 +2239,7 @@ export default {
           {
             id: "entities",
             label: "Core entities",
-            asks: "The things the system stores.",
+            asks: "The things the system stores, including what it keeps for each caller.",
             subskills: ["structures"],
           },
           {
@@ -2281,7 +2251,7 @@ export default {
           {
             id: "components",
             label: "Components",
-            asks: "The components and the calls between them, including where counters live.",
+            asks: "The components and the calls between them: where the check runs, where counters live, and which algorithm decides, with how it treats a burst.",
             subskills: ["limiter-algorithms", "structures"],
           },
           {
@@ -2293,7 +2263,7 @@ export default {
           {
             id: "deep-dives",
             label: "Deep dives",
-            asks: "The hard parts: atomic updates, scaling the store, failure, and hot keys.",
+            asks: "The hard parts: atomic updates, scaling the store, one very busy caller, and what happens, and why, when the store is slow or down.",
             subskills: ["single-thread", "fail-open-closed", "lru-ring"],
           },
         ],
@@ -2305,12 +2275,12 @@ export default {
         form: "leaderboard",
         prompt: "Build a top-100 leaderboard.",
         judgeLooksFor: [
-          "A sorted set per board, with ZADD or ZINCRBY on each score and ZREVRANGE 0 99 WITHSCORES for the top 100.",
-          "A player's own rank from ZREVRANK, so the board need not be trimmed to 100 if ranks are shown to everyone.",
+          "A sorted set per board, with a reason it beats the next best, such as a hash that must be sorted on every read.",
+          "ZADD or ZINCRBY for each score, ZREVRANGE 0 99 WITHSCORES for the top 100, and ZREVRANK for one player's rank.",
           "Costs of about log n per update and log n plus 100 per read.",
           "Ties handled: equal scores order by member name, or a tiebreaker is folded into the score.",
-          "Scores kept in a durable database as well, and the board rebuilt from them after a loss.",
-          "A separate key per period, such as per week, with an expiry, and a plan for a very hot board, such as caching the top 100 for a second.",
+          "What a failed node loses, such as the whole board or its last writes, and the board rebuilt from scores kept in a durable database.",
+          "A separate key per period, such as per week, and a plan for a very hot board, such as caching the top 100 for a second.",
         ],
       },
       {
@@ -2330,8 +2300,8 @@ export default {
         form: "store-down",
         prompt: "The limiter's store is down. Decide whether to fail open or closed.",
         judgeLooksFor: [
-          "The choice follows from what the limit protects: capacity favours open, money or security favours closed.",
-          "A middle path named: a rough limit kept in each server's memory.",
+          "What the limit protects and what one extra request costs, and a choice that follows from it, such as open for capacity or closed for money or security.",
+          "A middle way named, such as a rough limit kept in each server's memory.",
           "A short timeout on the store call and a circuit breaker, so a slow store does not stall every request.",
           "What happens on recovery: counters lost or stale, and a brief burst of traffic.",
         ],

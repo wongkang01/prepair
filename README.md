@@ -153,6 +153,7 @@ Section percentages, the header total, "Continue", the recall match unlock and t
 
 A part is right when the answer shows the player knows what the question asks; how they typed it counts only where the form is what the item teaches.
 The marker takes the usual variations of a right answer everywhere, and a check records the other forms its own question allows (`accept`, see `src/content/README.md`).
+Where no check is about the brackets, a list, tuple or set typed with other brackets or none is right (`freeBrackets`); an item about the difference sets a type test and stays strict.
 It never takes a form that is the mistake an item teaches: a list for a tuple, `2` for `2.0`, a quoted string in printed output, a tuple's values printed without its brackets.
 
 Per kind:
@@ -173,6 +174,7 @@ Per kind:
   A follow-up with `asks: "outcome"` comes with its `edit`: show the changed program and take an outcome.
   One with `asks: "edit"` takes `{ kind: "edit", line, replacement, file? }`, which the engine runs; it replaces one line with at most `lines` lines, three more than the recorded change.
   The replacement's shared indentation is replaced by the old line's (`src/drill-host/edit.ts`, which the pane uses too), so it may be typed bare or as the listing shows it.
+  An edit that only prints constants where the recorded one does not is wrong: it types the output in and changes nothing (`printsConstants`).
 - `code`: an editor seeded with `starter`; send `{ kind: "code", program }`.
   A name in `forbidden` counts only as the built-in, method or module: a variable of the player's own may share it.
   The result's `code.tests` says per hidden test whether it passed, what it printed and the error, and for a wrong value what the solution returned, never its input or expected value.
@@ -226,6 +228,8 @@ The rules are in `src/shared/ladder.ts`, with every number a named constant at t
   Promotion and defence games hold fixed counts (`GAMES`) and take part of their traces and scenarios from the tiers below.
   A DSA tier with fewer than three scenario drills (Gold, Diamond and Master today) uses none of its own, since every game would serve the same ones; traces take their places and their share of the score.
   A placement probe runs for its tier's time (`PLACEMENT_MINUTES`: 12 minutes at Bronze, 15 at Silver, 20 at Gold, 25 at Platinum, 30 at Diamond and Master) and has no fixed counts: it holds one coding item and as many traces and scenarios of its tier as fit, the first scenario chosen before the rest so that a long one has room.
+  Its coding item asks for at least `MIN_CODING_LINES` lines where the tier has enough such items, its traces carry their whole share only from `MIN_TRACE_ANSWERS` answers on (the coding item takes the rest), and multiple choice carries the scenarios' whole share only from `MIN_SCENARIOS` questions on.
+  In every game the traces share their weight by the answers they ask for, up to `MAX_TRACE_ANSWERS` each, so one answer never decides a game.
   `itemSeconds` estimates each item's time from its size (lines of code to read or write, without those a starter gives, and answers to give), and a probe's items fill at most `PLACEMENT_FILL` (80%) of its time; the estimate is a rule of thumb, not a measurement.
   Every probe has a trace and a coding item, the coding item takes at most half the time, and the same seed always draws the same items.
   Views carry no `ref`, subconcept or pattern; part titles are "Trace 2", "Scenarios 1", "Problem", "Oral defence".
@@ -233,6 +237,7 @@ The rules are in `src/shared/ladder.ts`, with every number a named constant at t
   A game is timed from its start; quitting keeps it, reopening resumes it while time remains, and one whose time ran out is scored on what was answered as soon as the app (or another computer of the account) opens.
   An expired game that never got its end is scored as nothing when the next attempt arrives, so leaving cannot dodge a result.
 - Placement is offered per track until the player has finished it (a probe failed, or the top one passed) or declined it, also to a player who has played there; probes start at the lowest tier with content, and a passed probe offers the next.
+  A passed probe places in subtier 1 of the next tier and a failed one in subtier 1 of its own; the last probe, passed, places in subtier 3 of its tier, the most placement gives (games started from `TOP_PLACEMENT_FROM`).
   A probe's result replaces the rank held (tier, subtier and RR 0); solved items and mastered subconcepts stay, and paid items still pay nothing.
   Declining is a `placement-choice` attempt in the log, so it follows the account to every computer; skipping placement in setup declines it in every track that offers it.
   Placement that is finished or declined can be retaken (0.2.3): a "retake" choice, also in the log, offers the track's first probe again.

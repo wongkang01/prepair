@@ -139,7 +139,7 @@ export default {
       title: "Routes for a snowplough",
       subskills: ["table-meaning", "neighbours"],
       prompt: [
-        "A snowplough crosses a grid of streets from the top-left junction to the bottom-right one, moving only east or south. `#` marks a closed junction. `ways[r][c]` counts the routes that reach junction (r, c).",
+        "A snowplough crosses a grid of streets from the top-left junction to the bottom-right one, moving only east or south. `#` marks a closed junction.",
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:algorithm",
@@ -168,7 +168,7 @@ export default {
         {
           question: "Say in one sentence what `ways[r][c]` means.",
           answer:
-            "The number of east-or-south routes from the top-left junction to junction (r, c), or 0 if it is closed.",
+            "The number of east-or-south routes from the top-left junction to junction (r, c).",
           check: { kind: "judged" },
         },
         {
@@ -178,14 +178,24 @@ export default {
           check: { kind: "value", expr: "ways[0]", expected: "[1, 1, 1, 1]" },
         },
         {
-          question: "When line 13 runs for (2, 2), what are `up` and `left`?",
-          answer:
-            "`up` is 1, from (1, 2), and `left` is 1, from (2, 1). (2, 1) has 1 and not 2 because the junction above it is closed.",
+          question: "When line 13 runs for (1, 3), what is `up`?",
+          answer: "1, from (0, 3): the one route along the top row.",
           check: {
             kind: "value",
-            expr: "(up, left)",
-            expected: "(1, 1)",
-            at: { line: 13, when: "r == 2 and c == 2" },
+            expr: "up",
+            expected: "1",
+            at: { line: 13, when: "r == 1 and c == 3" },
+          },
+        },
+        {
+          question: "When line 13 runs for (3, 2), what is `left`?",
+          answer:
+            "1, from (3, 1). That junction has no route from the west, because (3, 0) is closed, and one from the north.",
+          check: {
+            kind: "value",
+            expr: "left",
+            expected: "1",
+            at: { line: 13, when: "r == 3 and c == 2" },
           },
         },
         {
@@ -204,9 +214,9 @@ export default {
         },
         {
           question:
-            "All 3 routes reach the bottom-right junction from the west. Why none from the north?",
+            "From which side do routes reach the bottom-right junction, and why not from the other?",
           answer:
-            "The junction above it, (2, 3), is closed, so `up` is 0 there; every route must come along the bottom row.",
+            "From the west. The junction to the north, (2, 3), is closed, so `up` is 0 there and every route comes along the bottom row.",
           check: { kind: "judged" },
         },
       ],
@@ -269,9 +279,9 @@ export default {
         },
         {
           question:
-            "Which letters are deleted, and how is 4 related to the longest common subsequence?",
+            "What is the longest common subsequence of the two words, and how does the number of deletions follow from its length?",
           answer:
-            'The longest common subsequence is "te", length 2. Delete r and a from rate and a and r from tear: 4 + 4 - 2 times 2 = 4.',
+            '"te", length 2. Each word keeps those two letters and loses the rest, so the deletions are both lengths added, less twice 2: 4 + 4 - 4 = 4.',
           check: { kind: "judged" },
         },
       ],
@@ -279,10 +289,10 @@ export default {
     {
       id: "first-row-blocked",
       type: "predict",
-      title: "A first row of ones",
+      title: "routes on two plans",
       subskills: ["base-cases"],
       prompt: [
-        "`routes(plan)` counts east-or-south routes from the top-left square to the bottom-right one, where `#` is blocked. It starts the first row at 1 everywhere.",
+        "`routes(plan)` is meant to count the routes from the top-left square to the bottom-right one, moving only east or south, where `#` is blocked.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -308,7 +318,7 @@ export default {
       followUps: [
         {
           question:
-            "Look at the changed program, where the first row stops at the first block. What is printed now?",
+            "Look at the changed program, where line 3 builds the table another way. What is printed now?",
           line: 3,
           replacement:
             'ways = [[0 if "#" in plan[0][: c + 1] else 1 for c in range(cols)]] + [[0] * cols for _ in range(rows - 1)]',
@@ -354,10 +364,10 @@ export default {
     {
       id: "lost-diagonal",
       type: "predict",
-      title: "One row and an overwritten diagonal",
+      title: "deletions_row on two pairs of words",
       subskills: ["fill-order"],
       prompt: [
-        "`deletions_row(a, b)` tries to find the fewest character deletions needed to make `a` and `b` equal using one row: `row[j]` holds the cell above until it is overwritten with the current one.",
+        "`deletions_row(a, b)` is meant to find the fewest letters to delete from the two words, from either or both, so that what is left is the same. It keeps one row of the table.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -385,10 +395,10 @@ export default {
     {
       id: "right-to-left",
       type: "predict",
-      title: "Columns filled from the right",
+      title: "cheapest_route on a small grid",
       subskills: ["fill-order"],
       prompt: [
-        "`cheapest_route(costs)` finds the cheapest east-or-south route from the top-left square to each square, paying each square's cost. This version fills each row from the right.",
+        "`cheapest_route(costs)` is meant to find the cheapest route from the top-left square to each square, moving only east or south and paying the cost of every square visited.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -420,8 +430,7 @@ export default {
       ],
       followUps: [
         {
-          question:
-            "Look at the changed program, where line 5 fills each row so every neighbour is ready. What is printed now?",
+          question: "Change line 5 so that the program prints `[2, 9, 10]`, then `12`.",
           line: 5,
           replacement: "for c in range(cols):",
           expected: { kind: "prints", stdout: "[2, 9, 10]\n12\n" },
@@ -594,7 +603,7 @@ export default {
     {
       id: "apples-one-row",
       type: "trace",
-      title: "Old and new values in one row",
+      title: "Apples on the way across",
       subskills: ["fill-order"],
       prompt: [
         "A picker crosses an orchard from the top-left tree to the bottom-right one, moving only east or south, and collects the apples on every tree passed. `most_apples` keeps one row: `best[c]` is the most apples on a route that ends at column `c` of the current row.",
@@ -616,8 +625,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "What is `best` at the end of each row?",
+          question: "Give `best` as it stands at the end of each of the three rows.",
           answer: "`[3, 3, 5]`, `[4, 8, 8]`, `[4, 10, 15]`.",
+          format: "[...], [...], [...]",
           check: {
             kind: "value",
             expr: "best[:]",
@@ -626,33 +636,43 @@ export default {
           },
         },
         {
-          question: "Just before line 7 runs for r = 1 and c = 1, what are `best[c]` and `left`?",
+          question: "Just before line 7 runs for r = 1 and c = 1, what is `best[c]`?",
           answer:
-            "`best[c]` is 3, still the cell above, (0, 1). `left` is 4, already the current row's cell to the left, (1, 0).",
+            "3: nothing has written to it in this row, so it still holds the cell above, (0, 1).",
           check: {
             kind: "value",
-            expr: "(best[c], left)",
-            expected: "(3, 4)",
-            accept: ["(3, 4, (0, 1), (1, 0))"],
+            expr: "best[c]",
+            expected: "3",
             at: { line: 7, when: "r == 1 and c == 1" },
           },
         },
         {
-          question: "What is printed?",
-          answer: "`[4, 10, 15]`",
-          check: { kind: "stdout", expected: "[4, 10, 15]\n" },
+          question: "At the same moment, what is `left`?",
+          answer: "4: this row has already written the cell to the left, (1, 0).",
+          check: {
+            kind: "value",
+            expr: "left",
+            expected: "4",
+            at: { line: 7, when: "r == 1 and c == 1" },
+          },
         },
         {
           question: "How many times does line 7 run?",
-          answer:
-            "9, once per tree. Time is O(rows times columns); the extra space is one row, O(columns), against O(rows times columns) for the full table.",
+          answer: "9, once per tree.",
           check: { kind: "runs", line: 7, expected: 9 },
         },
         {
           question:
-            "The row starts at 0 and `left` is 0 in the first column. Why is that a safe base case here, and when would it not be?",
+            "For a field of R rows and C columns, what does keeping one row save over a full table, and does it change the time?",
           answer:
-            "Apple counts are never negative, so a 0 never beats a real route under `max`. For a cheapest route under `min`, a 0 would win, so the base cases must be real sums or infinity.",
+            "The space is C entries instead of R times C. The time is the same, O(R times C), because every tree is still visited once.",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "The row starts at 0, and `left` is 0 in the first column. Why is that safe here, and would it be safe in a version that finds the fewest apples?",
+          answer:
+            "Apple counts are never negative, so a 0 never beats a real route under `max`. It would not be safe for the fewest: under `min` the 0 would win, so those entries must start as real sums or as infinity.",
           check: { kind: "judged" },
         },
       ],

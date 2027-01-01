@@ -250,7 +250,8 @@ export default {
       prompt: [
         "A page opens at 0 s and stays open until 30 s. The server has three events, at 3 s, 13 s and 17 s. Ignore network time.",
         "Polling asks every 8 s, starting at 0 s. Long polling holds each request for up to 8 s, and the browser asks again as soon as an answer arrives. Server-sent events and WebSockets open one connection at 0 s.",
-        "For each protocol, count the requests the browser starts from 0 s to 30 s inclusive, count the answers that carried no event, give the longest wait in seconds between an event and its arrival, and list the messages in order.",
+        "For each protocol, count the requests the browser starts from 0 s to 30 s inclusive, count the answers that carried no event, and give the longest wait in seconds between an event and its arrival.",
+        "In the last column, list every request the browser sends and every answer or event it receives, each with its time.",
       ],
       table: {
         promptLabel: "Protocol",
@@ -258,7 +259,7 @@ export default {
           { id: "requests", label: "Requests", marking: "exact" },
           { id: "empty", label: "Empty answers", marking: "exact" },
           { id: "wait", label: "Longest wait (s)", marking: "exact" },
-          { id: "messages", label: "Messages", marking: "judged" },
+          { id: "messages", label: "Requests and answers, with times", marking: "judged" },
         ],
         rows: [
           {
@@ -268,13 +269,13 @@ export default {
               empty: "1",
               wait: "7",
               messages:
-                "Requests at 0, 8, 16 and 24 s. Nothing at 0 s, event 1 at 8 s, event 2 at 16 s, and event 3 at 24 s, 7 s after it happened.",
+                "Requests at 0, 8, 16 and 24 s, each answered at once: nothing at 0 s, event 1 at 8 s, event 2 at 16 s and event 3 at 24 s.",
             },
             calc: {
               requests: "len(range(0, 31, 8))",
               empty: "4 - 3",
               wait: "24 - 17",
-              messages: ["8 * 2", "8 * 3", "24 - 17"],
+              messages: ["8 * 2", "8 * 3"],
             },
           },
           {
@@ -296,7 +297,7 @@ export default {
               empty: "0",
               wait: "0",
               messages:
-                "One request at 0 s whose response stays open. The server writes events 1, 2 and 3 into it at 3, 13 and 17 s.",
+                "One request at 0 s, answered at once with a response that stays open. Events 1, 2 and 3 arrive in it at 3, 13 and 17 s.",
             },
             accept: { empty: ["None"], wait: ["None"] },
             calc: { requests: "1", empty: "0", wait: "0" },
@@ -308,7 +309,7 @@ export default {
               empty: "0",
               wait: "0",
               messages:
-                "One upgrade request at 0 s, answered 101 Switching Protocols. The server sends three frames, and the browser could send frames too.",
+                "One upgrade request at 0 s, answered 101 Switching Protocols. Frames with events 1, 2 and 3 arrive at 3, 13 and 17 s.",
             },
             accept: { empty: ["None"], wait: ["None"] },
             calc: { requests: "1", empty: "0", wait: "0" },
@@ -390,7 +391,7 @@ export default {
       subskills: ["rest-default"],
       prompt: [
         "Each team proposes moving a feature off its REST API.",
-        "Say whether you would keep REST or leave it. If you keep it, name the requirement that would change your mind; if you leave it, name the requirement that justifies it and one cost you accept.",
+        "Say whether you would keep REST or leave it, and why. If you keep it, also name the requirement that would change your mind. If you leave it, also name one cost you accept.",
       ],
       table: {
         promptLabel: "Proposal",
@@ -521,10 +522,10 @@ export default {
         ],
       },
       markingNotes: [
-        "The app marks the protocol column, so any protocol other than the cell is wrong there. Partial credit for a weaker choice is given in the reason column.",
-        "WebSockets for the build log earns no reason mark: it works, but nothing flows from the browser, so the player pays for a two-way channel with no use for it.",
-        "Long polling for the build log earns the reason mark when the player says it costs a request per batch of lines.",
-        "GraphQL for the clinics earns the reason mark only if the player names a requirement that REST cannot meet.",
+        "A weaker protocol is wrong in the first column, and its reason can still be right.",
+        "WebSockets would work for the build log, but nothing flows from the browser, so you would pay for a two-way channel with no use for it. That is not a reason to choose them.",
+        "Long polling is a fair second choice for the build log when the reason names its cost: a request for each batch of lines.",
+        "GraphQL for the clinics needs a requirement that REST cannot meet, and the row gives none.",
       ],
     },
     {
@@ -980,194 +981,198 @@ export default {
         id: "default-style",
         subskill: "rest-default",
         question:
-          "A new product's web app must create, read, update and delete projects. Which style do you start from?",
+          "A start-up builds a web app in which teams create, rename, archive and list projects. Partner companies may get access next year. What should its API start as?",
         options: [
           {
             correct: false,
-            text: "GraphQL",
-            wrongIdea: "Chosen with no requirement that calls for it.",
+            text: "GraphQL, so that partners can later ask for the fields they need",
+            wrongIdea:
+              "A need that may come one day is reason enough to take on GraphQL's costs now.",
           },
-          { correct: true, text: "REST" },
+          { correct: true, text: "REST, with a URL for each project and plain HTTP methods" },
           {
             correct: false,
-            text: "gRPC",
-            wrongIdea: "Assumes gRPC suits a public browser client.",
+            text: "gRPC, so that the web app and the partners share one typed schema",
+            wrongIdea:
+              "A browser or an outside company can call a gRPC service as easily as a URL.",
           },
           {
             correct: false,
-            text: "WebSockets",
-            wrongIdea: "Assumes WebSockets are the best choice wherever there is a browser.",
+            text: "WebSockets, so that a whole team works over one open connection",
+            wrongIdea: "An app that several people share needs a two-way connection.",
           },
         ],
       },
       {
         id: "leave-rest",
         subskill: "rest-default",
-        question: "Which requirement is a reason to leave REST?",
+        question:
+          "A shop runs a REST API. Which of these new requirements is the poorest fit for plain requests and responses?",
         options: [
           {
             correct: false,
-            text: "The API must be easy for outside developers.",
-            wrongIdea: "That favours REST.",
+            text: "Developers at other companies must call it from any language",
+            wrongIdea: "Callers in many languages need a schema that generates their clients.",
           },
           {
             correct: false,
-            text: "The data lives in a relational database.",
-            wrongIdea: "Storage does not decide the API style.",
+            text: "A product page must load quickly for shoppers on three continents",
+            wrongIdea: "Slow reads from far away are a fault of the API style.",
           },
-          {
-            correct: true,
-            text: "Open pages must hear about each new order as it happens.",
-          },
+          { correct: true, text: "The packing screen must show each new order as it is placed" },
           {
             correct: false,
-            text: "The team would like to try a newer technology.",
-            wrongIdea: "Fashion is not a requirement.",
+            text: "The account page must show a customer with their last ten orders",
+            wrongIdea: "A screen that joins two resources needs GraphQL.",
           },
         ],
       },
       {
         id: "graphql-fit",
         subskill: "graphql",
-        question: "When does GraphQL fit best?",
+        question: "Which team gains the most from moving its API to GraphQL?",
         options: [
           {
             correct: false,
-            text: "One client with screens that rarely change",
-            wrongIdea: "REST is simpler there.",
+            text: "A bank whose pricing service answers ten other services all day",
+            wrongIdea: "GraphQL is the efficient choice for busy calls between internal services.",
+          },
+          {
+            correct: false,
+            text: "A newspaper whose articles are the same for every reader and cached at a CDN",
+            wrongIdea: "Asking for fewer fields saves more than caching whole responses.",
+          },
+          {
+            correct: false,
+            text: "A retailer whose yearly reports scan millions of rows and run slowly",
+            wrongIdea: "GraphQL makes the database queries behind it faster.",
           },
           {
             correct: true,
-            text: "Several clients need very different fields from the same data, and their needs keep changing",
-          },
-          {
-            correct: false,
-            text: "Internal services calling each other thousands of times a second",
-            wrongIdea: "That is the case for gRPC.",
-          },
-          {
-            correct: false,
-            text: "A page that only receives updates pushed by the server",
-            wrongIdea: "Pushing updates is the job of server-sent events or WebSockets.",
+            text: "A travel firm whose web, phone and airport screens each show other parts of a trip",
           },
         ],
       },
       {
         id: "graphql-cost",
         subskill: "graphql",
-        question: "A team moves its API to GraphQL. Which statement about cost is true?",
+        question:
+          "A team replaces its REST endpoints with one GraphQL endpoint. Which job does it take on?",
         options: [
           {
             correct: false,
-            text: "Each GraphQL query is answered by one database query.",
-            wrongIdea: "Assumes GraphQL removes the need to think about query cost.",
+            text: "Writing a new endpoint whenever a screen needs another field",
+            wrongIdea: "The server still has to define a response for each screen.",
           },
           {
             correct: false,
-            text: "HTTP caching works exactly as before.",
-            wrongIdea:
-              "Queries go to one endpoint, usually as POST, so caching by URL stops working.",
+            text: "Releasing a new version whenever a type gains a field",
+            wrongIdea: "A new field changes the responses that existing clients receive.",
           },
-          {
-            correct: true,
-            text: "Clients can write deep, expensive queries, so the server needs limits on depth or cost.",
-          },
+          { correct: true, text: "Limiting how deep or how costly a client's query may be" },
           {
             correct: false,
-            text: "Clients no longer over-fetch, so the server always does less work.",
-            wrongIdea: "Assumes GraphQL removes the need to think about query cost.",
+            text: "Purging the CDN whenever the data behind a URL changes",
+            wrongIdea: "GraphQL responses are cached by URL, as REST responses are.",
           },
         ],
       },
       {
         id: "grpc-fit",
         subskill: "grpc",
-        question: "Where does gRPC fit best?",
+        question:
+          "A shop must pick a protocol for each of these calls. Which one gains the most from gRPC?",
         options: [
           {
             correct: false,
-            text: "A public API called from browsers",
-            wrongIdea: "Assumes gRPC suits a public browser client.",
+            text: "The web app loading a signed-in customer's past orders",
+            wrongIdea: "A browser can call a gRPC service directly.",
           },
-          { correct: true, text: "Between internal services that call each other at a high rate" },
           {
-            correct: false,
-            text: "A partner API that outside developers try by hand",
-            wrongIdea: "Outside callers expect readable JSON.",
+            correct: true,
+            text: "The search service asking the ranking service to score each result",
           },
           {
             correct: false,
-            text: "Pushing notifications to a web page",
-            wrongIdea: "Assumes gRPC suits a public browser client.",
+            text: "The webhook that tells a customer's own server about a delivery",
+            wrongIdea:
+              "Any call from one server to another suits gRPC, whoever owns the other end.",
+          },
+          {
+            correct: false,
+            text: "The phone app sending a product photo to the object store",
+            wrongIdea: "Binary files need a binary protocol.",
           },
         ],
       },
       {
         id: "grpc-gives",
         subskill: "grpc",
-        question: "What does gRPC give that JSON over REST does not?",
+        question: "What does gRPC bring by itself that JSON over REST leaves to extra tools?",
         options: [
+          { correct: true, text: "A typed contract that client and server code is generated from" },
           {
             correct: false,
-            text: "Caching by browsers and CDNs with no extra work",
-            wrongIdea: "Binary calls over HTTP/2 are not cached like GET requests.",
-          },
-          {
-            correct: true,
-            text: "A shared schema that generates typed clients, and compact binary messages",
+            text: "Responses that any proxy or CDN can cache by their URL",
+            wrongIdea: "Binary calls over HTTP/2 are cached as GET requests are.",
           },
           {
             correct: false,
-            text: "Messages that people can read and edit by hand",
-            wrongIdea: "That is the strength of JSON.",
+            text: "Retries that are harmless even for calls that change data",
+            wrongIdea: "A typed call is safe to repeat.",
           },
           {
             correct: false,
-            text: "Direct calls from any browser",
-            wrongIdea: "Assumes gRPC suits a public browser client.",
+            text: "Messages that are kept until a service that is down comes back",
+            wrongIdea: "gRPC holds undelivered messages, as a queue does.",
           },
         ],
       },
       {
         id: "both-directions",
         subskill: "push",
-        question: "Which option carries messages in both directions over one open connection?",
+        question:
+          "In an online typing race, each browser sends every key its player presses and must show the rivals' progress as it happens. What fits best?",
         options: [
           {
             correct: false,
-            text: "Server-sent events",
-            wrongIdea: "Server-sent events carry messages from server to client only.",
+            text: "Server-sent events, with a separate POST for each key pressed",
+            wrongIdea: "A new request for each tiny message costs next to nothing.",
           },
           {
             correct: false,
-            text: "Long polling",
-            wrongIdea: "Every message needs a new request.",
+            text: "Long polling, which the server answers when a rival gets ahead",
+            wrongIdea: "A held request can also carry what the browser has to say later.",
           },
-          { correct: true, text: "WebSockets" },
-          { correct: false, text: "Polling", wrongIdea: "The client only asks." },
+          { correct: true, text: "WebSockets, with keys and progress sharing one connection" },
+          {
+            correct: false,
+            text: "Polling many times a second, which both sends and receives",
+            wrongIdea: "Asking very often is as good as an open connection.",
+          },
         ],
       },
       {
         id: "live-scores",
         subskill: "push",
         question:
-          "A page shows live scores, and the browser sends nothing after it loads. What fits best?",
+          "A clinic's waiting-room page shows each patient number as it is called, and the browser sends nothing after the page loads. What fits best?",
         options: [
           {
             correct: false,
             text: "WebSockets",
-            wrongIdea: "Assumes WebSockets are the best choice for every live feature.",
+            wrongIdea: "WebSockets are the best choice for every live feature.",
           },
           { correct: true, text: "Server-sent events" },
           {
             correct: false,
             text: "Polling every 100 ms",
-            wrongIdea: "Mostly empty answers at a huge request rate.",
+            wrongIdea: "Asking very often is as good as being told.",
           },
           {
             correct: false,
             text: "A gRPC stream from the browser",
-            wrongIdea: "Assumes gRPC suits a public browser client.",
+            wrongIdea: "A browser can open a gRPC stream directly.",
           },
         ],
       },
@@ -1187,26 +1192,26 @@ export default {
         id: "deploy-connections",
         subskill: "long-lived",
         question:
-          "A deploy restarts a server that holds 25,000 WebSocket connections. What is the main risk?",
+          "A chat server that holds thousands of WebSocket connections must restart for a deploy within ten minutes. Which plan is gentlest on the other servers?",
         options: [
           {
             correct: false,
-            text: "None. The connections move to another server by themselves.",
-            wrongIdea: "Assumes a WebSocket connection survives a server restart.",
+            text: "Close them all as the ten minutes begin, and have every client wait 5 s to reconnect",
+            wrongIdea: "A fixed wait spreads the reconnects out.",
+          },
+          {
+            correct: false,
+            text: "Have the balancer move the open connections across, and then restart",
+            wrongIdea: "A balancer can hand an open connection to another server.",
+          },
+          {
+            correct: false,
+            text: "Refuse new connections for the ten minutes, and restart once the last client has left",
+            wrongIdea: "Clients on long-lived connections soon leave by themselves.",
           },
           {
             correct: true,
-            text: "All 25,000 clients reconnect at once and overload the other servers.",
-          },
-          {
-            correct: false,
-            text: "The load balancer replays the lost messages to the wrong clients.",
-            wrongIdea: "A balancer keeps no message history.",
-          },
-          {
-            correct: false,
-            text: "The clients fall back to polling for good.",
-            wrongIdea: "Clients reconnect. Nothing moves them to another protocol.",
+            text: "Close a few connections at a time over the ten minutes, then restart",
           },
         ],
       },
@@ -1214,23 +1219,26 @@ export default {
         id: "new-server",
         subskill: "long-lived",
         question:
-          "A new server joins a pool whose clients hold long-lived connections. How much load does it take at first?",
+          "Servers holding chat connections are nearly full, so another is added behind a least-connections balancer. Minutes later the old servers are as full as before. Why?",
         options: [
           {
             correct: false,
-            text: "An equal share at once",
-            wrongIdea:
-              "Treats long-lived connections like requests that are spread as they arrive.",
+            text: "The balancer sends new clients to the servers that hold the most",
+            wrongIdea: "Least connections favours the busiest server.",
+          },
+          {
+            correct: false,
+            text: "The open connections are waiting for the new server's health check",
+            wrongIdea: "Passing a health check makes a balancer move open connections.",
           },
           {
             correct: true,
-            text: "Only new connections, so far less than the others",
+            text: "The open connections stay where they are, and only new ones reach it",
           },
-          { correct: false, text: "None, ever", wrongIdea: "New connections still reach it." },
           {
             correct: false,
-            text: "Half of every other server's connections",
-            wrongIdea: "Open connections stay where they are.",
+            text: "The clients will find the new server once their DNS records expire",
+            wrongIdea: "Clients behind a balancer look up each server by DNS.",
           },
         ],
       },
@@ -1254,7 +1262,7 @@ export default {
           {
             id: "cost",
             label: "Cost",
-            asks: "The requests and open connections each choice adds.",
+            asks: "For the scores, the cursors and the dashboard: the open connections, or the requests a minute, that your choice needs.",
             subskills: ["push", "long-lived"],
           },
           {
@@ -1294,13 +1302,14 @@ export default {
         id: "five-protocols",
         form: "protocol-choice",
         prompt:
-          "Choose a protocol for a public CRUD API, an internal pricing service, live scores, shared cursors, and a dashboard that refreshes each minute.",
+          "Choose a protocol for a public CRUD API, an internal pricing service called 15,000 times a second, live scores watched by 6,000 fans, cursors shared by the 18 editors of one drawing, and a dashboard open on 90 screens that refreshes each minute.",
         judgeLooksFor: [
-          "REST for the public CRUD API.",
-          "gRPC for the internal pricing service.",
-          "Server-sent events for live scores, because only the server speaks.",
-          "WebSockets for shared cursors, because every client sends often and sees the others.",
-          "Polling for the dashboard, because once a minute needs no open connection.",
+          "REST for the public CRUD API, and gRPC for the internal pricing service.",
+          "Server-sent events for the scores, because only the server speaks.",
+          "WebSockets for the cursors, because every editor both sends and receives, often.",
+          "Polling for the dashboard, because a request a minute needs no open connection.",
+          "The cost: 6,000 open connections for the scores, 18 for the cursors, and 90 requests a minute for the dashboard.",
+          "For each feature that leaves REST, the words that rule it out, such as 15,000 times a second, live or shared.",
         ],
       },
       {
@@ -1309,21 +1318,22 @@ export default {
         prompt:
           "Explain what SSE cannot do that WebSockets can, and why SSE is still often the better choice.",
         judgeLooksFor: [
-          "Server-sent events carry messages from server to client only; the client sends with ordinary requests.",
-          "Server-sent events carry text, while WebSockets also carry binary.",
-          "Server-sent events are plain HTTP, so proxies, balancers and authentication work as usual.",
-          "The browser reconnects an event stream by itself and can resume from the last event ID.",
-          "WebSockets earn their cost only when the client also sends often, as in chat or games.",
+          "Server-sent events cannot carry messages from the browser, which has to send them as ordinary requests.",
+          "A reason they are often better, such as plain HTTP that proxies, balancers and cookies already handle, or a browser that reconnects by itself and resumes from the last event ID.",
+          "A concrete case in which only the server speaks.",
+          "What WebSockets would give, such as frequent messages from the browser or binary data, and what they would cost, such as writing the reconnect and resume yourself.",
         ],
       },
       {
         id: "n-plus-one",
         form: "explanation",
-        prompt: "Describe the N+1 query problem in a GraphQL resolver.",
+        prompt:
+          "Describe the N+1 query problem in a GraphQL resolver: what causes it and how you would fix it. For the trade-off, compare your fix with one SQL join in the resolver of the list.",
         judgeLooksFor: [
-          "A list is fetched with one query, then a resolver per item runs one more query each.",
-          "A count, such as 21 queries for 20 posts with their authors.",
-          "The fix: a batching loader that collects one level's keys into a single query, bringing it to 2.",
+          "One query fetches the list, and then a resolver runs one more query for a field of each item.",
+          "A concrete case with its count, such as 31 queries for 30 hospital wards with their head nurses.",
+          "The fix: a batching loader that collects the keys of one level and fetches them in a single query.",
+          "The join gives everything in one query, but it runs even when the client did not ask for the field, or has to be written again for each shape.",
         ],
       },
     ],

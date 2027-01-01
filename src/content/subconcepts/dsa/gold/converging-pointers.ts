@@ -70,7 +70,7 @@ export default {
       },
       {
         kind: "text",
-        text: "The move rule leans on sorted order. On unsorted input, sort first if the original positions do not matter, or use a value-to-index dictionary from DSA-G2.3.",
+        text: "The move rule leans on sorted order. On unsorted input, sort first if the original positions do not matter, or use a value-to-index dictionary, as in Complement and Index Lookup.",
       },
     ],
     links: [
@@ -195,8 +195,9 @@ export default {
           },
         },
         {
-          question: "What are `left` and `right` when `pair` is 21?",
-          answer: "`1` and `5`.",
+          question: "What are `left` and `right` the first time `pair` is over the budget?",
+          format: "left, right",
+          answer: "`1` and `5`, when `pair` is 21.",
           check: {
             kind: "value",
             expr: "(left, right)",
@@ -206,16 +207,16 @@ export default {
         },
         {
           question:
-            "When `pair` is 21, `right` moves. Which pairs does that rule out, and why can none of them be the answer?",
+            "The first time `pair` is over the budget, `right` moves. Which pairs does that rule out, and why can none of them be the answer?",
           answer:
-            "Every pair of 16 with a price at index 1 to 4. Each of those prices is at least 5, so each pair is at least 21, over the budget.",
+            "Every pair of the 16 with a price at index 1 to 4. Each of those prices is at least 5, so each pair is at least 21, over the budget.",
           check: { kind: "judged" },
         },
         {
           question:
-            "The first `pair` is 18, and `left` moves. Why can no other pair with 2 beat 18?",
+            "On the first turn `left` moves, which drops every other pair with the 2. Why is none of those pairs worth checking?",
           answer:
-            "16 is the dearest price, so 2 + 16 is the most 2 can make with anything, and it fits.",
+            "16 is the dearest price, so 2 + 16, which fits the budget, is the most that 2 can make with anything.",
           check: { kind: "judged" },
         },
         {
@@ -233,10 +234,10 @@ export default {
     {
       id: "less-or-equal",
       type: "predict",
-      title: "The loop condition with <=",
+      title: "A pair and a mirror",
       subskills: ["ends-and-condition"],
       prompt: [
-        "Both functions use `<=` in the loop condition.",
+        "`has_pair` is meant to say whether two different positions of a sorted list hold numbers that add up to `total`, and `mirrored` whether a row reads the same from both ends.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -288,7 +289,6 @@ export default {
       prompt: [
         "A removal trolley carries two boxes at a time and is rated for `limit` kilos. `sizes` holds the box weights sorted from lightest to heaviest.",
         "Write the body of the loop in `count_within(sizes, limit)`, which returns how many pairs of positions `i < j` have `sizes[i] + sizes[j] <= limit`. Use the two pointers given, so that the whole count takes O(n) time.",
-        "When the lightest and heaviest boxes left fit together, think about how many pairs that one check settles at once.",
       ],
       starter: py`
         def count_within(sizes, limit):
@@ -407,6 +407,7 @@ export default {
         },
         {
           question: "What are `left` and `right` just before the second swap?",
+          format: "left, right",
           answer: "`1` and `3`: `right` stepped past the 9 first.",
           check: {
             kind: "value",
@@ -423,6 +424,7 @@ export default {
         {
           question:
             "What are `left` and `right` when the loop condition is tested for the last time?",
+          format: "left, right",
           answer: "`2` and `2`: they meet on the 3, which is never looked at.",
           check: {
             kind: "value",
@@ -599,15 +601,20 @@ export default {
         },
         {
           question:
-            "For n values and no pair that works, at most how many turns can `from_ends` take, and why? Give its time and extra space.",
+            "For n values and no pair that works, at most how many turns can `from_ends` take, and why?",
           answer:
-            "n - 1. The gap `hi - lo` starts at n - 1 and every turn moves exactly one pointer one step, so the gap falls by one until it is 0. That is O(n) time and O(1) extra space, for three integers.",
+            "n - 1. The gap `hi - lo` starts at n - 1 and every turn moves exactly one pointer one step, so the gap falls by one until it is 0.",
           check: { kind: "judged" },
         },
         {
-          question:
-            "For n values and no pair that works, at most how many turns does `all_pairs` take, and what are its time and extra space?",
-          answer: "n(n - 1) / 2 checks, so O(n squared) time and O(1) extra space.",
+          question: "For n values and no pair that works, how many pairs does `all_pairs` check?",
+          answer: "n(n - 1) / 2: the first value meets n - 1 others, the next n - 2, and so on.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "Give the time and the extra space of each function, in Big-O.",
+          answer:
+            "`all_pairs` is O(n squared) time, `from_ends` O(n). Both keep only a few integers, so O(1) extra space each.",
           check: { kind: "judged" },
         },
       ],
@@ -615,10 +622,10 @@ export default {
     {
       id: "unsorted",
       type: "predict",
-      title: "two_fit on unsorted crates",
+      title: "two_fit on four crates",
       subskills: ["needs-sorted"],
       prompt: [
-        "A lift takes exactly two crates and must be filled to `cap`. `two_fit` says whether two crates can do it.",
+        "A lift takes exactly two crates and must be filled to `cap`. `two_fit` is meant to say whether two crates can do it.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -656,7 +663,7 @@ export default {
     {
       id: "wrong-pointer",
       type: "predict",
-      title: "The pointers moved the wrong way",
+      title: "split_ok on a sorted menu",
       subskills: ["which-moves"],
       prompt: [
         "Two friends split a bill using two items from a sorted menu. `split_ok` is meant to say whether two items cost exactly `total`.",
@@ -676,13 +683,14 @@ export default {
             return False
 
         print(split_ok([2, 5, 8, 12], 13))
-        print(split_ok([2, 5, 8, 12], 20))
+        print(split_ok([2, 5, 8, 12], 14))
+        print(split_ok([2, 5, 8, 12], 16))
       `,
-      expected: { kind: "prints", stdout: "False\nFalse\n" },
+      expected: { kind: "prints", stdout: "False\nTrue\nFalse\n" },
       explanation: [
-        "Both answers should be True: 5 + 8 is 13 and 8 + 12 is 20.",
-        "For 13, the first sum, 14, is too big, so `lo` moves up, which makes every later sum bigger still: 17, then 20.",
-        "For 20, the first sum, 14, is too small, so `hi` moves down, which makes every later sum smaller: 10, then 7.",
+        "For 13 the answer should be True, since 5 + 8 is 13. The first sum, 14, is too big, so `lo` moves up, which makes every later sum bigger still: 17, then 20.",
+        "For 14 the two ends are the answer, so the loop returns before it moves a pointer.",
+        "No two prices cost 16, so the last answer is right, but by luck: the first sum, 14, is too small, and `hi` moves down, which makes every later sum smaller: 10, then 7.",
         "A sum that is too big must lose its largest value, and a sum that is too small must lose its smallest.",
       ],
     },

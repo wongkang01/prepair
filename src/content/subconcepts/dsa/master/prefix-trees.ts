@@ -66,9 +66,9 @@ export default {
         title: "Child map and flag",
         statement: "Build a trie node with a child map and an end-of-word flag.",
         opening:
-          '"Draw the trie after inserting `ox`, `oxen` and `owl`. How many nodes are there, and which carry the flag?"',
+          '"Draw the trie after inserting `ox`, `oxen` and `owl`. How many nodes are there besides the root, and which carry the flag?"',
         level4:
-          '"Seven, counting the root: root, o, then x and w under o, e and n under x, and l under w. The flag is on x, n and l, the last letters of the three words. Each node is a dictionary from letter to child plus a boolean. The flag is needed because `ox` is also a prefix of `oxen`; without it I could not tell a stored word from a prefix of one. A dictionary only holds the letters that occur, where an array of 26 slots gives a fixed-time index but wastes space on sparse nodes and only works for a fixed alphabet. The whole trie is O(total letters) space in the worst case."',
+          '"Six besides the root: o, then x and w under o, e and n under x, and l under w. The flag is on x, n and l, the last letters of the three words. Each node is a dictionary from letter to child plus a boolean. The flag is needed because `ox` is also a prefix of `oxen`; without it I could not tell a stored word from a prefix of one. A dictionary only holds the letters that occur, where an array of 26 slots gives a fixed-time index but wastes space on sparse nodes and only works for a fixed alphabet. The whole trie is O(total letters) space in the worst case."',
         belowLevel4:
           "The player marks words by leaf nodes only, so a word that is a prefix of another is lost, or stores whole words in the nodes.",
         followUps: [
@@ -193,9 +193,9 @@ export default {
         },
         {
           question:
-            "Inserting `car` creates no nodes. What does it change, and what would go wrong without that change?",
+            "What does inserting `car` change in the trie, and what would go wrong without that change?",
           answer:
-            "It sets `end` on the `r` node. Without the flag a word search for `car` would have to answer from the shape of the tree, and `r` has children, so `car` would look like a prefix only.",
+            "It sets `end` on the `r` node, and nothing else. Without the flag a word search for `car` would have to answer from the shape of the tree, and `r` has children, so `car` would look like a prefix only.",
           check: { kind: "judged" },
         },
         {
@@ -715,10 +715,10 @@ export default {
     {
       id: "first-child-only",
       type: "predict",
-      title: "A wildcard that tries one child",
+      title: "count_fits on four words",
       subskills: ["wildcard"],
       prompt: [
-        "`count_fits` should count the stored words that fit the pattern, where `?` stands for any one letter.",
+        "`count_fits` is meant to count the stored words that fit the pattern, where `?` stands for any one letter.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -763,7 +763,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 23 so that every child is tried and the counts are added up.",
+          question: "Change line 23 so that the program prints `2 1`.",
           line: 23,
           replacement: "total += count_fits(node.kids[letter], pattern, i + 1)",
           expected: { kind: "prints", stdout: "2 1\n" },
@@ -852,16 +852,17 @@ export default {
           check: { kind: "runs", line: 25, expected: 6 },
         },
         {
-          question: "What does the set do as well as the trie, and what can it not do cheaply?",
+          question:
+            "Which question does the set answer as fast as the trie, and which can it not answer cheaply?",
           answer:
-            'It answers whether a whole word is stored in O(L) on average, as `"sum" in words` shows. It cannot list completions, count words with a prefix, or find a common prefix without checking every word, O(n L).',
+            "Whether a whole word is stored: O(L) on average in both. It cannot say which words start with a prefix, or how many do, without checking every word, O(n L).",
           check: { kind: "judged" },
         },
         {
           question:
             "Someone suggests also putting every prefix of every word into a second set. What does that fix, and what does it cost?",
           answer:
-            "It makes `is this a prefix` O(L), but a word of length L adds L prefixes of up to L letters, O(L squared) space per word, and it still cannot list the completions.",
+            "It answers whether any word starts with a prefix in O(L) on average. It costs O(L squared) space per word, because a word of length L adds L prefixes of up to L letters.",
           check: { kind: "judged" },
         },
       ],
@@ -872,7 +873,7 @@ export default {
       title: "The longest common prefix",
       subskills: ["node", "ops"],
       prompt: [
-        "`common_prefix` walks down from the root while there is only one way to go, to find the longest prefix shared by every stored word. `next(iter(d))` gives the first key of the dictionary `d`.",
+        "`common_prefix` is meant to return the longest prefix shared by every stored word. `next(iter(d))` gives the first key of the dictionary `d`.",
         "Give the output without running the code.",
       ],
       program: py`
@@ -914,7 +915,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 18 so the walk also stops where a word ends.",
+          question: "Change line 18 so that the program prints `plan`, then `du`.",
           line: 18,
           replacement: "while len(node.kids) == 1 and not node.end:",
           expected: { kind: "prints", stdout: "plan\ndu\n" },

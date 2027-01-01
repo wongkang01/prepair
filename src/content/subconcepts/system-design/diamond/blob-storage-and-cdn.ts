@@ -319,7 +319,7 @@ export default {
       title: "A demo track: upload, then four plays",
       subskills: ["presigned-urls", "cdn", "completion-event"],
       prompt: [
-        "A music app lets bands upload demo tracks. It has API servers, a database, an object store, and a CDN whose edges keep a copy for 24 hours after fetching it; on a miss, an edge fetches straight from the object store. The API signs upload URLs that are valid for 15 minutes, and the store sends an event to the API's handler when an object is created.",
+        "A music app lets bands upload demo tracks. Its API signs upload URLs that are valid for 15 minutes, and its object store sends an event to the API's handler when an object is created. Its CDN edges keep a copy for 24 hours after fetching it, straight from the object store.",
         "A band in Leeds uploads a 40 MB track. Listeners in Manchester reach the London edge, and listeners in Osaka reach the Tokyo edge.",
         "For each step, say where the message goes, whether it carries the track's bytes, what happens at the edge, and the state afterwards.",
       ],
@@ -354,7 +354,7 @@ export default {
               bytes: "Yes",
               edge: "No edge",
               state:
-                "The store checks the signature and the expiry and keeps the track at `tracks/812.mp3`. No API server saw a byte of it.",
+                "The store checks the signature and the expiry and keeps the track at `tracks/812.mp3`.",
             },
           },
           {
@@ -363,8 +363,7 @@ export default {
               hop: "Object store to the API's event handler",
               bytes: "No",
               edge: "No edge",
-              state:
-                "The created event names the key and the size. The handler marks track 812 ready, so it now appears in the band's list.",
+              state: "The handler marks track 812 ready, so it now appears in the band's list.",
             },
           },
           {
@@ -393,7 +392,7 @@ export default {
               bytes: "Yes",
               edge: "Miss",
               state:
-                "Each edge keeps its own copies, and the Tokyo edge has none yet, so this listener pays the trip to the origin.",
+                "The Tokyo edge had no copy of its own, so it fetches one from the origin and keeps it.",
             },
           },
           {
@@ -415,7 +414,7 @@ export default {
               bytes: "Yes",
               edge: "No edge",
               state:
-                "The store refuses it, because the URL expired 5 minutes earlier. The app must ask the API for a new one.",
+                "The store refuses it, because the URL expired 5 minutes earlier. The stored track is unchanged.",
             },
             calc: { state: "20 - 15" },
           },
@@ -429,7 +428,7 @@ export default {
       subskills: ["bytes-and-metadata"],
       prompt: [
         "A university app stores lecture recordings. A 1.2 GB recording of a chemistry lecture has just finished uploading.",
-        "For each item, say where it is kept: in the database row for the recording, in the object store, or neither. Say why.",
+        "For each item, say where it is kept: in the database row for the recording, in the object store, or neither. Give one reason.",
       ],
       table: {
         promptLabel: "Item",
@@ -440,14 +439,14 @@ export default {
             marking: "choice",
             options: ["The row", "The object store", "Neither"],
           },
-          { id: "why", label: "Why", marking: "judged" },
+          { id: "why", label: "One reason", marking: "judged" },
         ],
         rows: [
           {
             prompt: "The recording's bytes",
             cells: {
               where: "The object store",
-              why: "They are large and always read whole. In the database they would bloat the table, slow its backups, and make every play a database read.",
+              why: "They are large and always read whole. In the database they would bloat the table and its backups.",
             },
           },
           {
@@ -489,7 +488,7 @@ export default {
             prompt: "The checksum of the bytes",
             cells: {
               where: "The row",
-              why: "Copied from the completion event, so the app can check integrity without asking the store. The store keeps its own copy as well.",
+              why: "The app can check the file against it without asking the store, which keeps a copy of its own as well.",
             },
             accept: { where: ["The object store"] },
           },
@@ -502,6 +501,9 @@ export default {
           },
         ],
       },
+      markingNotes: [
+        "Any one sound reason is enough. For the size and the type, that the app shows them without asking the store is as good as checking them against what arrived.",
+      ],
     },
     {
       id: "edge-or-origin",
@@ -665,9 +667,9 @@ export default {
         ],
       },
       markingNotes: [
-        "Every stage up to updating the row is required. A flow in which the app sends the photos to the API fails subskill 2.",
-        "A flow in which the app calls the API to say the upload is done is marked down for subskill 5 unless the event, or a sweep, also covers an app that never calls.",
-        "Opening the photos through a public CDN address is marked down: the photos are private.",
+        "If the app sends the photos to the API, the bytes pass through the servers, which is what a signed URL avoids.",
+        "If only the app reports that an upload is done, a tenant who closes it leaves the row pending. The store's event, or a sweep that compares rows with the store, has to cover that.",
+        "The photos are private, so a public CDN address would let anyone who has it open them.",
       ],
     },
     {
@@ -721,7 +723,7 @@ export default {
               "The editor gives up and never completes or aborts the upload. How many MB does the store go on keeping, and billing, for it?",
             cells: {
               answer: "500",
-              how: "Parts 1 to 5 stay until the upload is aborted. A lifecycle rule should abort stale uploads.",
+              how: "Parts 1 to 5 stay until the upload is aborted.",
             },
             calc: { answer: "5 * 100" },
           },
@@ -809,8 +811,7 @@ export default {
             cells: {
               row: "No row",
               stored: "Yes",
-              problem:
-                "The bytes stay, billed, with nothing pointing at them. Mark the row deleted, delete the object with retries, then remove the row, or sweep for orphan keys.",
+              problem: "The bytes stay, billed, with nothing pointing at them.",
             },
           },
         ],
@@ -823,7 +824,7 @@ export default {
       subskills: ["keep-bytes-out"],
       prompt: [
         "A photo app peaks at 600 uploads a minute, each 12 MB. A phone takes 40 seconds to send one upload. Each API server can hold 100 uploads open at once, and uploads are spread evenly over the servers.",
-        "Compare sending the photos through the API servers with signed URLs that send them straight to the object store. Answer each question with a number.",
+        "Compare sending the photos through the API servers with signed URLs that send them straight to the object store. Answer each question with a number, and say how you got it.",
       ],
       table: {
         promptLabel: "Question",
@@ -850,9 +851,9 @@ export default {
               "Through the servers: how many MB a second do the API servers receive from phones?",
             cells: {
               answer: "120",
-              why: "And the same 120 MB a second again, sent on to the store.",
+              why: "10 uploads a second at 12 MB each. The servers send the same amount on to the store.",
             },
-            calc: { answer: "600 * 12 / 60", why: "600 * 12 / 60" },
+            calc: { answer: "600 * 12 / 60", why: "600 / 60" },
           },
           {
             prompt:
@@ -953,9 +954,9 @@ export default {
         ],
       },
       markingNotes: [
-        "A long expiry on a file that keeps its name across changes, such as the notice, fails subskill 3: edges would serve the old version.",
-        "Putting the statement on a public CDN fails: anyone with the address could read it.",
-        "For the manager's photo, a short expiry on a fixed key is accepted with a note that it costs more trips to the origin.",
+        "With a long expiry on a file that keeps its name, such as the notice, edges go on serving the old version.",
+        "On a public CDN anyone with the address could read the statement.",
+        "For the manager's photo, a fixed key with a short expiry also works. It costs more trips to the origin.",
       ],
     },
   ],
@@ -1637,22 +1638,22 @@ export default {
           "A dental practice keeps X-ray images of about 35 MB each, and staff search them by patient and date. Where should the images and their details go?",
         options: [
           {
+            correct: true,
+            text: "Images in an object store, and a database row for each with its key",
+          },
+          {
             correct: false,
-            text: "Both in the database, the image in a binary column next to its details",
+            text: "Both in the database, each image in a binary column of its row",
             wrongIdea: "File bytes belong in the database.",
           },
           {
-            correct: true,
-            text: "The images in an object store, and a row per image in the database with its key, patient and date",
+            correct: false,
+            text: "Images on the API server's disk, and a database row for each with its path",
+            wrongIdea: "A server's own disk is a safe and shared home for files.",
           },
           {
             correct: false,
-            text: "The images on the API server's disk, and the details in the database",
-            wrongIdea: "Uploads must pass through the application servers, and stay on them.",
-          },
-          {
-            correct: false,
-            text: "Both in the object store, with patient and date as tags on each object",
+            text: "Both in the object store, with the patient and date as tags on each image",
             wrongIdea: "An object store can search by any field.",
           },
         ],
@@ -1661,32 +1662,32 @@ export default {
         id: "clip-row",
         subskill: "bytes-and-metadata",
         question:
-          "A clip-sharing app's clips table has an ID, owner, title and duration. What else does each row need so the app can play the clip?",
+          "A clip-sharing app's clips table has an ID, owner, title and duration. Which extra column lets the app play the clip?",
         options: [
           {
             correct: false,
-            text: "The clip's bytes, so one query returns everything",
-            wrongIdea: "File bytes belong in the database.",
+            text: "The clip's bytes, compressed to fit a row",
+            wrongIdea: "File bytes belong in the database once they are small enough.",
           },
           {
             correct: false,
-            text: "The name of the API server that received the upload",
-            wrongIdea: "Uploads must pass through the application servers, and stay on them.",
+            text: "The address of the edge that holds the clip",
+            wrongIdea: "Each file lives at one edge.",
           },
-          { correct: true, text: "The key of the clip's object in the store, and its status" },
           {
             correct: false,
-            text: "The signed URL that was used to upload it",
-            wrongIdea: "A signed URL can be stored and reused later.",
+            text: "The signed URL that the upload used",
+            wrongIdea: "A signed URL can be stored and used again later.",
           },
+          { correct: true, text: "The key of the clip's object in the store" },
         ],
       },
       {
         id: "what-a-url-allows",
         subskill: "presigned-urls",
-        question: "What does a presigned upload URL allow its holder to do?",
+        question: "What does a presigned upload URL allow its holder to do, until it expires?",
         options: [
-          { correct: true, text: "Send one object to one key, until the URL expires" },
+          { correct: true, text: "Send one object to the one key that was signed" },
           {
             correct: false,
             text: "Read and write any object in the bucket",
@@ -1699,8 +1700,8 @@ export default {
           },
           {
             correct: false,
-            text: "Upload a file and replace every cached copy of it at once",
-            wrongIdea: "A CDN always holds the newest version.",
+            text: "Send any number of objects to one folder of the bucket",
+            wrongIdea: "A signature covers a folder, and not one key.",
           },
         ],
       },
@@ -1708,26 +1709,23 @@ export default {
         id: "stale-url",
         subskill: "presigned-urls",
         question:
-          "A phone was given an upload URL that expires after 18 minutes. It goes offline and tries the URL 55 minutes later. What should happen?",
+          "A phone goes offline with a signed upload URL, and is back after the URL has expired. What should the app do?",
         options: [
           {
             correct: false,
-            text: "The store accepts it, because the signature itself is still correct",
-            wrongIdea: "A signed URL works for ever once signed.",
-          },
-          {
-            correct: true,
-            text: "The store refuses it, and the phone asks the API for a new URL",
+            text: "Send the file anyway, since the signature is still a correct one",
+            wrongIdea: "A correct signature keeps a URL alive.",
           },
           {
             correct: false,
-            text: "The phone sends the file to the API server instead",
-            wrongIdea: "Uploads must pass through the application servers.",
+            text: "Ask the object store to extend the URL that it already holds",
+            wrongIdea: "The object store issues and renews signed URLs.",
           },
+          { correct: true, text: "Ask the API for a new URL, after the same checks as before" },
           {
             correct: false,
-            text: "The API should have signed the URL for a week to avoid this",
-            wrongIdea: "A longer-lived URL is safer for the user.",
+            text: "Sign a URL itself, for the same key with a later expiry",
+            wrongIdea: "A client holds what it needs to sign a URL.",
           },
         ],
       },
@@ -1735,54 +1733,48 @@ export default {
         id: "first-request-lima",
         subskill: "cdn",
         question:
-          "A shopper in Lima asks for an image that no edge near Lima holds yet. What happens?",
+          "A shopper in Lima opens an image. It is stored in Madrid, and so far only shoppers in Paris have opened it. What usually happens?",
         options: [
           {
-            correct: true,
-            text: "The nearest edge fetches it from the origin, keeps a copy, and returns it",
+            correct: false,
+            text: "The request goes on to the Paris edge, which has a copy",
+            wrongIdea: "A request is sent to whichever edge holds the file.",
           },
           {
             correct: false,
-            text: "It is a hit, because every edge holds every file",
-            wrongIdea: "A CDN holds every file, and always the newest version.",
+            text: "The edge near Lima has a copy, made when the image was stored",
+            wrongIdea: "An upload puts a copy of the file at every edge.",
           },
           {
             correct: false,
-            text: "The edge sends the shopper to the API server, which streams the image",
-            wrongIdea: "Downloads must pass through the application servers.",
+            text: "The edge near Lima sends the shopper to Madrid for this one file",
+            wrongIdea: "An edge cannot fetch a file it does not hold.",
           },
-          {
-            correct: false,
-            text: "The request fails until someone pushes the image to that edge",
-            wrongIdea: "An edge cannot fetch on demand.",
-          },
+          { correct: true, text: "The edge near Lima fetches it from Madrid and keeps a copy" },
         ],
       },
       {
         id: "overwritten-banner",
         subskill: "cdn",
         question:
-          "A company overwrites `header.png` in its object store. Its edges keep copies for 11 hours. What is true during the next 11 hours?",
+          "A company overwrites `header.png` in its object store. An hour later some visitors get the new header from the CDN and others still get the old one. Why?",
         options: [
           {
             correct: false,
-            text: "Everyone sees the new header at once",
-            wrongIdea: "A CDN always holds the newest version.",
+            text: "The store takes hours to replace a file that is being read",
+            wrongIdea: "An overwrite in the store is slow to take effect.",
           },
           {
             correct: false,
-            text: "The edges notice the change and refresh their copies",
-            wrongIdea: "A CDN always holds the newest version.",
-          },
-          {
-            correct: true,
-            text: "Users whose edge already holds a copy may still see the old header",
+            text: "The edges are still passing the new file on to one another",
+            wrongIdea: "Edges tell each other about new versions.",
           },
           {
             correct: false,
-            text: "No one can see any header until the edges fetch again",
-            wrongIdea: "An overwrite removes the copies at the edges.",
+            text: "The store sends the new file to the busiest edges first",
+            wrongIdea: "A CDN always holds the newest version, because the store pushes it.",
           },
+          { correct: true, text: "Each edge serves the copy it has until that copy expires" },
         ],
       },
       {
@@ -1840,26 +1832,26 @@ export default {
         id: "app-closed",
         subskill: "completion-event",
         question:
-          "Users often close the app the moment an upload ends. Which design still marks the file's row ready?",
+          "An app uploads straight to the object store, and then tells the API that the file is there. Some rows stay pending although their files arrived: those users closed the app as the upload ended. Which change gets these rows marked ready?",
         options: [
           {
+            correct: true,
+            text: "Let a handler act on the event the store sends for a new object",
+          },
+          {
             correct: false,
-            text: "The app calls the API to say the upload is done",
+            text: "Have the app repeat its call until the API has confirmed it",
             wrongIdea: "The client can be trusted to report completion.",
           },
           {
-            correct: true,
-            text: "A handler acts on the store's object-created event",
+            correct: false,
+            text: "Insert the row after the upload instead of before it",
+            wrongIdea: "With no row ahead of the upload, none can be left behind.",
           },
           {
             correct: false,
-            text: "The API receives the upload itself and marks the row as it writes the file",
-            wrongIdea: "Uploads must pass through the application servers.",
-          },
-          {
-            correct: false,
-            text: "The row is marked when an edge first serves the file",
-            wrongIdea: "Ties the row to a download that may never happen.",
+            text: "Sign the upload URLs for a day instead of a few minutes",
+            wrongIdea: "A row stays pending because its URL ran out.",
           },
         ],
       },
@@ -1867,50 +1859,48 @@ export default {
         id: "event-twice",
         subskill: "completion-event",
         question:
-          "The store delivers the object-created event for one file twice. What should the handler do with the second one?",
+          "A handler runs for each upload that finishes. It sets the file's row to ready and adds the file's size to the user's storage total. It may be run twice for one upload. What should be done about that?",
         options: [
           {
             correct: false,
-            text: "Insert a new row for the file",
-            wrongIdea: "Each event means a new file.",
-          },
-          { correct: true, text: "Set the row to ready again, which changes nothing" },
-          {
-            correct: false,
-            text: "Copy the bytes into the row so the two events can be compared",
-            wrongIdea: "File bytes belong in the database.",
+            text: "Leave it as it is, since setting a row to ready twice is harmless",
+            wrongIdea: "If one step can be repeated safely, the whole handler can.",
           },
           {
             correct: false,
-            text: "Delete the object, because a repeated event means the upload failed",
-            wrongIdea: "A repeated event signals a failure.",
+            text: "Skip a run that comes within a minute of the one before it",
+            wrongIdea: "The two runs for one upload always come close together.",
+          },
+          { correct: true, text: "Add the size only if the row was pending, in one transaction" },
+          {
+            correct: false,
+            text: "Set it up so that it runs exactly once for each upload",
+            wrongIdea: "Something outside the handler can promise that it never runs twice.",
           },
         ],
       },
       {
         id: "why-not-through",
         subskill: "keep-bytes-out",
-        question: "Why should a 2 GB video upload not pass through the application servers?",
+        question:
+          "A team sends its video uploads through the API servers and on to the object store. Which cost goes away when it changes to signed URLs?",
         options: [
           {
             correct: false,
-            text: "It must, so the servers can check that the user may upload",
-            wrongIdea: "Uploads must pass through the application servers.",
-          },
-          {
-            correct: true,
-            text: "Each upload would hold a server connection and its bandwidth for minutes, so the fleet would grow with file traffic and a deploy would cut uploads off",
+            text: "Checking for each upload that the user may send it",
+            wrongIdea: "A signed URL replaces the permission check.",
           },
           {
             correct: false,
-            text: "It should go into the database instead, which handles large values well",
-            wrongIdea: "File bytes belong in the database.",
+            text: "Writing a database row for each uploaded file",
+            wrongIdea: "The store can keep the file's details as well as its bytes.",
           },
           {
             correct: false,
-            text: "It is fine as long as each server is large enough",
-            wrongIdea: "A bigger machine removes the cost.",
+            text: "Starting again when a user's connection drops",
+            wrongIdea: "An upload that goes straight to the store survives a dropped connection.",
           },
+          { correct: true, text: "Holding a server connection open for each upload" },
         ],
       },
       {
@@ -1949,7 +1939,7 @@ export default {
           {
             id: "row",
             label: "Metadata row",
-            asks: "The columns of the row, and where the bytes go.",
+            asks: "The columns of the photo's row, and where the bytes go.",
             subskills: ["bytes-and-metadata"],
           },
           {
@@ -1962,7 +1952,48 @@ export default {
             id: "failure",
             label: "Failure",
             asks: "What happens when the connection drops, and when an upload is abandoned.",
+            subskills: ["presigned-urls", "completion-event"],
+          },
+          {
+            id: "replace",
+            label: "A new photo",
+            asks: "When the new photo takes over from the old one, how everyone comes to see it, and what becomes of the old one.",
+            subskills: ["cdn", "completion-event"],
+          },
+        ],
+      },
+      {
+        id: "resumable-upload",
+        fields: [
+          {
+            id: "start",
+            label: "Start",
+            asks: "What the app, the API and the store do before the first byte is sent.",
+            subskills: ["presigned-urls", "multipart"],
+          },
+          {
+            id: "part-size",
+            label: "Part size",
+            asks: "The part size, the number of parts it gives, and what smaller and larger parts would cost.",
+            subskills: ["multipart"],
+          },
+          {
+            id: "resume",
+            label: "Resume",
+            asks: "What happens when the connection drops halfway through a part, step by step.",
+            subskills: ["multipart"],
+          },
+          {
+            id: "finish",
+            label: "Finish",
+            asks: "How the parts become one file, and how the file's row learns of it.",
             subskills: ["multipart", "completion-event"],
+          },
+          {
+            id: "abandoned",
+            label: "Abandoned uploads",
+            asks: "What becomes of the parts of an upload that nobody finishes.",
+            subskills: ["multipart"],
           },
         ],
       },
@@ -2001,13 +2032,13 @@ export default {
           {
             id: "columns",
             label: "Columns",
-            asks: "Each column of the row and why the app needs it.",
+            asks: "Each column of the row and why the app needs it, including how it finds the files.",
             subskills: ["bytes-and-metadata"],
           },
           {
             id: "store",
             label: "In the store",
-            asks: "What goes in the object store, and under which key.",
+            asks: "What goes in the object store, and under which keys.",
             subskills: ["bytes-and-metadata"],
           },
           {
@@ -2030,46 +2061,54 @@ export default {
         id: "profile-photos",
         form: "upload-design",
         prompt:
-          "Design the upload path for profile photos so that the bytes never pass through the application servers.",
+          "Design the upload path for profile photos so that the bytes never pass through the application servers. Each user has one current photo, which everyone sees through a CDN, and can replace it at any time.",
         judgeLooksFor: [
-          "A request to the API that checks the user and the declared size and type, and creates a pending row.",
-          "A signed URL for one key, short-lived, bound to size and type.",
-          "The phone uploading straight to the object store.",
-          "The row marked ready from the store's completion event, not only from the client.",
+          "The app asks the API, which checks the user and the declared size and type and inserts a pending row.",
+          "The API then signs a URL for one `PUT` to one key, valid for minutes.",
+          "The app sends the bytes straight to the object store, and the row holds their key.",
+          "The row marked ready from the store's event, not only from a call by the app.",
+          "After a drop the app sends the small file again, with a new URL if the first has expired. A scheduled job clears rows that stay pending.",
+          "The new photo has a key of its own, and the user's row points at it once it is ready, so no edge serves the old photo in its place. The old object is deleted afterwards.",
         ],
       },
       {
         id: "another-continent",
         form: "cdn-trace",
-        prompt: "Trace the first and the second request for one image from another continent.",
+        prompt:
+          "An image is kept in an object store in one region and served through a CDN. Trace the first request for it, from a user on another continent, and then the second, from another user in the same city a minute later.",
         judgeLooksFor: [
-          "The first request going to the nearest edge, missing, and fetching from the distant origin.",
-          "The edge keeping a copy for its time to live.",
-          "The second request answered by that edge without reaching the origin.",
-          "Expiry, a purge, or a missing copy as the reasons to go back to the origin.",
+          "The first request goes to the edge near the user, misses, and is fetched from the store in the distant region.",
+          "The edge keeps a copy for a set time.",
+          "The second request is answered by the same edge, and the store sees nothing.",
+          "The edge goes back to the origin when it has no copy, or when its copy has expired or was purged.",
+          "A changed image reaches users under a new key, or once the old copies expire or are purged.",
         ],
       },
       {
         id: "video-row",
         form: "file-row",
-        prompt: "Say what is stored in the database row for an uploaded video.",
+        prompt:
+          "Say what is stored in the database row for an uploaded video. After each upload a worker converts the video into three smaller sizes, and viewers can watch only those.",
         judgeLooksFor: [
-          "The object key, owner, title, size, content type, duration and timestamps.",
-          "A status such as pending, processing, ready or failed.",
-          "The bytes in the object store, not in the row.",
-          "Names something deliberately not stored in the row, such as the bytes or a signed URL, with the reason.",
+          "The way to the files: the key of the original and of each converted size, or one prefix that gives them all.",
+          "The details the app lists, checks or shows, such as the owner, title, duration, size and upload time, each with its use.",
+          "The bytes of the original and of the three sizes in the object store, under keys that the service chooses.",
+          "A status with what moves it on: pending until the store reports the upload, processing until the worker is done, then ready or failed.",
+          "Something left out of the row, such as the bytes or a signed URL, with the reason.",
         ],
       },
       {
         id: "ten-gigabytes",
-        form: "upload-design",
-        prompt: "Design resumable upload for 10 GB files.",
+        form: "resumable-upload",
+        prompt:
+          "Design resumable upload for 10 GB files. The store takes at most 10,000 parts for one upload, and every part but the last must be at least 5 MB.",
         judgeLooksFor: [
-          "A multipart upload started by the API, with an upload ID and a signed URL per part.",
-          "A part size that respects the store's part limit, with the arithmetic.",
-          "Parts acknowledged one by one, and a resume that lists the parts held and sends the rest.",
-          "A complete call that joins the parts, and the row marked ready from the completion event.",
-          "A lifecycle rule that aborts uploads that were never finished.",
+          "The API checks the user, starts a multipart upload in the store, records the upload ID, and gives the app a signed URL for each part.",
+          "A part size within both limits with the number of parts, such as 100 MB and about 100 parts.",
+          "Smaller parts cost more requests, and larger ones cost more to send again after a drop.",
+          "The store keeps nothing of the part that was cut off. The app lists the parts the store holds and sends only the rest, that part from its start.",
+          "A complete call joins the parts, and the row is marked ready from the store's event.",
+          "The parts stay and are billed until the upload is aborted, such as by a lifecycle rule after a few days.",
         ],
       },
     ],

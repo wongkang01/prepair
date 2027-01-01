@@ -274,7 +274,7 @@ export default {
       prompt: [
         "Three request handlers are ready at 0 ms. A computes for 2 ms, waits 4 ms on the network, then computes for 1 ms. B computes for 1 ms, waits 2 ms, then computes for 2 ms. C computes for 3 ms.",
         "The scheduler's rules: a task keeps its core until it starts a wait or finishes. A free core takes the task that has been ready longest, and ties go in the order A, B, C. With two free cores, core 1 is filled first. Switching takes no time.",
-        "Answer each question, in ms from the start where it asks for a time.",
+        "Answer each question, in ms from the start where it asks for a time, and say why.",
       ],
       table: {
         promptLabel: "Question",
@@ -348,9 +348,9 @@ export default {
             prompt: "Two cores: do two tasks ever compute at the same instant?",
             cells: {
               answer: "Yes",
-              why: "A and B from 0 to 1, A and C from 1 to 2, and B and C from 3 to 4. That is parallelism; the one-core run was only concurrency.",
+              why: "A and B both compute from 0 to 1, for example. That is parallelism; the one-core run was only concurrency.",
             },
-            calc: { why: ["0 + 1", "0 + 2", "1 + 2", "1 + 3"] },
+            calc: { why: "0 + 1" },
           },
         ],
       },
@@ -430,7 +430,7 @@ export default {
       subskills: ["io-or-cpu"],
       prompt: [
         "Each row is one kind of request, measured on its own: the time it spends waiting on I/O and the time it spends computing.",
-        "Say whether it is I/O-bound or CPU-bound. Then give the share of one core it keeps busy when requests run one at a time, back to back, as a whole percentage, and how many requests one core needs in flight to stay busy, rounded to a whole number.",
+        "Say whether it is I/O-bound, CPU-bound, or neither because the two are about equal. Then give the share of one core it keeps busy when requests run one at a time, back to back, as a whole percentage, and how many requests one core needs in flight to stay busy, rounded to a whole number.",
       ],
       table: {
         promptLabel: "Request",
@@ -519,7 +519,7 @@ export default {
             prompt: "`fetch()` four times, on four threads.",
             cells: {
               time: "3",
-              why: "A thread that waits on the network releases the GIL, so the four waits overlap.",
+              why: "The four waits overlap, because a waiting thread releases the GIL.",
             },
             calc: { time: "3" },
           },
@@ -528,7 +528,7 @@ export default {
               "`fetch()` four times, as coroutines on one `asyncio` event loop, each awaiting its reply.",
             cells: {
               time: "3",
-              why: "Each `await` hands the loop to the next coroutine, so the waits overlap on one thread.",
+              why: "The four waits overlap on the one thread.",
             },
             calc: { time: "3" },
           },
@@ -591,7 +591,7 @@ export default {
             cells: {
               bound: "I/O-bound",
               model: "Threads",
-              why: "Almost all the time is waiting, which releases the GIL. A bounded pool of threads overlaps the waits.",
+              why: "Almost all the time is waiting, which releases the GIL, so the waits overlap.",
             },
             accept: { model: ["Event loop"] },
           },
@@ -644,11 +644,11 @@ export default {
         ],
       },
       markingNotes: [
-        "Threads and an event loop are both accepted for plain I/O-bound work. The player should name the bound on concurrency, such as a pool size, in the first row.",
-        "Threads for the WebSocket row are marked down unless the player names the memory cost and caps it.",
-        "Processes for the simulation row fail subskill 3: the steps depend on each other, so there is nothing to split.",
-        "A player who says threads for any CPU-bound row without naming the GIL fails subskill 3. A player who names a C extension that releases the GIL, or a free-threaded build, and says so, is credited.",
-        "In the last row, Processes passes when the player says each worker sits idle for the 80 ms wait, or runs more workers than cores to cover it.",
+        "Threads and an event loop are both right where the work is plain waiting.",
+        "Threads can hold 15,000 connections too, but each one costs a stack while its connection sits idle.",
+        "Processes do nothing for the simulation: each step needs the one before, so there is nothing to split.",
+        "Threads do not speed up pure-Python computing on the standard build, because of the GIL. A C extension that releases the GIL, or a free-threaded build, would change that.",
+        "In the last row, processes alone work too: each one sits idle through its 80 ms wait, so run more of them than there are cores.",
       ],
     },
     {
@@ -773,59 +773,83 @@ export default {
     {
       id: "interleavings",
       type: "predict",
-      title: "How many orders to reason about",
+      title: "How many orders the steps can take",
       subskills: ["thread-costs"],
       prompt: [
         "Each thread runs its own steps in order, but the scheduler may interleave the threads' steps in any way. Two orders differ if any position holds a step from a different thread.",
-        "Give the number of possible orders for each case, and say what it means for testing.",
+        "Give the number each row asks for, and say how you counted it.",
       ],
       table: {
-        promptLabel: "Case",
+        promptLabel: "Question",
         columns: [
-          { id: "orders", label: "Orders", marking: "exact" },
-          { id: "meaning", label: "What it means", marking: "judged" },
+          { id: "orders", label: "Number", marking: "exact" },
+          { id: "working", label: "How you counted it", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "Two threads, 3 steps each",
+            prompt: "Two threads, 3 steps each. How many orders are possible?",
             cells: {
               orders: "20",
-              meaning: "Choose which 3 of the 6 positions belong to the first thread.",
+              working: "Choose which 3 of the 6 positions belong to the first thread.",
             },
-            calc: { orders: "(6 * 5 * 4) / (3 * 2 * 1)", meaning: ["3", "3 + 3"] },
+            calc: { orders: "(6 * 5 * 4) / (3 * 2 * 1)", working: ["3", "3 + 3"] },
           },
           {
-            prompt: "Two threads, 4 steps each",
-            cells: { orders: "70", meaning: "One more step each more than triples the orders." },
-            calc: { orders: "(8 * 7 * 6 * 5) / (4 * 3 * 2 * 1)" },
+            prompt: "Two threads, 4 steps each. How many orders are possible?",
+            cells: {
+              orders: "70",
+              working: "Choose which 4 of the 8 positions belong to the first thread.",
+            },
+            calc: { orders: "(8 * 7 * 6 * 5) / (4 * 3 * 2 * 1)", working: ["4", "4 + 4"] },
           },
           {
-            prompt: "Three threads, 2 steps each",
+            prompt: "Three threads, 2 steps each. How many orders are possible?",
             cells: {
               orders: "90",
-              meaning:
-                "The same 6 steps as the first row, split three ways, give over four times as many orders.",
+              working:
+                "Choose 2 of the 6 positions for the first thread, 15 ways, then 2 of the 4 left for the second, 6 ways.",
             },
-            calc: { orders: "(6 * 5 * 4 * 3 * 2 * 1) / (2 * 2 * 2)", meaning: "6" },
+            calc: {
+              orders: "(6 * 5 * 4 * 3 * 2 * 1) / (2 * 2 * 2)",
+              working: ["2 + 2 + 2", "(6 * 5) / (2 * 1)", "6 - 2", "(4 * 3) / (2 * 1)"],
+            },
           },
           {
-            prompt: "Three threads, 3 steps each",
+            prompt: "Three threads, 3 steps each. How many orders are possible?",
             cells: {
               orders: "1,680",
-              meaning:
-                "No test run will visit them all, so a bug that needs one rare order can pass every test.",
+              working:
+                "Choose 3 of the 9 positions for the first thread, 84 ways, then 3 of the 6 left for the second, 20 ways.",
             },
-            calc: { orders: "(9 * 8 * 7 * 6 * 5 * 4 * 3 * 2 * 1) / (6 * 6 * 6)" },
+            calc: {
+              orders: "(9 * 8 * 7 * 6 * 5 * 4 * 3 * 2 * 1) / (6 * 6 * 6)",
+              working: [
+                "3 + 3 + 3",
+                "(9 * 8 * 7) / (3 * 2 * 1)",
+                "9 - 3",
+                "(6 * 5 * 4) / (3 * 2 * 1)",
+              ],
+            },
+          },
+          {
+            prompt:
+              "A test runs three threads of 3 steps each, 250 times over. At least how many of the possible orders does it never see?",
+            cells: {
+              orders: "1,430",
+              working:
+                "Each run takes one order, so the test sees 250 of the 1,680 at the very most. A bug that needs one of the others passes every run.",
+            },
+            calc: { orders: "1680 - 250", working: "1680" },
           },
           {
             prompt:
               "Two threads each run `x += 1` as read, add, write on a shared `x` that starts at 0. How many of the orders end with `x` at 1?",
             cells: {
               orders: "18",
-              meaning:
-                "Only the 2 orders where one thread finishes before the other reads give 2. Every other order loses an update.",
+              working:
+                "All 20 orders, less the 2 where one thread finishes before the other reads. Those two give 2, and every other order loses an update.",
             },
-            calc: { orders: "20 - 2", meaning: "2" },
+            calc: { orders: "20 - 2", working: ["20", "2"] },
           },
         ],
       },
@@ -1084,22 +1108,22 @@ export default {
         id: "phone-music",
         subskill: "definitions",
         question:
-          "A phone with a single core keeps playing music while an app update installs. Which describes it?",
+          "A phone with a single core keeps playing music while an app update installs. Which describes the two?",
         options: [
-          { correct: true, text: "Concurrent, not parallel" },
+          { correct: true, text: "Concurrent and not parallel: they take turns on the core" },
           {
             correct: false,
-            text: "Parallel, because two things are happening",
+            text: "Parallel and not concurrent: both run in the same second",
             wrongIdea: "Concurrency and parallelism are the same thing.",
           },
           {
             correct: false,
-            text: "Concurrent and parallel, since the words mean the same",
-            wrongIdea: "Concurrency and parallelism are the same thing.",
+            text: "Concurrent and parallel: each has a thread of its own",
+            wrongIdea: "Two threads mean two things running at the same instant.",
           },
           {
             correct: false,
-            text: "Neither, because one core does one thing for good",
+            text: "Neither of them: a core runs one app until it is done",
             wrongIdea: "A single core cannot switch between tasks.",
           },
         ],
@@ -1107,23 +1131,24 @@ export default {
       {
         id: "needs-cores",
         subskill: "definitions",
-        question: "Which one needs more than one core?",
+        question:
+          "A machine has one core, which runs one thread at a time. What can never happen on it?",
         options: [
           {
             correct: false,
-            text: "Concurrency",
-            wrongIdea: "Concurrency and parallelism are the same thing.",
-          },
-          { correct: true, text: "Parallelism" },
-          {
-            correct: false,
-            text: "Both of them",
-            wrongIdea: "Concurrency and parallelism are the same thing.",
+            text: "Two requests are both half finished at the same moment",
+            wrongIdea: "Two unfinished tasks need two cores.",
           },
           {
             correct: false,
-            text: "Neither, if there are enough threads",
-            wrongIdea: "More threads always means more speed.",
+            text: "A thread starts before an earlier thread has finished",
+            wrongIdea: "On one core, threads run to the end one by one.",
+          },
+          { correct: true, text: "Two threads compute their results at the same instant" },
+          {
+            correct: false,
+            text: "A thread computes while another one waits for a disk",
+            wrongIdea: "A thread that waits keeps hold of the core.",
           },
         ],
       },
@@ -1131,49 +1156,49 @@ export default {
         id: "search-request",
         subskill: "io-or-cpu",
         question:
-          "A search request spends 340 ms waiting for an index server and 6 ms ranking the results. What is it?",
+          "A search request takes 346 ms from start to finish, and uses 6 ms of CPU time. What does that tell you?",
         options: [
           {
             correct: false,
-            text: "CPU-bound, because the CPU ranks the results",
-            wrongIdea: "Any work that touches the CPU is CPU-bound.",
+            text: "It is CPU-bound: the 6 ms of ranking holds up all the rest.",
+            wrongIdea: "Any request that computes something is CPU-bound.",
           },
-          { correct: true, text: "I/O-bound" },
+          { correct: true, text: "It is I/O-bound: one core could serve dozens of these at once." },
           {
             correct: false,
-            text: "CPU-bound, so more cores will make each request faster",
-            wrongIdea: "More threads always means more speed.",
+            text: "It is I/O-bound: a faster core would remove most of the 346 ms.",
+            wrongIdea: "A faster processor shortens every kind of request.",
           },
           {
             correct: false,
-            text: "Neither: it just needs more threads",
-            wrongIdea: "More threads always means more speed.",
+            text: "It is CPU-bound: on eight cores it would take about 43 ms.",
+            wrongIdea: "More cores divide the time of any request.",
           },
         ],
       },
       {
         id: "cpu-bound-sign",
         subskill: "io-or-cpu",
-        question: "Which observation says a job is CPU-bound?",
+        question: "Which observation marks a job as CPU-bound?",
         options: [
           {
             correct: false,
-            text: "It takes several seconds.",
-            wrongIdea: "Slow means CPU-bound.",
+            text: "It reads 40 GB from a disk, which is at its top speed throughout.",
+            wrongIdea: "A job that pushes any hardware to its limit is CPU-bound.",
+          },
+          {
+            correct: false,
+            text: "It takes half as long once the database is in the same building.",
+            wrongIdea: "A job that gets faster was held back by the processor.",
           },
           {
             correct: true,
-            text: "One core stays near 100 percent busy for the whole run, and a faster core makes it faster.",
+            text: "It takes half as long on a machine whose cores are twice as fast.",
           },
           {
             correct: false,
-            text: "Its threads spend most of their time blocked on a socket.",
-            wrongIdea: "Blocked threads are working threads.",
-          },
-          {
-            correct: false,
-            text: "Adding threads made it faster.",
-            wrongIdea: "Python threads run CPU-bound code on several cores at once.",
+            text: "It runs 64 threads, and most of them are blocked at any moment.",
+            wrongIdea: "Many threads mean a lot of computing.",
           },
         ],
       },
@@ -1212,22 +1237,22 @@ export default {
         options: [
           {
             correct: true,
-            text: "While it waits on I/O, and every few milliseconds even when it is computing",
+            text: "While it waits on I/O, and every few milliseconds while it computes",
           },
           {
             correct: false,
-            text: "Never: other threads run only once it finishes",
-            wrongIdea: "The GIL is held until a thread ends.",
+            text: "While it waits on I/O, but not until the end of a loop that computes",
+            wrongIdea: "A thread that computes keeps the GIL until it is done.",
           },
           {
             correct: false,
-            text: "Always: each thread has its own core and its own GIL",
+            text: "At any moment, since each thread has a core and a GIL of its own",
             wrongIdea: "Python threads run CPU-bound code on several cores at once.",
           },
           {
             correct: false,
-            text: "Only inside an `asyncio` event loop",
-            wrongIdea: "Only an event loop can overlap waiting.",
+            text: "At each `await`, which is the one place where a thread can pause",
+            wrongIdea: "Threads take turns only where the code says so, as coroutines do.",
           },
         ],
       },
@@ -1284,25 +1309,25 @@ export default {
         id: "bigger-pool",
         subskill: "thread-costs",
         question:
-          "A service raises its thread pool from 48 to 400 to call a partner API that accepts 48 calls at once. What happens?",
+          "A service sends 5,000 calls to a partner that works on 48 at once and queues the rest. The team raises its own thread pool from 48 to 400. What changes?",
         options: [
           {
             correct: false,
-            text: "Calls finish several times sooner.",
+            text: "The calls finish about eight times sooner, with eight times as many in flight.",
             wrongIdea: "More threads always means more speed.",
           },
           {
             correct: true,
-            text: "Calls finish no sooner, and the extra threads cost memory and switching while they wait.",
+            text: "The calls finish no sooner, and 352 more threads hold memory while they wait.",
           },
           {
             correct: false,
-            text: "Calls finish sooner, because the GIL is shared among more threads.",
-            wrongIdea: "Python threads run CPU-bound code on several cores at once.",
+            text: "The calls finish later, since 400 waiting threads have to share the GIL.",
+            wrongIdea: "A thread holds the GIL while it waits on the network.",
           },
           {
             correct: false,
-            text: "Nothing changes, because idle threads cost nothing.",
+            text: "The calls finish no sooner, and it costs nothing, since a waiting thread is free.",
             wrongIdea: "Threads are free once created.",
           },
         ],
@@ -1310,26 +1335,26 @@ export default {
       {
         id: "thread-cost-list",
         subskill: "thread-costs",
-        question: "Which list names the costs of adding threads?",
+        question: "What does each extra thread add to a process?",
         options: [
           {
             correct: true,
-            text: "A stack's memory each, time spent switching between them, and more orders to reason about",
+            text: "A stack in memory, some switching time, and more orders the steps can take",
           },
           {
             correct: false,
-            text: "None worth counting: more threads always finish the work sooner",
-            wrongIdea: "More threads always means more speed.",
+            text: "A copy of the program's data, and messages to keep the copies in step",
+            wrongIdea: "Threads have separate memory, as processes do.",
           },
           {
             correct: false,
-            text: "Memory only, since switching is free",
-            wrongIdea: "Threads are free once created.",
+            text: "A core that is reserved for it, and a start-up as long as the program's own",
+            wrongIdea: "Each thread owns a core for as long as it lives.",
           },
           {
             correct: false,
-            text: "A separate address space each, which makes sharing slow",
-            wrongIdea: "Confuses threads with processes.",
+            text: "A GIL of its own, and a turn for each GIL in the interpreter's schedule",
+            wrongIdea: "The GIL belongs to a thread and not to the whole process.",
           },
         ],
       },
@@ -1399,7 +1424,7 @@ export default {
           {
             id: "meaning",
             label: "What it means",
-            asks: "What you would do next to make the job faster.",
+            asks: "What you would do next to make the job faster, and why.",
             subskills: ["serial-fraction", "definitions"],
           },
         ],
@@ -1410,45 +1435,47 @@ export default {
         id: "six-workloads",
         form: "workloads",
         prompt:
-          "All six run in Python on the standard CPython build, and any computing is pure Python. For each, say I/O-bound or CPU-bound and choose threads, an event loop or processes: a proxy that streams files from cloud storage to users; compressing 10,000 log files; a bot that polls 300 news feeds every minute; fitting a model with pure-Python loops; a webhook receiver that writes each event to a database; extracting text from 20,000 PDF files.",
+          "All six run in Python on the standard CPython build, and any computing is pure Python unless it says otherwise. For each, say I/O-bound or CPU-bound and choose threads, an event loop or processes: a proxy that streams files from cloud storage to users; compressing 10,000 log files with a C library that releases the GIL while it works; a bot that polls 300 news feeds every minute; fitting a model with pure-Python loops; a webhook receiver that writes each event to a database; extracting text from 20,000 PDF files.",
         judgeLooksFor: [
           "The proxy, the feed bot and the webhook receiver as I/O-bound, with threads or an event loop.",
-          "Compression, model fitting and PDF extraction as CPU-bound, with processes.",
-          "The GIL named as the reason threads do not help the CPU-bound three.",
+          "Model fitting and PDF extraction as CPU-bound, with processes, because the GIL lets one thread at a time run Python code.",
+          "Compression as CPU-bound, with threads or processes: the library releases the GIL, so threads can use every core too.",
         ],
       },
       {
         id: "image-resizing",
         form: "explanation",
         prompt:
-          "An image-resizing job in Python does not get faster with threads. The resize loop is pure Python, on the standard CPython build. Explain why and fix it.",
+          "An image-resizing job in Python does not get faster with threads. The resize loop is pure Python, on the standard CPython build. There are 420 photos, each takes 0.4 s of computing, and the machine has 12 cores. Explain why and fix it.",
         judgeLooksFor: [
           "Resizing as CPU-bound work.",
           "The GIL letting one thread at a time run Python code, so the threads take turns.",
           "A fix that gets round the GIL, such as a process pool of about one process per core, or native code that releases it.",
+          "The arithmetic: 168 s on threads, the same as on one, and about 14 s at best on 12 processes or with native code on 12 cores.",
           "The cost of the fix chosen, such as start-up, memory and copying images between processes.",
         ],
       },
       {
         id: "thousand-threads",
         form: "explanation",
-        prompt: "Explain why 1,000 threads for 1,000 slow HTTP calls is worse than a pool of 50.",
+        prompt:
+          "Explain why 1,000 threads for 1,000 slow HTTP calls is worse than a pool of 50. Each call takes 6 s, and the service at the other end works on 50 calls at once and refuses any more with an error. Say what the extra threads cost the machine, and what happens to their calls.",
         judgeLooksFor: [
           "Memory for 1,000 stacks against 50.",
-          "Switching cost and contention once many threads are runnable.",
-          "That the remote side or the network sets the real limit, so threads past it only wait.",
-          "That a pool of 50 bounds the load sent to the remote service.",
+          "The time spent creating the threads and switching between them.",
+          "The service sets the limit, so the calls past the first 50 are refused and have to be sent again.",
+          "A pool of 50 never goes over the limit, and has every answer after 20 rounds of 6 s, 120 s.",
         ],
       },
       {
         id: "quarter-serial",
         form: "estimate",
         prompt:
-          "Estimate the best possible speedup on 8 cores when a quarter of the work is serial.",
+          "Estimate the best possible speedup on 8 cores when a quarter of the work is serial. The team can then do one of two things: double the cores to 16, or rewrite half of the serial part so that it runs in parallel on the 8 cores. Say which is better, with its speedup.",
         judgeLooksFor: [
           "1 / (0.25 + 0.75 / 8), about 2.9.",
           "The limit of 4 with unlimited cores.",
-          "Shrinking the serial part as the better lever than adding cores.",
+          "Rewriting half of the serial part as the better choice: about 4.3, against about 3.4 on 16 cores.",
         ],
       },
     ],

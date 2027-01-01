@@ -129,9 +129,9 @@ export default {
         title: "Stack or queue",
         statement: "Choose a stack or a queue for a described process.",
         opening:
-          "\"A text editor's undo button, and a call centre's hold line. Which structure for each, and which words told you?\"",
+          '"A delivery van is loaded through its back door, and the driver can only take the parcel nearest that door. A repair shop always mends the bike that has been there longest. Which structure for each, and what decides it?"',
         level4:
-          '"Undo is a stack: it reverses the most recent change first, so the newest item leaves first. The hold line is a queue: callers are answered in arrival order, so the item that has waited longest leaves first. I ask which item the process needs next, the newest or the oldest. If the process needs to look something up by name, or needs the largest item, neither fits and I need a dictionary or something that keeps order by value. Both structures do O(1) work per call when built on a list and a `deque` respectively."',
+          '"The van is a stack: the parcel nearest the door is the one loaded last, so the newest item leaves first. The repair shop is a queue: the bike that has waited longest is mended next, so the oldest item leaves first. I ask which item the process needs next, the newest or the oldest. If the process needs to look something up by name, or needs the largest item, neither fits and I need a dictionary or something that keeps order by value. Both structures do O(1) work per call when built on a list and a `deque` respectively."',
         belowLevel4:
           "The player picks by habit, or cannot point to the words in the description that decided it.",
       },
@@ -142,39 +142,25 @@ export default {
     {
       id: "back-button",
       type: "trace",
-      title: "A Back button on a stack",
+      title: "A Back button",
       subskills: ["operations-and-order", "choose"],
       prompt: [
-        'A viewer remembers the pages you came from on a stack. `"<"` means press Back.',
+        'A viewer remembers the pages you came from in a list. `"<"` means press Back.',
         "Trace the program by hand and answer each question.",
       ],
       tag: "trace:multi-class",
       program: py`
-        class Stack:
-            def __init__(self):
-                self.items = []
-
-            def push(self, x):
-                self.items.append(x)
-
-            def pop(self):
-                return self.items.pop()
-
-            def is_empty(self):
-                return self.items == []
-
-
         class Viewer:
             def __init__(self, start):
                 self.page = start
-                self.back = Stack()
+                self.back = []
 
             def open(self, page):
-                self.back.push(self.page)
+                self.back.append(self.page)
                 self.page = page
 
             def go_back(self):
-                if not self.back.is_empty():
+                if self.back:
                     self.page = self.back.pop()
 
 
@@ -184,34 +170,45 @@ export default {
                 v.go_back()
             else:
                 v.open(step)
-        print(v.page, v.back.items)
+        print(v.page, v.back)
       `,
       checkpoints: [
         {
-          question: "What is in `v.back.items` after each turn of the loop?",
+          question: "What is in `v.back` after the fourth turn of the loop?",
           answer:
-            "`['home']`, `['home', 'news']`, `['home']`, `['home', 'news']`, `['home']`, `[]` and `[]`.",
+            "`['home', 'news']`. Two pages were opened, one Back took `\"news\"` off, and opening the weather page put `\"news\"` back on.",
           check: {
             kind: "value",
-            expr: "list(v.back.items)",
-            expected: "[['home'], ['home', 'news'], ['home'], ['home', 'news'], ['home'], [], []]",
-            at: { line: 30, when: "loop_index(30) >= 1", hit: "all" },
+            expr: "v.back",
+            expected: "['home', 'news']",
+            at: { line: 16, when: "loop_index(16) == 4" },
           },
         },
         {
           question: "Which page is showing just after the first Back?",
-          answer: '`"news"`: the most recent page pushed was `"news"`, so the pop returns it.',
+          format: "A page",
+          answer: '`"news"`: it was the last page put on the list, so `pop` returns it.',
           check: {
             kind: "value",
             expr: "v.page",
             expected: "'news'",
-            at: { line: 32, moment: "after", hit: 1 },
+            at: { line: 18, moment: "after", hit: 1 },
           },
         },
         {
-          question: "How many times does `self.items.pop()` run?",
-          answer: "Three. The fourth Back finds the stack empty and does nothing.",
-          check: { kind: "runs", line: 9, expected: 3 },
+          question: "What is in `v.back` after the sixth turn of the loop?",
+          answer: "`[]`. The fifth turn took off the second page and the sixth took off the first.",
+          check: {
+            kind: "value",
+            expr: "v.back",
+            expected: "[]",
+            at: { line: 16, when: "loop_index(16) == 6" },
+          },
+        },
+        {
+          question: "How many times does line 12 run?",
+          answer: "Three. The fourth Back finds the list empty and does nothing.",
+          check: { kind: "runs", line: 12, expected: 3 },
         },
         {
           question: "What is printed?",
@@ -219,8 +216,7 @@ export default {
           check: { kind: "stdout", expected: "home []\n" },
         },
         {
-          question:
-            "If `Stack` popped from the front with `pop(0)`, which page would the first Back show?",
+          question: "If line 12 used `pop(0)`, which page would the first Back show, and why?",
           answer:
             '`"home"`: the oldest page would come off first, so Back would jump to the start of the history instead of the page before.',
           check: { kind: "judged" },
@@ -242,34 +238,20 @@ export default {
         from collections import deque
 
 
-        class Queue:
-            def __init__(self):
-                self.items = deque()
-
-            def enqueue(self, x):
-                self.items.append(x)
-
-            def dequeue(self):
-                return self.items.popleft()
-
-            def size(self):
-                return len(self.items)
-
-
         class Printer:
             def __init__(self, per_turn):
                 self.per_turn = per_turn
-                self.waiting = Queue()
+                self.waiting = deque()
                 self.finished = []
 
             def add(self, name, pages):
-                self.waiting.enqueue((name, pages))
+                self.waiting.append((name, pages))
 
             def turn(self):
-                name, pages = self.waiting.dequeue()
+                name, pages = self.waiting.popleft()
                 pages = pages - self.per_turn
                 if pages > 0:
-                    self.waiting.enqueue((name, pages))
+                    self.waiting.append((name, pages))
                 else:
                     self.finished.append(name)
 
@@ -279,7 +261,7 @@ export default {
         p.add("ben", 1)
         p.add("cy", 4)
         turns = 0
-        while p.waiting.size() > 0:
+        while len(p.waiting) > 0:
             p.turn()
             turns += 1
         print(p.finished, turns)
@@ -292,9 +274,9 @@ export default {
             "`[('ben', 1), ('cy', 4), ('ana', 1)]`: ana printed 2 pages and rejoined at the back.",
           check: {
             kind: "value",
-            expr: "list(p.waiting.items)",
+            expr: "list(p.waiting)",
             expected: "[('ben', 1), ('cy', 4), ('ana', 1)]",
-            at: { line: 43, hit: 1 },
+            at: { line: 29, hit: 1 },
           },
         },
         {
@@ -303,15 +285,15 @@ export default {
           answer: "`[('ana', 1), ('cy', 2)]`",
           check: {
             kind: "value",
-            expr: "list(p.waiting.items)",
+            expr: "list(p.waiting)",
             expected: "[('ana', 1), ('cy', 2)]",
-            at: { line: 43, hit: 3 },
+            at: { line: 29, hit: 3 },
           },
         },
         {
           question: "How many times does a job rejoin the queue?",
           answer: "Twice: ana after turn 1 and cy after turn 3.",
-          check: { kind: "runs", line: 31, expected: 2 },
+          check: { kind: "runs", line: 17, expected: 2 },
         },
         {
           question: "What is printed?",
@@ -319,9 +301,10 @@ export default {
           check: { kind: "stdout", expected: "['ben', 'ana', 'cy'] 5\n" },
         },
         {
-          question: "cy was ahead of ana after turn 1. Why does ana finish first?",
+          question:
+            "ana was added first. Does ana finish first? Explain how the queue decides that.",
           answer:
-            "cy needs two turns. After cy's first turn it rejoins behind ana, and a queue serves whoever has waited longest.",
+            "No, ben does. ana needs two turns, and after the first one it rejoins at the back, behind ben and cy. The queue always serves the job that has been in it longest, and ben needs only one turn.",
           check: { kind: "judged" },
         },
       ],
@@ -388,9 +371,9 @@ export default {
         },
         {
           question:
-            "A `FrontStack` holds 1,000 items. How many items move when you push one more, and how many with an `EndStack`?",
+            "A stack already holds 1,000 items, and you push one more. In each class, how many of the 1,000 move to a new place in the list?",
           answer:
-            "1,000 move one place right to make room at index 0. With `EndStack` none move: the new item goes after the last one.",
+            "In `FrontStack` all 1,000 move one place right to make room at index 0. In `EndStack` none move: the new item goes after the last one.",
           check: { kind: "judged" },
         },
         {
@@ -444,15 +427,21 @@ export default {
         },
         {
           question:
-            "For a line of n people, how many moves does one `pop_front` make, and how many to serve everyone?",
-          answer:
-            "n - 1 for one call. Serving everyone is (n - 1) + (n - 2) + ... + 0, which is n(n - 1) / 2.",
+            "A list holds n people. How many moves does one call of `pop_front` make? Give it in terms of n.",
+          answer: "n - 1: everyone behind the first moves one place.",
           check: { kind: "judged" },
         },
         {
-          question: "What do you write instead, and how many moves does it make per person?",
+          question:
+            "How many moves does it take to serve all n people this way? Give it in terms of n.",
+          answer: "(n - 1) + (n - 2) + ... + 0, which is n(n - 1) / 2, so O(n²).",
+          check: { kind: "judged" },
+        },
+        {
+          question:
+            "Which type and method would you use for this line of people instead of a list, and how many items does one removal then move?",
           answer:
-            "Store the line in a `collections.deque` and call `popleft()`. No item moves, so each removal is O(1).",
+            "A `collections.deque` and its `popleft()`. No item moves, so each removal is O(1).",
           check: { kind: "judged" },
         },
       ],
@@ -484,7 +473,7 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 8 so that the queue also gives back its newest item first.",
+          question: "Change line 8 so that both removals on that line take the newest item.",
           line: 8,
           replacement: "print(stack.pop(), queue.pop())",
           expected: { kind: "prints", stdout: "15 15\n16 8 4 8\n[4] [16]\n" },
@@ -494,9 +483,9 @@ export default {
     {
       id: "wrong-end",
       type: "predict",
-      title: "A queue that removes from the wrong end",
+      title: "Names at the box office",
       subskills: ["operations-and-order", "deque-queue"],
-      prompt: ["The class is meant to be a queue.", "Give the output without running the code."],
+      prompt: ["Give the output without running the code."],
       program: py`
         class Queue:
             def __init__(self):
@@ -533,7 +522,7 @@ export default {
     {
       id: "both-ends",
       type: "predict",
-      title: "Both ends of a deque, then none",
+      title: "Two ends of a deque",
       subskills: ["deque-queue"],
       prompt: [
         "`d[0]` and `d[-1]` read the two ends of a deque without removing anything.",
@@ -560,7 +549,8 @@ export default {
       ],
       followUps: [
         {
-          question: "Change line 11 so that the program prints `0` instead of failing.",
+          question:
+            "Change line 11 so that the program prints how many items are left in `d` instead of failing.",
           line: 11,
           replacement: "print(len(d))",
           expected: { kind: "prints", stdout: "a c 3\nc a\n['b']\n0\n" },
@@ -568,144 +558,112 @@ export default {
       ],
     },
     {
-      id: "enqueue-dequeue",
+      id: "board-groups",
       type: "implement",
-      title: "enqueue and dequeue on a deque",
+      title: "board(groups, seats)",
       subskills: ["deque-queue"],
       prompt: [
-        "A ferry loads cars in the order they reach the ramp. `Queue` keeps them in a `deque` named `items`, made in `__init__`.",
-        "Write `enqueue(car)`, which adds a car at the back, and `dequeue()`, which removes and returns the car at the front, raising `IndexError` when the queue is empty. Both must be O(1), so the deque must stay a deque.",
+        "Groups of friends wait for a river boat. `groups` is a `deque` of group sizes, with the front of the queue on the left. A group boards together or not at all, and nobody may overtake the group in front of them.",
+        "Write `board(groups, seats)`. It boards groups from the front for as long as the next group fits in the seats that are left, and returns a list of the sizes that boarded, in order. Groups that board leave `groups`; the others stay in it, in the same order.",
       ],
       starter: py`
         from collections import deque
 
 
-        class Queue:
-            def __init__(self):
-                self.items = deque()
-
-            def enqueue(self, car):
-                pass
-
-            def dequeue(self):
-                pass
-
-            def __len__(self):
-                return len(self.items)
+        def board(groups, seats):
+            pass
       `,
       tests: [
         {
-          setup: 'q = Queue()\nfor c in ["van", "bus", "mini"]:\n    q.enqueue(c)',
-          call: "[q.dequeue(), q.dequeue(), len(q)]",
-          expected: "['van', 'bus', 1]",
+          setup: "q = deque([3, 2, 4, 1])",
+          call: "[board(q, 6), list(q)]",
+          expected: "[[3, 2], [4, 1]]",
         },
-        {
-          setup: 'q = Queue()\nq.enqueue("a")\nfirst = q.dequeue()\nq.enqueue("b")\nq.enqueue("c")',
-          call: "[first, q.dequeue(), q.dequeue()]",
-          expected: "['a', 'b', 'c']",
-        },
-        {
-          setup: 'q = Queue()\nq.enqueue("x")\nq.enqueue("y")',
-          call: "type(q.items).__name__",
-          expected: "'deque'",
-        },
-        { setup: "q = Queue()", call: "q.dequeue()", raises: "IndexError" },
+        { setup: "q = deque([5, 1])", call: "[board(q, 4), list(q)]", expected: "[[], [5, 1]]" },
+        { setup: "q = deque([3, 3])", call: "[board(q, 6), list(q)]", expected: "[[3, 3], []]" },
+        { setup: "q = deque([2, 2])", call: "[board(q, 10), list(q)]", expected: "[[2, 2], []]" },
+        { setup: "q = deque()", call: "[board(q, 8), list(q)]", expected: "[[], []]" },
       ],
       reference: py`
         from collections import deque
 
 
-        class Queue:
-            def __init__(self):
-                self.items = deque()
-
-            def enqueue(self, car):
-                self.items.append(car)
-
-            def dequeue(self):
-                return self.items.popleft()
-
-            def __len__(self):
-                return len(self.items)
+        def board(groups, seats):
+            boarded = []
+            while groups and groups[0] <= seats:
+                size = groups.popleft()
+                seats -= size
+                boarded.append(size)
+            return boarded
       `,
       alsoAccepted: [
         py`
           from collections import deque
 
 
-          class Queue:
-              def __init__(self):
-                  self.items = deque()
-
-              def enqueue(self, car):
-                  self.items.appendleft(car)
-
-              def dequeue(self):
-                  return self.items.pop()
-
-              def __len__(self):
-                  return len(self.items)
+          def board(groups, seats):
+              boarded = []
+              while len(groups) > 0:
+                  size = groups.popleft()
+                  if size > seats:
+                      groups.appendleft(size)
+                      break
+                  seats -= size
+                  boarded.append(size)
+              return boarded
         `,
       ],
       wrong: [
         {
-          why: "Removes from the same end it adds to, so the newest car leaves first: a stack, not a queue.",
+          why: "Passes over a group that does not fit and boards a smaller one from behind it, so that group overtakes.",
           code: py`
             from collections import deque
 
 
-            class Queue:
-                def __init__(self):
-                    self.items = deque()
-
-                def enqueue(self, car):
-                    self.items.append(car)
-
-                def dequeue(self):
-                    return self.items.pop()
-
-                def __len__(self):
-                    return len(self.items)
+            def board(groups, seats):
+                boarded = []
+                waiting = []
+                while groups:
+                    size = groups.popleft()
+                    if size <= seats:
+                        seats -= size
+                        boarded.append(size)
+                    else:
+                        waiting.append(size)
+                groups.extend(waiting)
+                return boarded
           `,
         },
         {
-          why: "Turns the deque into a list and uses `pop(0)`, which gives the right order but moves every other car on each removal.",
+          why: "Takes the next group out of the queue before checking that it fits, so the first group left behind is lost.",
           code: py`
             from collections import deque
 
 
-            class Queue:
-                def __init__(self):
-                    self.items = deque()
-
-                def enqueue(self, car):
-                    self.items = list(self.items) + [car]
-
-                def dequeue(self):
-                    return self.items.pop(0)
-
-                def __len__(self):
-                    return len(self.items)
+            def board(groups, seats):
+                boarded = []
+                while groups:
+                    size = groups.popleft()
+                    if size > seats:
+                        break
+                    seats -= size
+                    boarded.append(size)
+                return boarded
           `,
         },
         {
-          why: "Reads the front car but never removes it, so the same car is returned again and again.",
+          why: "Looks at the front without checking that anyone is left, so it raises `IndexError` once every group has boarded.",
           code: py`
             from collections import deque
 
 
-            class Queue:
-                def __init__(self):
-                    self.items = deque()
-
-                def enqueue(self, car):
-                    self.items.append(car)
-
-                def dequeue(self):
-                    return self.items[0]
-
-                def __len__(self):
-                    return len(self.items)
+            def board(groups, seats):
+                boarded = []
+                while groups[0] <= seats:
+                    size = groups.popleft()
+                    seats -= size
+                    boarded.append(size)
+                return boarded
           `,
         },
       ],

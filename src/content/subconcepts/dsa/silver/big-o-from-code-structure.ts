@@ -1,6 +1,65 @@
 // DSA-S4.1 Big-O from Code Structure: the last Silver subconcept.
 import { py, type SubconceptInput } from "../../../schema";
 
+/** The code of the exercise `ten-functions`, in the order its marking points number it. */
+const TEN_FUNCTIONS = py`
+  def f1(nums):
+      total = 0
+      for x in nums:
+          total += x
+      return total
+
+  def f2(nums):
+      count = 0
+      for x in nums:
+          if x in nums:
+              count += 1
+      return count
+
+  def f3(nums):
+      seen = set(nums)
+      count = 0
+      for x in nums:
+          if x in seen:
+              count += 1
+      return count
+
+  def f4(nums):
+      nums.sort()
+      return nums[0]
+
+  def f5(n):
+      i = n
+      while i > 0:
+          i = i // 2
+
+  def f6(n):
+      for i in range(n):
+          j = 1
+          while j < n:
+              j = j * 2
+
+  def f7(nums):
+      out = []
+      for x in nums:
+          out.insert(0, x)
+      return out
+
+  def f8(nums):
+      return nums[len(nums) // 2]
+
+  def f9(n):
+      count = 0
+      for i in range(n):
+          for j in range(10):
+              count += 1
+      return count
+
+  def f10(nums):
+      for i in range(len(nums)):
+          rest = nums[i:]
+`;
+
 export default {
   id: "dsa.efficiency.big-o-from-code-structure",
   code: "DSA-S4.1",
@@ -211,9 +270,9 @@ export default {
         },
         {
           question:
-            "n doubled from 4 to 8. Why did line 5's count go up four times but line 7's only twice?",
+            "When n doubles, how does the count of line 5 grow, and how does the count of line 7 grow? Why?",
           answer:
-            "Line 5 sits in two loops that both grow with n, so doubling n doubles each of them. Line 7 sits in one.",
+            "Line 5's count goes up four times: it sits in two loops that both grow with n, so doubling n doubles each of them. Line 7's count doubles, because it sits in one.",
           check: { kind: "judged" },
         },
       ],
@@ -221,7 +280,7 @@ export default {
     {
       id: "halvings",
       type: "trace",
-      title: "Halving, once and n times",
+      title: "halvings(n) and total_halvings(n)",
       subskills: ["log-n"],
       prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:single-function",
@@ -252,13 +311,13 @@ export default {
           check: { kind: "stdout", expected: "6 9\n13\n" },
         },
         {
-          question: "What is `total` after each turn of the loop in `total_halvings(8)`?",
-          answer: "0, 1, 2, 4, 6, 8, 10 and 13.",
+          question: "What is `total` after the fourth turn of the loop in `total_halvings(8)`?",
+          answer: "`4`: 1, 2, 3 and 4 need 0, 1, 1 and 2 halvings.",
           check: {
             kind: "value",
             expr: "total",
-            expected: "[0, 1, 2, 4, 6, 8, 10, 13]",
-            at: { line: 11, when: "loop_index(11) >= 1", hit: "all" },
+            expected: "4",
+            at: { line: 11, when: "loop_index(11) == 4" },
           },
         },
         {
@@ -272,15 +331,21 @@ export default {
           },
         },
         {
-          question: "What is the Big-O of `halvings(n)`, and of `total_halvings(n)`?",
+          question: "What is the Big-O of `halvings(n)`, and why?",
+          answer: "O(log n): each turn halves `n`, so the loop runs about log₂ n times.",
+          check: { kind: "judged" },
+        },
+        {
+          question: "What is the Big-O of `total_halvings(n)`, and why?",
           answer:
-            "`halvings` is O(log n): it runs about log₂ n times. `total_halvings` calls it once for each of n values, each at most log₂ n turns, so O(n log n).",
+            "O(n log n): it calls `halvings` once for each of n values, and each call takes at most about log₂ n turns.",
           check: { kind: "judged" },
         },
         {
           question:
-            "If line 4 were `n = n - 2`, what would `halvings(1000)` return, and what would its Big-O be?",
-          answer: "500, because the loop now takes off a fixed amount each turn. That is O(n).",
+            "If line 4 were `n = n - 2`, what would the Big-O of `halvings(n)` be, and why?",
+          answer:
+            "O(n): each turn would take off a fixed amount, so the loop would run about n / 2 times.",
           check: { kind: "judged" },
         },
       ],
@@ -388,9 +453,9 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "Rewrite the idea so that visiting every item is O(n).",
+          question: "How would you visit every item for less work, and what is the Big-O then?",
           answer:
-            "Loop with `for x in items` or an index that moves forward, and never build a new list: each step is then O(1).",
+            "Loop with `for x in items` or an index that moves forward, and never build a new list. Each step is then O(1), so the whole loop is O(n).",
           check: { kind: "judged" },
         },
       ],
@@ -398,7 +463,7 @@ export default {
     {
       id: "insert-at-front",
       type: "trace",
-      title: "Which line makes report quadratic",
+      title: "report(visits) on six visits",
       subskills: ["op-costs", "worst-case"],
       prompt: ["Trace the program by hand and answer each question."],
       tag: "trace:single-function",
@@ -427,9 +492,9 @@ export default {
           check: { kind: "runs", line: 7, expected: 4 },
         },
         {
-          question: "Give the cost of lines 5, 7 and 8 for n visits.",
+          question: "Which of lines 5, 7 and 8 can cost more than O(1) in one run, and why?",
           answer:
-            "Line 5 is O(1) on average, because `seen` is a set. Line 7 shifts every name already in `order`, so up to O(n). Line 8 copies 3 names, O(1) whatever n is.",
+            "Line 7: it shifts every name already in `order`, which can be up to n - 1 names.",
           check: { kind: "judged" },
         },
         {
@@ -439,9 +504,10 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "How do you keep the same output in O(n)?",
+          question:
+            "What would you change so that `report` does less work on a long list and returns the same?",
           answer:
-            "`append` each new name, which is O(1), and at the end return the last three in reverse: `order[::-1][:3]` or `order[-1:-4:-1]`.",
+            "`append` each new name, which is O(1), and at the end return the last three in reverse: `order[::-1][:3]` or `order[-1:-4:-1]`. The whole function is then O(n).",
           check: { kind: "judged" },
         },
       ],
@@ -531,9 +597,8 @@ export default {
           check: { kind: "value", expr: "highs", expected: "[4, 5, 9]", at: { line: 8 } },
         },
         {
-          question: "What is the time complexity of each function?",
-          answer:
-            "O(n) for both: one pass with O(1) work per price, plus a slice of n - 1 items in `highs_count`.",
+          question: "What is the time complexity of each function, and why?",
+          answer: "O(n) for both: one pass over the prices, with O(1) work for each.",
           check: { kind: "judged" },
         },
         {
@@ -544,7 +609,7 @@ export default {
         {
           question: "`highs_count` keeps only two numbers. Is its extra space O(1)? Why?",
           answer:
-            "No. `prices[1:]` builds a copy of n - 1 prices before the loop starts, so it is O(n). Looping over `range(1, len(prices))` and reading `prices[i]` makes it O(1).",
+            "No. `prices[1:]` builds a copy of n - 1 prices before the loop starts, so it is O(n).",
           check: { kind: "judged" },
         },
       ],
@@ -1981,29 +2046,20 @@ export default {
       title: "The Big-O of ten functions",
       subskills: ["loop-nest", "log-n", "op-costs"],
       statement: [
-        "Give the time complexity of each piece of code in Big-O, for a list `nums` of length n, and justify each in one sentence.",
-        "1. A loop over `nums` whose body is `total += x`.",
-        "2. A loop over `nums` whose body is `if x in nums: count += 1`.",
-        "3. `seen = set(nums)`, then a loop over `nums` whose body is `if x in seen: count += 1`.",
-        "4. `nums.sort()`, then `return nums[0]`.",
-        "5. `i = n`, then `while i > 0: i = i // 2`.",
-        "6. A loop over `range(n)` whose body sets `j = 1` and then runs `while j < n: j = j * 2`.",
-        "7. A loop over `nums` whose body is `out.insert(0, x)`, with `out` starting empty.",
-        "8. `return nums[len(nums) // 2]`.",
-        "9. A loop over `range(n)` holding a loop over `range(10)` whose body is `count += 1`.",
-        "10. A loop over `range(n)` whose body is `rest = nums[i:]`.",
+        "Give the time complexity of each of these ten functions in Big-O. `nums` is a list of length n. For each, name in one sentence the line or loop that decides the answer.",
+        `\`\`\`python\n${TEN_FUNCTIONS}\`\`\``,
       ],
       judgeLooksFor: [
-        "1 is O(n): one pass with constant work per item.",
-        "2 is O(n²): `in` on a list is O(n), and it runs once per item.",
-        "3 is O(n): building the set is O(n), and each set lookup is O(1) on average.",
-        "4 is O(n log n): the sort dominates, and reading one item is O(1).",
-        "5 is O(log n): `i` is halved each turn.",
-        "6 is O(n log n): a doubling loop of about log₂ n turns inside a loop of n turns.",
-        "7 is O(n²): each insert at the front shifts every item already in `out`.",
-        "8 is O(1): indexing a list does not depend on its length.",
-        "9 is O(n): the inner loop is a fixed 10 turns, a constant factor.",
-        "10 is O(n²): slice `i` copies n - i items, which sums to about n² / 2.",
+        "`f1` is O(n): one pass with constant work per item.",
+        "`f2` is O(n²): `in` on a list is O(n), and it runs once per item.",
+        "`f3` is O(n): building the set is O(n), and each set lookup is O(1) on average.",
+        "`f4` is O(n log n): the sort dominates, and reading one item is O(1).",
+        "`f5` is O(log n): `i` is halved each turn.",
+        "`f6` is O(n log n): a doubling loop of about log₂ n turns inside a loop of n turns.",
+        "`f7` is O(n²): each insert at the front shifts every item already in `out`.",
+        "`f8` is O(1): indexing a list does not depend on its length.",
+        "`f9` is O(n): the inner loop is a fixed 10 turns, a constant factor.",
+        "`f10` is O(n²): slice `i` copies n - i items, which sums to about n² / 2.",
         "Each justification names the line or loop that dominates, not just the answer.",
       ],
     },

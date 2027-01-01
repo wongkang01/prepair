@@ -253,7 +253,7 @@ export default {
             cells: { pointer: "Middle", why: "58 is from 40 up to 80, so it goes to node B." },
           },
           {
-            prompt: "`WHERE badge_no = 58`, at node B",
+            prompt: "The same search, at the node the root sent it to",
             cells: {
               pointer: "Middle",
               why: "58 is from 52 up to 67, so it goes to leaf L5, which holds 58 and the location of its row.",
@@ -264,10 +264,10 @@ export default {
             cells: { pointer: "Left", why: "30 is below 40, so it goes to node A." },
           },
           {
-            prompt: "`WHERE badge_no = 30`, at node A",
+            prompt: "The same search, at the node the root sent it to",
             cells: {
               pointer: "Right",
-              why: "30 is 28 or more, so it goes to L3. L3 holds 28, 33 and 37, so the search ends there without a match and never reads the table.",
+              why: "30 is 28 or more, so it goes to leaf L3.",
             },
           },
           {
@@ -278,14 +278,14 @@ export default {
             },
           },
           {
-            prompt: "`WHERE badge_no = 80`, at node C",
+            prompt: "The same search, at the node the root sent it to",
             cells: {
               pointer: "Left",
               why: "80 is below 91, so it goes to L7, whose first entry is 80.",
             },
           },
           {
-            prompt: "`WHERE badge_no >= 100`, at node C, after the root sent it right",
+            prompt: "`WHERE badge_no >= 100`, at the node the root sent it to",
             cells: {
               pointer: "Middle",
               why: "100 is from 91 up to 105, so the scan starts in L8, which holds 102, then follows the leaf links to the right.",
@@ -302,31 +302,27 @@ export default {
       prompt: [
         "A gym's `members` table has a B-tree index on `badge_no`, where each badge number appears once. Its root holds the keys 40 and 80. The second level has three nodes: A holds 15 and 28, B holds 52 and 67, and C holds 91 and 105. The leaves, left to right, are L1: 3, 9, 12; L2: 15, 21, 26; L3: 28, 33, 37; L4: 40, 44, 49; L5: 52, 58, 63; L6: 67, 71, 76; L7: 80, 84, 88; L8: 91, 97, 102; L9: 105, 110, 118.",
         "Each node with two keys has three pointers: left for keys below the first key, middle for keys from the first key up to the second, right for keys from the second key up. A key equal to a separator goes right of it.",
-        "For each query, count the index nodes read, internal nodes and leaves together, and the rows returned. A range scan reads leaves left to right and stops at the first key past its end. Then say what the search did.",
+        "For each query, count the index nodes read, internal nodes and leaves together, and the rows returned. Then name those nodes in the order they are read. A range scan reads leaves left to right and stops at the first key past its end.",
       ],
       table: {
         promptLabel: "Query",
         columns: [
           { id: "nodes", label: "Index nodes read", marking: "exact" },
           { id: "rows", label: "Rows returned", marking: "exact" },
-          { id: "path", label: "What the search did", marking: "judged" },
+          { id: "path", label: "Those nodes, in order", marking: "judged" },
         ],
         rows: [
           {
-            prompt: "`WHERE badge_no = 58`",
-            cells: {
-              nodes: "3",
-              rows: "1",
-              path: "Root, B, L5, one node per level, then one read of the row.",
-            },
-            calc: { nodes: "1 + 1 + 1", rows: "len([58])" },
+            prompt: "`WHERE badge_no = 71`",
+            cells: { nodes: "3", rows: "1", path: "Root, B, L6." },
+            calc: { nodes: "1 + 1 + 1", rows: "len([71])" },
           },
           {
-            prompt: "`WHERE badge_no = 30`",
+            prompt: "`WHERE badge_no = 95`",
             cells: {
               nodes: "3",
               rows: "0",
-              path: "Root, A, L3. The leaf has no 30, so the table is never read.",
+              path: "Root, C, L8. The leaf has no 95, so the table is never read.",
             },
             calc: { nodes: "1 + 1 + 1", rows: "len([])" },
           },
@@ -335,25 +331,21 @@ export default {
             cells: {
               nodes: "5",
               rows: "6",
-              path: "Root and B down to L4, then along the leaf links through L5 to L6, stopping at 71.",
+              path: "Root, B, L4, L5, L6. The 71 in L6 ends the scan.",
             },
             calc: { nodes: "2 + 3", rows: "len([44, 49, 52, 58, 63, 67])" },
           },
           {
-            prompt: "`WHERE badge_no >= 100`",
-            cells: {
-              nodes: "4",
-              rows: "4",
-              path: "Root and C down to L8, then L9, the last leaf: 102, 105, 110 and 118.",
-            },
-            calc: { nodes: "2 + 2", rows: "len([102, 105, 110, 118])" },
+            prompt: "`WHERE badge_no >= 92`",
+            cells: { nodes: "4", rows: "5", path: "Root, C, L8, L9." },
+            calc: { nodes: "2 + 2", rows: "len([97, 102, 105, 110, 118])" },
           },
           {
             prompt: "`WHERE badge_no < 10`",
             cells: {
               nodes: "3",
               rows: "2",
-              path: "The leftmost pointer at each level leads to L1. 3 and 9 match, and 12 stops the scan.",
+              path: "Root, A, L1. The 12 in L1 ends the scan.",
             },
             calc: { nodes: "2 + 1", rows: "len([3, 9])" },
           },
@@ -362,7 +354,7 @@ export default {
             cells: {
               nodes: "4",
               rows: "5",
-              path: "Down the leftmost pointers to L1, then L2, and stop after five entries. The leaves are already in order, so nothing is sorted.",
+              path: "Root, A, L1, L2. The leaves are already in order, so nothing is sorted.",
             },
             calc: { nodes: "2 + 2", rows: "len([3, 9, 12, 15, 21])" },
           },
@@ -427,7 +419,7 @@ export default {
       subskills: ["b-tree-lookups"],
       prompt: [
         "A weather station's `readings` table has two indexes on `taken_at`: a hash index and a B-tree.",
-        "For each query, say whether each index can serve it, and why.",
+        "For each query, say whether each index can lead straight to the rows it returns, without reading the whole index or the whole table. Then give the reason for your two answers.",
       ],
       table: {
         promptLabel: "Query",
@@ -442,7 +434,7 @@ export default {
             cells: {
               hash: "Yes",
               btree: "Yes",
-              why: "An exact match: the hash finds its bucket, and the B-tree descends to its leaf.",
+              why: "It asks for one exact value, which both can find.",
             },
           },
           {
@@ -450,7 +442,15 @@ export default {
             cells: {
               hash: "No",
               btree: "Yes",
-              why: "A hash scatters neighbouring times across buckets. The B-tree finds the first time and reads along the leaves.",
+              why: "A range needs the times kept in order. A B-tree does that, and a hash scatters them.",
+            },
+          },
+          {
+            prompt: "`WHERE extract(hour FROM taken_at) = 3`",
+            cells: {
+              hash: "No",
+              btree: "No",
+              why: "Both indexes hold the whole time, and the 3 o'clock readings are spread over every day.",
             },
           },
           {
@@ -458,27 +458,31 @@ export default {
             cells: {
               hash: "No",
               btree: "Yes",
-              why: "A hash keeps no order. The B-tree reads the last ten entries of its rightmost leaves.",
+              why: "Only the B-tree keeps an order, so the latest ten are its last ten entries.",
             },
           },
           {
-            prompt: "`WHERE taken_at > '2026-11-30'`",
+            prompt:
+              "`WHERE taken_at IN ('2026-06-01 12:00', '2026-06-08 12:00', '2026-06-15 12:00')`",
             cells: {
-              hash: "No",
+              hash: "Yes",
               btree: "Yes",
-              why: "An open range is still a range: start at the first time past the bound and read to the end.",
+              why: "Three exact values are three separate lookups, which both can do.",
             },
           },
           {
-            prompt: "`SELECT min(taken_at) FROM readings`",
+            prompt: "`WHERE taken_at <> '2026-06-01 12:00'`",
             cells: {
               hash: "No",
-              btree: "Yes",
-              why: "The smallest key is the first entry of the leftmost leaf. A hash would have to look at every bucket.",
+              btree: "No",
+              why: "Nearly every reading matches, so there is no small part of either index to go to.",
             },
           },
         ],
       },
+      markingNotes: [
+        "The rule is reason enough, such as: a hash finds exact values, and a B-tree also gives a range or an order.",
+      ],
     },
     {
       id: "build-the-index",
@@ -487,47 +491,43 @@ export default {
       subskills: ["what-an-index-is", "index-costs"],
       prompt: [
         "A vet's `pets` table has six rows. Each row's location is its page and slot, so 2.3 is page 2, slot 3. The rows are (1.1, id 1, Rex), (1.2, id 2, Bella), (1.3, id 3, Max), (2.1, id 4, Coco), (2.2, id 5, Max), (2.3, id 6, Alfie).",
-        "Someone runs `CREATE INDEX ON pets (name)`. Write the index's entries in order, then answer the last three rows.",
+        "Someone runs `CREATE INDEX ON pets (name)`. Answer each question about the index.",
       ],
       table: {
         promptLabel: "Question",
         columns: [{ id: "answer", label: "Answer", marking: "judged" }],
         rows: [
-          { prompt: "First entry", cells: { answer: "Alfie, 2.3" } },
-          { prompt: "Second entry", cells: { answer: "Bella, 1.2" } },
-          { prompt: "Third entry", cells: { answer: "Coco, 2.1" } },
           {
-            prompt: "Fourth and fifth entries",
+            prompt: "What are all the index's entries, in order? Write what each entry holds.",
             cells: {
-              answer:
-                "Max, 1.3 and Max, 2.2. Both stay, side by side: the index keeps one entry per row, not one per name.",
+              answer: "Alfie 2.3, Bella 1.2, Coco 2.1, Max 1.3, Max 2.2, Rex 1.1.",
             },
           },
-          { prompt: "Sixth entry", cells: { answer: "Rex, 1.1" } },
           {
             prompt:
-              "`SELECT * FROM pets WHERE name = 'Max'`: what does the index give, and what happens next?",
+              "`SELECT * FROM pets WHERE name = 'Max'`: what does the index give, and what must the database still read?",
             cells: {
               answer:
-                "Two locations, 1.3 and 2.2. The database then reads those two rows from the table to get the other columns.",
+                "Two locations, 1.3 and 2.2. It must still read those two rows from the table.",
             },
           },
           {
-            prompt: "A new row (3.1, id 7, Daisy) is inserted. What changes in the index?",
-            cells: {
-              answer:
-                "A new entry, Daisy, 3.1, goes between Coco and the first Max. The table only gained a row at its end, but the index had to find the right place for it.",
-            },
+            prompt:
+              "A new row (3.1, id 7, Daisy) goes in at the end of the table. What is added to the index, and where?",
+            cells: { answer: "The entry Daisy 3.1, between Coco and the first Max." },
           },
           {
             prompt: "`UPDATE pets SET name = 'Zara' WHERE id = 1`. What changes in the index?",
             cells: {
-              answer:
-                "The entry for Rex goes, and an entry for Zara is added at the end. Changing an indexed column moves its entry.",
+              answer: "The entry Rex 1.1 goes, and an entry for Zara is added at the end.",
             },
           },
         ],
       },
+      markingNotes: [
+        "The two entries for Max may come in either order, but both must be there: an index has one entry per row, not one per name.",
+        "Any way of writing an entry is right when it shows the name and the location.",
+      ],
     },
     {
       id: "leftmost-prefix",
@@ -536,7 +536,7 @@ export default {
       subskills: ["composite-order"],
       prompt: [
         "A help desk's `tickets` table has one composite B-tree index on `(team_id, status, opened_at)`, and no other index apart from the primary key.",
-        "For each query, say whether the database can seek on this index, that is, jump to a narrow part of it instead of reading all of it, and which of its columns narrow the search.",
+        "For each query, say whether the database can seek on this index, that is, jump to a narrow part of it instead of reading all of it. Then name the index columns that narrow the part it reads. Where the query has an `ORDER BY`, also say whether the rows found must still be sorted.",
       ],
       table: {
         promptLabel: "Query",
@@ -549,7 +549,7 @@ export default {
             prompt: "`WHERE team_id = 7 AND status = 'open'`",
             cells: {
               seek: "Yes",
-              columns: "`team_id` and `status`, a leading run of two columns.",
+              columns: "`team_id` and `status`, the first two columns of the index.",
             },
           },
           {
@@ -557,7 +557,7 @@ export default {
             cells: {
               seek: "Yes",
               columns:
-                "The same two. The order of conditions in the `WHERE` clause does not matter, only the order of columns in the index.",
+                "`team_id` and `status`. The order of conditions in the `WHERE` clause does not matter, only the order of columns in the index.",
             },
           },
           {
@@ -571,8 +571,7 @@ export default {
             prompt: "`WHERE status = 'open'`",
             cells: {
               seek: "No",
-              columns:
-                "None. Open tickets are spread across every team, so there is no leading run to jump to. Some databases, SQLite among them, can skip-scan, one short seek per team, which pays only when there are few teams.",
+              columns: "None. Open tickets are spread across every team.",
             },
           },
           {
@@ -580,34 +579,39 @@ export default {
             cells: {
               seek: "Yes",
               columns:
-                "Only `team_id`. `status` is skipped, so team 7's entries are sorted by status first and the dates are not in one run. The date is checked on each of team 7's entries.",
+                "Only `team_id`. Team 7's entries are sorted by status first, so the dates are not in one run.",
             },
           },
           {
-            prompt: "`WHERE team_id = 7 AND status = 'open' ORDER BY opened_at DESC LIMIT 20`",
+            prompt:
+              "`WHERE team_id = 7 AND status = 'open' ORDER BY opened_at DESC LIMIT 20` (sort needed or not?)",
             cells: {
               seek: "Yes",
               columns:
-                "All three. The equalities fix the first two columns, so the entries come out in `opened_at` order, and the database reads 20 from the end with no sort.",
+                "`team_id` and `status`. No sort: within one team and status the entries are in `opened_at` order, so the database reads 20 from the end.",
             },
           },
           {
-            prompt: "`WHERE team_id = 7 ORDER BY opened_at LIMIT 20`",
+            prompt: "`WHERE team_id = 7 ORDER BY opened_at LIMIT 20` (sort needed or not?)",
             cells: {
               seek: "Yes",
               columns:
-                "Only `team_id`. With `status` free, team 7's entries are not in date order, so every one of them is read and sorted before 20 are returned.",
+                "Only `team_id`. A sort is needed: team 7's entries are in order of status, not of date.",
             },
           },
           {
             prompt: "`WHERE opened_at >= '2026-03-01'`",
             cells: {
               seek: "No",
-              columns: "None. Dates are sorted only inside each team and status.",
+              columns: "None. Dates are in order only inside each team and status.",
             },
           },
         ],
       },
+      markingNotes: [
+        "Naming the right columns, and saying whether a sort is needed where the row asks, is a complete answer.",
+        "A few databases can skip-scan: one short seek for each team, which pays only when there are few teams. That is a good point to add, but No is the answer for a plain seek.",
+      ],
     },
     {
       id: "column-order",
@@ -616,7 +620,7 @@ export default {
       subskills: ["composite-order"],
       prompt: [
         "A vet clinic's `appointments` table has the columns `id`, `clinic_id`, `vet_id`, `room_id`, `owner_id`, `species` and `starts_at`.",
-        "For each query, or pair of queries, write the one composite index that serves it best, with its columns in order, and say why that order.",
+        "For each row, write the one composite index that best serves the queries in it, with its columns in order, and say why that order. If more than one order is equally good, say so.",
       ],
       answer: {
         promptLabel: "Query",
@@ -629,43 +633,43 @@ export default {
             prompt: "`WHERE clinic_id = ? AND starts_at BETWEEN ? AND ?`",
             cells: {
               index: "`(clinic_id, starts_at)`",
-              why: "Equality first. One clinic's entries then sit together in time order, so the range is one run. With `starts_at` first, the run for those dates holds every clinic's appointments.",
+              why: "The equality column goes first, so that one clinic's entries sit together in time order and the range is one run.",
             },
           },
           {
             prompt: "`WHERE starts_at >= ? AND vet_id = ?`",
             cells: {
               index: "`(vet_id, starts_at)`",
-              why: "The order of conditions in the `WHERE` clause does not matter. The equality column goes before the range column.",
+              why: "The equality column goes before the range column, whatever their order in the `WHERE` clause.",
             },
           },
           {
             prompt: "`WHERE room_id = ? ORDER BY starts_at DESC LIMIT 10`",
             cells: {
               index: "`(room_id, starts_at)`",
-              why: "One room's entries come out already in time order, so the database reads ten from the end and stops, with no sort.",
+              why: "The equality column goes before the sort column, so one room's entries are already in time order.",
             },
           },
           {
             prompt: "`WHERE owner_id = ?`, and also `WHERE owner_id = ? AND species = ?`",
             cells: {
               index: "`(owner_id, species)`",
-              why: "One index serves both, because the first query uses its leading column alone. Two indexes would double the write cost for nothing.",
+              why: "Both queries filter on `owner_id`, so it must lead: the first query can then use the index too.",
             },
           },
           {
-            prompt: "`WHERE species = ? AND vet_id = ?`",
+            prompt: "`WHERE species = ? AND vet_id = ?`, the only query on either column",
             cells: {
-              index: "`(vet_id, species)`, though either order serves this query",
-              why: "Both are equalities, so either order narrows to the same run. Lead with `vet_id` because a vet's own queries can then use it, and a species alone narrows little.",
+              index: "`(vet_id, species)` or `(species, vet_id)`",
+              why: "Both conditions are equalities, so the matching entries sit in one run in either order.",
             },
           },
         ],
       },
       markingNotes: [
-        "A range column placed before an equality column fails the row, unless the player says why the range is the more common filter on its own.",
-        "In the last row `(species, vet_id)` is accepted if the player says what other query it would serve.",
-        "Two single-column indexes in place of one composite are marked down: each narrows only one column, so the database either uses one and filters the rows it finds, or scans both and intersects the results, while one composite index seeks straight to the matching rows.",
+        "The rule is reason enough: equality columns first, then the range or the sort column.",
+        "In the last row either order is right.",
+        "A range column placed before an equality column makes the database read every entry in the range, for every clinic or vet.",
       ],
     },
     {
@@ -675,21 +679,20 @@ export default {
       subskills: ["choose-from-queries", "index-costs", "composite-order"],
       prompt: [
         "A courier's `parcels` table has 40 million rows and a primary key on `id`, and no other index. About 2 million parcels are inserted a day, and each changes status about four times.",
-        "For each query, say which index you add, if any, and which queries it serves.",
+        "For each query, say which index you add, if any. Then say which of the queries here it serves, or why this query is not worth an index, weighing how often it runs against the cost of one more index.",
       ],
       answer: {
         promptLabel: "Query and how often it runs",
         columns: [
-          { id: "index", label: "Index to add", marking: "judged" },
+          { id: "index", label: "Index to add, or none", marking: "judged" },
           { id: "serves", label: "What it serves, or why none", marking: "judged" },
         ],
         rows: [
           {
             prompt: "The tracking page, 3,000 times a minute: `WHERE tracking_code = ?`",
             cells: {
-              index: "A unique index on `tracking_code`.",
-              serves:
-                "This query, with a seek to one entry. Unique also stops two parcels sharing a code.",
+              index: "An index on `tracking_code`, which can be unique.",
+              serves: "This query, with a seek to one entry.",
             },
           },
           {
@@ -698,7 +701,7 @@ export default {
             cells: {
               index: "`(depot_id, status, created_at)`",
               serves:
-                "This query in full, with no sort step. Its `depot_id` prefix also narrows the daily report below.",
+                "This query in full, with no sort, and the daily report in part, because both start from the depot.",
             },
           },
           {
@@ -706,100 +709,99 @@ export default {
             cells: {
               index: "None.",
               serves:
-                "The driver-app index narrows it to one depot, and a once-a-day report can check the dates on those entries. A new index would cost a write on 2 million inserts a day to speed up one query.",
+                "The driver app's index already narrows it to one depot. Another index would cost a write on 2 million inserts a day for one query.",
             },
           },
           {
             prompt:
-              "A status change, about 8 million times a day: `UPDATE parcels SET status = ? WHERE id = ?`",
+              "A status change, about 8 million times a day: `UPDATE parcels SET status = ? WHERE id = ?`. Say too what each change costs the indexes you added.",
             cells: {
               index: "None.",
               serves:
-                "The primary key finds the row. Each change also moves the parcel's entry in the driver-app index, because `status` is one of its columns: a cost to state, not a reason to drop it.",
+                "The primary key finds the row. Each change moves the parcel's entry in the driver app's index, because `status` is one of its columns.",
             },
           },
           {
-            prompt: "A monthly audit: `WHERE weight_grams > 30000`",
+            prompt: "A monthly audit, run overnight: `WHERE weight_grams > 30000`",
             cells: {
               index: "None.",
-              serves:
-                "A once-a-month batch can scan the table. An index would be paid for on every insert all month for one query.",
+              serves: "One scan a month is cheap next to an extra write on every insert all month.",
             },
           },
           {
-            prompt: "The support desk, about 50 times a day: `WHERE recipient_email = ?`",
+            prompt:
+              "The support desk, about 50 times a day, with the customer waiting on the phone: `WHERE recipient_email = ?`",
             cells: {
               index: "An index on `recipient_email`.",
               serves:
-                "Without it, each search scans 40 million rows while a customer waits on the phone. One more entry per insert is small next to that.",
+                "This query. Without it each search scans 40 million rows while the customer waits, which is worth one more write per insert.",
             },
           },
         ],
       },
       markingNotes: [
-        "An index on `status` alone fails its row: a few statuses cover most rows, so it barely narrows anything.",
-        "For the daily report, `(depot_id, created_at)` is accepted if the player states the extra write per insert and says why the report needs it.",
-        "For the support desk, None is accepted only if the player names how the search will be done instead, such as through a separate support tool.",
-        "A player who indexes every column in the queries without weighing how often each runs is below level 4 on choosing indexes.",
+        "An index on `status` alone barely narrows anything, because a few statuses cover most of the rows.",
+        "For the daily report, `(depot_id, created_at)` is right too if you say why the report is worth one more write per insert.",
+        "An index on every column in the list ignores how often each query runs.",
       ],
     },
     {
       id: "cost-of-every-column",
       type: "predict",
-      title: "The bill for indexing everything",
+      title: "Counting index entries",
       subskills: ["index-costs"],
       prompt: [
-        "A holiday-rental `listings` table has 12 columns, holds 50 million rows, and takes 3,000 inserts a second. Assume each index entry takes 40 bytes on disk.",
-        "Give each number, then say what it means for the database.",
+        "A holiday-rental `listings` table has 12 columns, holds 50 million rows, and takes 3,000 inserts a second. The primary key is one of the 12 columns. Each index covers one column, and each index entry takes 40 bytes on disk. A gigabyte (GB) is a billion bytes.",
+        "In this database, an update writes one new entry in each index whose column it changes, and nothing in the others.",
+        "Give each number.",
       ],
       table: {
         promptLabel: "Quantity",
-        columns: [
-          { id: "value", label: "Value", marking: "exact" },
-          { id: "meaning", label: "What it means", marking: "judged" },
-        ],
+        columns: [{ id: "value", label: "Value", marking: "exact" }],
         rows: [
           {
-            prompt: "Index entries written per second, with only the primary key",
-            cells: {
-              value: "3,000",
-              meaning: "One index entry per row written, in one tree.",
-            },
+            prompt: "Index entries written per second, with only the primary key indexed",
+            cells: { value: "3,000" },
             calc: { value: "3_000 * 1" },
           },
           {
+            prompt:
+              "Index entries written per second, with the primary key and the three columns that the frequent queries filter on indexed",
+            cells: { value: "12,000" },
+            calc: { value: "3_000 * (1 + 3)" },
+          },
+          {
             prompt: "Index entries written per second, with every column indexed",
-            cells: {
-              value: "36,000",
-              meaning:
-                "12 times the index writes, each into a different tree and mostly onto a different page, so inserts slow down and the disk does far more work.",
-            },
-            calc: { value: "3_000 * 12", meaning: "36_000 / 3_000" },
+            cells: { value: "36,000" },
+            calc: { value: "3_000 * 12" },
           },
           {
-            prompt: "Disk taken by one single-column index, in GB",
-            cells: {
-              value: "2",
-              meaning: "Small on its own, but it is read through memory like the table.",
-            },
-            calc: { value: "50_000_000 * 40 / 1e9" },
+            prompt:
+              "Index entries written per second, with every column indexed, while 700 existing listings a second also get a new price",
+            cells: { value: "36,700" },
+            calc: { value: "3_000 * 12 + 700 * 1" },
           },
           {
-            prompt: "Disk taken by all twelve indexes, in GB",
-            cells: {
-              value: "24",
-              meaning:
-                "The indexes now compete with the table for memory, so more reads of both go to disk, and backups and replicas grow too.",
-            },
+            prompt: "Disk taken by the indexes on the primary key and the three columns, in GB",
+            cells: { value: "8" },
+            calc: { value: "50_000_000 * 40 * 4 / 1e9" },
+          },
+          {
+            prompt: "Disk taken by the indexes when every column has one, in GB",
+            cells: { value: "24" },
             calc: { value: "50_000_000 * 40 * 12 / 1e9" },
           },
         ],
       },
+      markingNotes: [
+        "Each entry goes into a different tree, and mostly onto a different page, so inserts slow down as indexes are added.",
+        "The indexes also compete with the table for memory, so more reads of both have to go to disk.",
+      ],
     },
     {
       id: "does-it-help",
       type: "predict",
-      title: "An index that is there but does not help",
+      title: "Does the index help?",
       subskills: ["choose-from-queries", "what-an-index-is"],
       prompt: [
         "A `users` table has 4 million rows and B-tree indexes on `email`, `name`, `is_active` and `created_at`. 95 percent of users are active. Accounts have been created steadily over five years, and it is now mid-December 2026.",
@@ -820,7 +822,7 @@ export default {
             prompt: "`WHERE lower(email) = 'kai@example.com'`",
             cells: {
               helps: "No",
-              why: "The index is sorted by `email` as stored, not by `lower(email)`. Fix it with an index on `lower(email)`, or store emails in lower case.",
+              why: "The index is sorted by `email` as stored, not by `lower(email)`.",
             },
           },
           {
@@ -1070,23 +1072,26 @@ export default {
       {
         id: "what-an-entry-holds",
         subskill: "what-an-index-is",
-        question: "What does one entry of a B-tree index on `customers.surname` hold?",
+        question: "What does one leaf entry of a plain B-tree index on `customers.surname` hold?",
         options: [
-          { correct: true, text: "A surname and the location of its row." },
           {
             correct: false,
-            text: "The whole customer row, so the table is no longer needed.",
-            wrongIdea: "An index is a second copy of the table in another order.",
+            text: "A surname and the rest of that customer's columns.",
+            wrongIdea: "An index is a second copy of the whole table in another order.",
           },
           {
             correct: false,
-            text: "A note telling the database to sort the table by surname before each query.",
-            wrongIdea: "An index sorts the table at query time.",
+            text: "A surname and the number of customers who have it.",
+            wrongIdea: "An index keeps one entry per value with a count, not one entry per row.",
+          },
+          {
+            correct: true,
+            text: "A surname and the place where its row is stored.",
           },
           {
             correct: false,
-            text: "A list of every query that has used the surname column.",
-            wrongIdea: "An index is a record of past queries, like a cache.",
+            text: "A hash of a surname and the page that holds it.",
+            wrongIdea: "A B-tree stores hashes, when it keeps the values themselves in order.",
           },
         ],
       },
@@ -1094,26 +1099,27 @@ export default {
         id: "word-in-the-middle",
         subskill: "what-an-index-is",
         question:
-          "A `tickets.notes` column has a B-tree index. A query asks `WHERE notes LIKE '%refund%'`. What happens?",
+          "A `tickets` table has a B-tree index on `subject`, sorted character by character. Which filter can the index narrow to a small part of itself?",
         options: [
           {
             correct: false,
-            text: "The index finds the rows at once, because the query names the indexed column.",
-            wrongIdea: "An index speeds up every query.",
+            text: "`WHERE subject LIKE '%refund%'`",
+            wrongIdea: "An index on a text column finds a word anywhere in the text.",
+          },
+          {
+            correct: false,
+            text: "`WHERE subject <> 'Refund request'`",
+            wrongIdea:
+              "An index narrows any filter that names its column, even when most rows match.",
           },
           {
             correct: true,
-            text: "The index does not help: notes holding refund are spread through the whole sorted order, so the rows are read one by one.",
+            text: "`WHERE subject LIKE 'Refund for%'`",
           },
           {
             correct: false,
-            text: "The index helps a little on every query, so it is still worth keeping for this one.",
-            wrongIdea: "An index speeds up every query.",
-          },
-          {
-            correct: false,
-            text: "The database refuses the query until the index is dropped.",
-            wrongIdea: "An index limits which queries may run.",
+            text: "`WHERE length(subject) < 16`",
+            wrongIdea: "An index on a column also serves values worked out from it.",
           },
         ],
       },
@@ -1121,26 +1127,26 @@ export default {
         id: "range-on-a-hash",
         subskill: "b-tree-lookups",
         question:
-          "Why can a B-tree on `price` answer `WHERE price BETWEEN 120 AND 180`, while a hash index on `price` cannot?",
+          "A `products` table has one index on `price`, and it is a hash index. How does the database answer `WHERE price BETWEEN 120 AND 180`?",
         options: [
           {
+            correct: false,
+            text: "It reads the whole table, because no kind of index can serve a range.",
+            wrongIdea: "Indexes of every kind serve only exact matches.",
+          },
+          {
+            correct: false,
+            text: "It finds 120 in the index, then reads on from there until it passes 180.",
+            wrongIdea: "A hash index keeps neighbouring values side by side.",
+          },
+          {
             correct: true,
-            text: "The B-tree keeps prices in order with linked leaves, so it finds 120 and reads along until it passes 180. A hash scatters neighbouring prices.",
+            text: "It reads the whole table, because this index keeps its entries in no order.",
           },
           {
             correct: false,
-            text: "The hash index can, only more slowly, because any index speeds up a query on its column.",
-            wrongIdea: "An index speeds up every query.",
-          },
-          {
-            correct: false,
-            text: "Neither can: a range always reads the whole table.",
-            wrongIdea: "Indexes serve only exact matches.",
-          },
-          {
-            correct: false,
-            text: "The B-tree looks up each price from 120 to 180 one at a time.",
-            wrongIdea: "A range is answered as many separate lookups.",
+            text: "It finds 120 and 180 in the index, then reads the rows stored between them.",
+            wrongIdea: "The rows of the table are stored in the order of the index.",
           },
         ],
       },
@@ -1148,23 +1154,23 @@ export default {
         id: "levels-for-a-big-table",
         subskill: "b-tree-lookups",
         question:
-          "Each node of a B-tree index holds up to 250 entries and is full. The table has 400 million rows. About how many index levels does one equality lookup read?",
+          "Each node of a B-tree index holds up to 250 entries and is full. The table has 400 million rows. About how many index nodes does one equality lookup read?",
         options: [
           { correct: true, text: "4" },
           {
             correct: false,
-            text: "About 1.6 million, one per page of entries",
+            text: "1,600,000",
             wrongIdea: "A lookup reads the index from end to end, like a scan.",
           },
           {
             correct: false,
-            text: "About 29, as in a binary search over the rows",
-            wrongIdea: "A B-tree node holds one key, like a binary search tree.",
+            text: "29",
+            wrongIdea: "A B-tree node holds one key, so a lookup halves the rows at each step.",
           },
           {
             correct: false,
-            text: "1, because the index is in memory",
-            wrongIdea: "An index lookup costs nothing.",
+            text: "1",
+            wrongIdea: "A B-tree goes straight to the entry, as a hash index does.",
           },
         ],
       },
@@ -1173,47 +1179,25 @@ export default {
         subskill: "index-costs",
         question: "A table has five indexes, counting the primary key. What does one insert write?",
         options: [
-          { correct: true, text: "The row, and one entry in each of the five indexes." },
           {
             correct: false,
-            text: "Only the row; the indexes are rebuilt overnight.",
-            wrongIdea: "An index costs nothing on writes.",
-          },
-          {
-            correct: false,
-            text: "The row and the primary key entry; other indexes are touched only when read.",
-            wrongIdea: "An index costs nothing on writes.",
-          },
-          {
-            correct: false,
-            text: "One entry in the most selective index, which stands for the rest.",
-            wrongIdea: "Indexes share one structure.",
-          },
-        ],
-      },
-      {
-        id: "why-not-every-column",
-        subskill: "index-costs",
-        question: "Which is a real reason not to index every column of a table?",
-        options: [
-          {
-            correct: false,
-            text: "There is none: more indexes make every query faster.",
-            wrongIdea: "An index speeds up every query.",
+            text: "The row, and an entry in each of the five when it is next read.",
+            wrongIdea:
+              "An index costs nothing on writes, because it catches up when a query uses it.",
           },
           {
             correct: true,
-            text: "Each index adds a write to every insert and takes disk space and memory.",
+            text: "The row, and an entry in each of the five as part of the insert.",
           },
           {
             correct: false,
-            text: "Indexes cost something only while they are being built.",
-            wrongIdea: "An index costs nothing on writes.",
+            text: "The row, and one entry in a structure that all five indexes share.",
+            wrongIdea: "The indexes of a table share one structure.",
           },
           {
             correct: false,
-            text: "A table may have only one index.",
-            wrongIdea: "Confuses an index with the one physical order of the table.",
+            text: "The row, and five new entries in a batch job that runs overnight.",
+            wrongIdea: "An index costs nothing on writes, because it is rebuilt later.",
           },
         ],
       },
@@ -1221,26 +1205,28 @@ export default {
         id: "sensor-table",
         subskill: "index-costs",
         question:
-          "A sensor table takes 40,000 inserts a second and is read once a day by a batch job that sums yesterday's readings. Which plan fits best?",
+          "A table takes 40,000 sensor readings a second and keeps two years of them. Its only query is a nightly batch that adds up yesterday's readings for each sensor. Beside the primary key, which indexes do you add?",
         options: [
           {
             correct: false,
-            text: "Index every column, since the reads should be as fast as possible and an index costs nothing on writes.",
-            wrongIdea: "An index costs nothing on writes.",
+            text: "None, since a job that runs once a day can afford to scan the table.",
+            wrongIdea: "A rare query can always afford a scan, even of two years to find one day.",
+          },
+          {
+            correct: false,
+            text: "One on the sensor, since the batch groups its totals by sensor.",
+            wrongIdea:
+              "An index should follow the grouping, when it is the filter that picks the rows.",
           },
           {
             correct: true,
-            text: "The primary key and at most one index on the time column, so each insert pays for little and the batch reads one day's range.",
+            text: "One on the reading's time, since the batch wants a single day.",
           },
           {
             correct: false,
-            text: "Index every column the batch job names, because an index speeds up every query.",
-            wrongIdea: "An index speeds up every query.",
-          },
-          {
-            correct: false,
-            text: "No primary key and no index, since any index slows inserts.",
-            wrongIdea: "Drops the key that keeps rows unique to save a write.",
+            text: "One on each of time, sensor and value, since the batch uses all three.",
+            wrongIdea:
+              "More indexes speed up one job enough to be worth three more entries per insert.",
           },
         ],
       },
@@ -1271,23 +1257,26 @@ export default {
         id: "warehouse-range",
         subskill: "composite-order",
         question:
-          "A frequent query is `WHERE warehouse = ? AND shipped_on BETWEEN ? AND ?`. Which index fits it best?",
+          "Each of 35 warehouses ships 200 parcels a day. A query reads one warehouse's parcels over 90 days: `WHERE warehouse = ? AND shipped_on BETWEEN ? AND ?`. How many index entries does it read with each column order?",
         options: [
-          { correct: true, text: "`(warehouse, shipped_on)`" },
           {
             correct: false,
-            text: "`(shipped_on, warehouse)`, because the column order of a composite index does not matter",
+            text: "About 18,000 with either order, because both indexes hold both columns.",
             wrongIdea: "The column order of a composite index does not matter.",
           },
           {
-            correct: false,
-            text: "Two indexes, one on `warehouse` and one on `shipped_on`, which together do the same job",
-            wrongIdea: "Two single-column indexes equal one composite.",
+            correct: true,
+            text: "About 18,000 with `(warehouse, shipped_on)`, and 630,000 the other way round.",
           },
           {
             correct: false,
-            text: "`(shipped_on)` alone, since a range needs an index of its own",
-            wrongIdea: "Ignores the equality column that narrows the search most.",
+            text: "About 18,000 with `(shipped_on, warehouse)`, and 630,000 the other way round.",
+            wrongIdea: "The range column should lead, because it cuts down the dates first.",
+          },
+          {
+            correct: false,
+            text: "About 630,000 with either order, because a range reads every warehouse.",
+            wrongIdea: "A range stops an index from narrowing by any other column.",
           },
         ],
       },
@@ -1295,27 +1284,26 @@ export default {
         id: "first-name-search",
         subskill: "composite-order",
         question:
-          "A team has an index on `(last_name, first_name)` and now needs to search by `first_name` alone. What do you tell them?",
+          "Searches by `last_name` use an index on `(last_name, first_name)`. A new screen will search by `first_name` alone, just as often. What do you do?",
         options: [
           {
             correct: false,
-            text: "It works already: the index contains `first_name`, and the column order does not matter.",
-            wrongIdea: "The column order of a composite index does not matter.",
+            text: "Nothing: the index already holds every `first_name`, so both can seek.",
+            wrongIdea: "An index serves a search on any column it holds, whatever the order.",
           },
           {
             correct: false,
-            text: "Swap it to `(first_name, last_name)`; nothing else changes.",
-            wrongIdea:
-              "The column order of a composite index does not matter, so the swapped index still serves last-name lookups.",
+            text: "Change it to `(first_name, last_name)`, which then serves both searches.",
+            wrongIdea: "A search by the second column still works when the two are swapped.",
           },
           {
             correct: true,
-            text: "Add an index that leads with `first_name`, because the existing one spreads each first name across every last name.",
+            text: "Add an index that starts with `first_name`, and keep the existing one.",
           },
           {
             correct: false,
-            text: "Put `first_name` first in the WHERE clause.",
-            wrongIdea: "The conditions in the WHERE clause must be in index order.",
+            text: "Rebuild the index, so that its `first_name` values are sorted as well.",
+            wrongIdea: "One index can keep each of its columns in a sorted run of its own.",
           },
         ],
       },
@@ -1323,50 +1311,51 @@ export default {
         id: "posts-index",
         subskill: "choose-from-queries",
         question:
-          "A `posts` table serves the home page with `WHERE author_id = ? ORDER BY created_at DESC LIMIT 20` thousands of times a minute, and an admin page that filters on `word_count` once a week. Which index do you add?",
+          "A `posts` table takes new posts all day. The home page runs `WHERE author_id = ? ORDER BY created_at DESC LIMIT 15` thousands of times a minute. Once a week an admin filters on `word_count`, and does not mind waiting. Which indexes do you add?",
         options: [
-          { correct: true, text: "`(author_id, created_at)`" },
           {
             correct: false,
-            text: "One on `word_count` as well, because every filtered column should be indexed",
-            wrongIdea: "An index speeds up every query, so every filtered column earns one.",
+            text: "`(author_id, created_at)` and `(word_count)`",
+            wrongIdea:
+              "Every column that a query filters on earns an index, however rarely it runs.",
           },
           {
             correct: false,
-            text: "One on every column, so whatever runs next is fast",
-            wrongIdea: "An index speeds up every query.",
+            text: "`(author_id)` and `(created_at)`",
+            wrongIdea: "Two single-column indexes do the same job as one composite index.",
           },
           {
             correct: false,
-            text: "`(created_at)` alone, because the sort is the slow part",
-            wrongIdea: "Looks at the ORDER BY and ignores the WHERE.",
+            text: "`(created_at, author_id)` and no other",
+            wrongIdea: "The sort column should lead, because sorting is the slow part.",
           },
+          { correct: true, text: "`(author_id, created_at)` and no other" },
         ],
       },
       {
         id: "date-function",
         subskill: "choose-from-queries",
         question:
-          "`WHERE date(created_at) = '2026-04-03'` is slow, though `created_at` has a B-tree index. What is the best fix?",
+          "`WHERE date(created_at) = '2026-04-03'` is slow, though the timestamp column `created_at` has a B-tree index. Which change fixes it?",
         options: [
           {
+            correct: false,
+            text: "Filter on `created_at = '2026-04-03'`, with no function around the column.",
+            wrongIdea: "A timestamp equals its date, when it equals only midnight on that day.",
+          },
+          {
             correct: true,
-            text: "Rewrite it as `created_at >= '2026-04-03' AND created_at < '2026-04-04'`, which the index can seek on.",
+            text: "Filter on `created_at >= '2026-04-03' AND created_at < '2026-04-04'`.",
           },
           {
             correct: false,
-            text: "Nothing in the query: an index speeds up every query on its column, so the slowness is elsewhere.",
-            wrongIdea: "An index speeds up every query.",
+            text: "Keep the filter and add `ORDER BY created_at`, so that the index is used.",
+            wrongIdea: "Sorting by an indexed column lets the filter seek on it.",
           },
           {
             correct: false,
-            text: "Add a second, identical index on `created_at`.",
-            wrongIdea: "More copies of an index make it faster.",
-          },
-          {
-            correct: false,
-            text: "Index every column, since an index costs nothing on writes.",
-            wrongIdea: "An index costs nothing on writes.",
+            text: "Keep the filter and index `(created_at, id)`, so that no row is read twice.",
+            wrongIdea: "A wider index on the same column can serve what the first one could not.",
           },
         ],
       },
@@ -1396,7 +1385,7 @@ export default {
           {
             id: "cost",
             label: "Cost",
-            asks: "What your indexes cost on writes and in storage.",
+            asks: "What your indexes cost on writes and in storage, and why this table can afford them.",
             subskills: ["index-costs"],
           },
         ],
@@ -1406,27 +1395,50 @@ export default {
         fields: [
           {
             id: "answer",
-            label: "Answer",
-            asks: "Your answer in one or two sentences.",
-            subskills: ["what-an-index-is", "composite-order", "index-costs"],
-          },
-          {
-            id: "mechanism",
-            label: "Why",
-            asks: "The reason, in terms of how the index is laid out or what a write must do.",
-            subskills: ["b-tree-lookups", "composite-order", "index-costs"],
+            label: "Why it is slow",
+            asks: "Why the index does not help the query on city alone, in terms of how its entries are ordered.",
+            subskills: ["what-an-index-is", "composite-order"],
           },
           {
             id: "example",
-            label: "Example",
-            asks: "A small concrete case: a few index entries, or numbers.",
-            subskills: ["what-an-index-is", "composite-order", "index-costs"],
+            label: "Sample entries",
+            asks: "About six entries in the order the index keeps them, with those for one city marked.",
+            subskills: ["what-an-index-is", "composite-order"],
+          },
+          {
+            id: "mechanism",
+            label: "With the countries listed",
+            asks: "What the database does with the index once the query names the countries, and why that is fast.",
+            subskills: ["b-tree-lookups", "composite-order"],
+          },
+          {
+            id: "instead",
+            label: "What you would do",
+            asks: "Keep the list of countries or add an index, and what your choice costs.",
+            subskills: ["choose-from-queries", "index-costs"],
+          },
+        ],
+      },
+      {
+        id: "reasons",
+        fields: [
+          {
+            id: "first",
+            label: "First reason",
+            asks: "One reason not to, with what it costs or the query it fails to help.",
+            subskills: ["index-costs"],
+          },
+          {
+            id: "second",
+            label: "Second reason",
+            asks: "A different reason, in the same way.",
+            subskills: ["index-costs", "what-an-index-is"],
           },
           {
             id: "instead",
             label: "What to do instead",
-            asks: "The index or change you would make instead, and its cost.",
-            subskills: ["choose-from-queries", "index-costs"],
+            asks: "How you would choose which columns to index.",
+            subskills: ["choose-from-queries"],
           },
         ],
       },
@@ -1436,34 +1448,35 @@ export default {
         id: "orders-table",
         form: "index-plan",
         prompt:
-          "Propose indexes for four queries on an orders table and say which queries each one serves. The queries are: a customer's orders, newest first, shown on every visit to the account page; one order by its order number; a warehouse's unshipped orders, oldest first, polled every few seconds by the packing screens; and the total value of orders placed between two dates, run once a night.",
+          "Propose indexes for four queries on an orders table and say which queries each one serves. The table has a primary key on `id`, no other index, and about 45 new orders a minute. The queries are: a customer's orders, newest first, shown on every visit to the account page; one order by its order number; a warehouse's unshipped orders, oldest first, polled every few seconds by the packing screens; and the total value of orders placed between two dates, run once a night.",
         judgeLooksFor: [
-          "`(customer_id, created_at)`, equality before the sort column, serving the account page with no sort step.",
-          "A unique index on the order number, unless it is already the primary key.",
-          "`(warehouse_id, status, created_at)` or an equivalent that fixes the warehouse and status before the date.",
-          "The nightly report left unindexed, or served by a date index only if the player weighs its write cost.",
-          "The write cost of each index stated, with the reason the table can afford it.",
+          "`(customer_id, created_at)`, which narrows to one customer and gives the sort order.",
+          "An index on the order number, which narrows to one order.",
+          "`(warehouse_id, status, created_at)` or an equivalent that fixes the warehouse and the status before the date, which narrows and gives the sort order.",
+          "The nightly total left without an index because one scan a night is affordable, or given one on the date with its cost weighed.",
+          "The cost: one more entry per index for every new order, more for a change of status, and disk space for each index, which is small at 45 orders a minute.",
         ],
       },
       {
         id: "country-then-city",
         form: "explain",
-        prompt: "Explain why an index on country then city does not help a query on city alone.",
+        prompt:
+          "An `addresses` table has one index, on country then city. Explain why it does not help a query on city alone. Then explain why the query becomes fast when it also names every country the shop sells to, all 7 of them, as in `country IN (...) AND city = ?`, and say what you would do.",
         judgeLooksFor: [
-          "The index is sorted by country first, and by city only within each country.",
-          "One city's entries are spread across every country, so there is no single run to seek to.",
-          "A short example of entries in index order showing the city scattered.",
-          "The fix: an index that leads with city, or a skip scan where the database has one and countries are few.",
-          "The cost of a second index on every write.",
+          "The index is sorted by country first, and by city only within each country, so the entries for a city are not in one run that the database can seek to.",
+          "Sample entries in index order, in which the marked city could sit under any country.",
+          "With the countries named, the database seeks once for each pair of country and city, so 7 short seeks replace a scan.",
+          "A choice with its cost: the list must be kept up to date and gets slower as countries are added, or an index that starts with city costs one more entry on every write.",
         ],
       },
       {
         id: "every-column",
-        form: "explain",
-        prompt: "Give two reasons not to index every column.",
+        form: "reasons",
+        prompt:
+          "A colleague wants an index on every column of a busy bookings table, to be safe. Give two reasons not to index every column, and say how you would choose instead.",
         judgeLooksFor: [
-          "Two correct reasons, such as slower writes, storage and memory, or indexes no query would use.",
-          "Indexes chosen from the real queries instead.",
+          "Two different reasons, each with its cost or the query it fails to help, such as an extra entry to write in every index for each insert, disk and memory taken from the table, or an index on a column with few values that narrows nothing.",
+          "Columns chosen from the queries that run often: what each one filters and sorts on.",
         ],
       },
     ],

@@ -82,6 +82,14 @@ export const DEMOTION_RR = 50;
  * exactly as they did.
  */
 export const WEEK_CLOCK_FROM = Date.UTC(2026, 11, 16);
+/**
+ * From this start time on, passing a track's top placement probe places the player in subtier 3
+ * of that tier, the ceiling of placement. Earlier passes fold to subtier 1, as they did.
+ */
+export const TOP_PLACEMENT_FROM = Date.UTC(2027, 0, 2);
+/** The subtier that passing a track's top probe, started at `startedAt`, places the player in. */
+export const topPlacementSubtier = (startedAt: number): 1 | 3 =>
+  startedAt >= TOP_PLACEMENT_FROM ? 3 : 1;
 /** A game's answers count if given by its deadline; its end may arrive this much later. */
 export const GAME_GRACE_MS = 2 * MINUTE;
 
@@ -691,8 +699,9 @@ function endGame(
       const order = PLACEMENT_TIERS[track];
       const next = order[order.indexOf(open.tier) + 1] ?? null;
       const placed = passed ? (next ?? open.tier) : open.tier;
+      const top = passed && next === null;
       // The result replaces the rank held, whatever it was.
-      after = { tier: placed, subtier: 1, rr: 0 };
+      after = { tier: placed, subtier: top ? topPlacementSubtier(open.startedAt) : 1, rr: 0 };
       games.placementOffer = passed ? next : null;
       games.placementNext = games.placementOffer;
       games.placedTier = placed;

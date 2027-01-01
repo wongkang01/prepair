@@ -106,9 +106,9 @@ export default {
         title: "Prove the rule",
         statement: 'Give an exchange argument or a "stays ahead" argument for the rule.',
         opening:
-          '"Prove that committing at `end` and moving `end` to `far` uses the fewest moves. Then prove that cutting as soon as the scan reaches the part\'s end gives the most parts."',
+          '"From each index you may move to any later index up to a limit given for that index. Your rule looks at every index the moves so far can reach, and makes the next move from the one with the furthest limit. Prove that this uses the fewest moves."',
         level4:
-          '"For moves, stays ahead: by induction, after k moves the greedy `end` is at least as far as any index another plan can stand on after k moves. It holds at 0; if some plan stands at p after k + 1 moves, it came from an index q reached after k moves, q is at most the greedy `end`, so the greedy `far` covers p. So if any plan reaches the last index in k moves, the greedy does too. For parts, exchange: in any valid split the first part must contain every index up to the greedy end, so its first cut is there or later. Moving that cut back to the greedy end keeps the split valid and the count the same, and the same step applies to the rest. A rule with no such argument I test on small cases against brute force before trusting it."',
+          "\"The greedy stays ahead. Claim: after k moves, the furthest index the rule can reach is at least as far as any index another plan can stand on after k moves. It holds for k = 0, where everyone is at the start. Suppose it holds for k, and some plan stands at p after k + 1 moves. It came from an index q it stood on after k moves, so q is within the rule's reach. The rule looked at q when it chose, so its next limit is at least q's limit, which is at least p. So if any plan reaches the last index in k moves, the rule reaches it in k moves too.\"",
         belowLevel4:
           'The player says "it is greedy so it is optimal", or checks a few examples and calls that a proof.',
         followUps: [
@@ -123,7 +123,7 @@ export default {
         title: "Fall back to DP",
         statement: "Fall back to DP when no safe greedy rule is found.",
         opening:
-          '"Same moves, but a move longer than 3 indices now costs 3, and a move of 3 or fewer costs 1. You want the cheapest route to the last index. Do you keep the greedy?"',
+          '"From index i you may move to any later index up to `top[i]`. A move longer than 3 indices costs 3, and a move of 3 or fewer costs 1. You want the cheapest route to the last index. Can you use the greedy rule that finds the fewest moves, and if not, what do you do instead?"',
         level4:
           '"No. The reach rule counts moves, and here a long move costs three short ones, so the fewest moves need not be the cheapest. I look for a counterexample first: with `top = [5, 1, 2, 5, 4, 5]` the greedy takes one long move from 0 to 5 for 3, while 0 to 3 and 3 to 5 cost 1 each. Then DP: `best[i]` is the smallest `best[j]` plus the cost of the move from j to i, over earlier j that reach i, with `best[0] = 0` and unreachable indices left as None so they never win. That is O(n squared), or O(n times k) if a move spans at most k indices. If every move cost the same, the greedy would be safe again, because cost would just count moves."',
         belowLevel4:
@@ -164,7 +164,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "In the first call, give `(end, far, legs)` after each index's turn.",
+          question:
+            "In the first call, give `end`, `far` and `legs` after each index's turn, one triple per index.",
+          format: "(end, far, legs), (end, far, legs), ...",
           answer:
             "`(2, 2, 1)`, `(2, 4, 1)`, `(4, 4, 2)`, `(4, 5, 2)`, `(6, 6, 3)`, `(6, 6, 3)`, `(8, 8, 4)`, `(8, 8, 4)`.",
           check: {
@@ -178,6 +180,7 @@ export default {
         {
           question: "At which indices does the first call commit a leg?",
           answer: "0, 2, 4 and 6.",
+          format: "Indices, separated by commas",
           check: {
             kind: "value",
             expr: "i",
@@ -186,7 +189,7 @@ export default {
           },
         },
         {
-          question: "At which index does the second call give up?",
+          question: "What is `i` when the second call returns?",
           answer: "3: the scan arrives at `end` 3 and `far` is still 3.",
           check: { kind: "value", expr: "i", expected: "3", at: { line: 10 } },
         },
@@ -197,14 +200,14 @@ export default {
         },
         {
           question:
-            "At index 3 of the first call `far` grows to 5, but no leg is committed until index 4. Why wait?",
+            "When `far` grows before `i` has reached `end`, no leg is committed yet. Why does the function wait?",
           answer:
-            "Index 3 is still inside the range the committed legs cover, and index 4 might reach further still. Committing at `end` means the next leg starts from the best of every post it could start from.",
+            "A later post in the same range might reach further still. Committing at `end` means the next leg starts from the best of every post it could start from.",
           check: { kind: "judged" },
         },
         {
           question: "How many times does line 7 run in the first call?",
-          answer: "8, once per post but the last. The scan is O(n) time and O(1) extra space.",
+          answer: "8, once per post but the last.",
           check: { kind: "runs", line: 7, when: "reach[0] == 2", expected: 8 },
         },
       ],
@@ -291,8 +294,9 @@ export default {
       `,
       checkpoints: [
         {
-          question: "In the first call, give `start` after each index's turn.",
+          question: "In the first call, give `start` after each of the eight indices' turns.",
           answer: "0, 2, 2, 2, 5, 5, 5, 5.",
+          format: "Eight values, separated by commas",
           check: {
             kind: "value",
             expr: "start",
@@ -322,14 +326,14 @@ export default {
         },
         {
           question:
-            "The first reset happens at index 1, and start 1 is never tried. Why can start 1 not be safe?",
+            "In the first call, pad 3 gains charge and is still never tried as a start. Why can it not be safe?",
           answer:
-            "From start 0 the charge going into pad 1 was 3, and pad 1 still took it below zero. Starting at pad 1 brings 0 into pad 1 instead of 3, so it drops below zero there too.",
+            "From pad 2 the robot brings 2 into pad 3, and pad 4 still takes it from 3 to below zero. Starting at pad 3 it brings nothing, so it reaches pad 4 with 1 instead of 3 and drops below zero there too.",
           check: { kind: "judged" },
         },
         {
           question:
-            "The second reset, at index 4, skips starts 3 and 4. Say in general why every start between the candidate and the failing index can be skipped.",
+            "At each reset the scan skips every start between the candidate and the failing index. Say in general why none of them can be safe.",
           answer:
             "From the candidate, the total before each later pad was never negative, or a reset would have happened sooner. A start in between drops that non-negative part, so it reaches the failing pad with no more charge than the candidate had, and fails there or earlier.",
           check: { kind: "judged" },
@@ -415,10 +419,9 @@ export default {
           check: { kind: "stdout", expected: "[2, 7, 8]\n" },
         },
         {
-          question:
-            "Index 5 is where `rom` appears for the last time, yet no cut is made after it. What is `end` when `i` is 5?",
+          question: "What is `end` when line 9 tests index 5?",
           answer:
-            "`lis` came in at index 4 and appears again at index 7, so `end` is already 7. A cut at 5 would split the `lis` parcels.",
+            "7: `lis` came in at index 4 and appears again at index 7. Index 5 is the last `rom`, but a cut there would split the `lis` parcels.",
           check: { kind: "value", expr: "end", expected: "7", at: { line: 9, when: "i == 5" } },
         },
         {
@@ -429,9 +432,9 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "What does the whole function cost for n parcels and k distinct codes?",
-          answer:
-            "Two passes, so O(n) time, and O(k) space for `last`. Searching ahead for each code's last parcel instead would be O(n squared).",
+          question:
+            "What are the time and the extra space for n parcels with k different codes, leaving out the list returned?",
+          answer: "Two passes, so O(n) time, and O(k) space for `last`.",
           check: { kind: "judged" },
         },
       ],
@@ -439,36 +442,40 @@ export default {
     {
       id: "overwrite-end",
       type: "predict",
-      title: "batch_ends with the end overwritten",
+      title: "Cutting a string of beads",
       subskills: ["last-positions"],
-      prompt: ["Give the output without running the code."],
+      prompt: [
+        "Each letter is a bead, and the letter is its colour. The string is to be cut into as many pieces as possible so that no colour is found in two pieces. `cut_beads` is meant to return the pieces in order.",
+        "Give the output without running the code.",
+      ],
       program: py`
-        def batch_ends(codes):
+        def cut_beads(beads):
             last = {}
-            for i, code in enumerate(codes):
-                last[code] = i
-            ends = []
-            end = 0
-            for i, code in enumerate(codes):
-                end = last[code]
-                if i == end:
-                    ends.append(i)
-            return ends
+            for i, colour in enumerate(beads):
+                last[colour] = i
+            pieces = []
+            piece = ""
+            for i, colour in enumerate(beads):
+                piece += colour
+                if last[colour] == i:
+                    pieces.append(piece)
+                    piece = ""
+            return pieces
 
 
-        print(batch_ends("tuvutw"))
+        print(cut_beads("rgbgrbw"))
       `,
-      expected: { kind: "prints", stdout: "[2, 3, 4, 5]\n" },
+      expected: { kind: "prints", stdout: "['rgbg', 'r', 'b', 'w']\n" },
       explanation: [
-        "Line 8 sets `end` to the last index of the current letter only, so it forgets that `t`, met first, runs to index 4.",
-        "At index 2, `v` ends where it starts, and the function cuts there although `t` and `u` are still open. The right answer is two batches, ending at 4 and 5.",
+        "Line 9 asks only whether the current colour has finished. At index 3 that is true of `g`, so the function cuts, although `r` and `b` are already in the piece and both come again.",
+        "A piece can end only where every colour in it has finished. `b` runs to index 5, so the right pieces are `rgbgrb` and `w`.",
       ],
       followUps: [
         {
-          question: "Change line 8 so that the function returns the right batches.",
-          line: 8,
-          replacement: "end = max(end, last[code])",
-          expected: { kind: "prints", stdout: "[4, 5]\n" },
+          question: "Change line 9 so that `cut_beads` returns the right pieces for any string.",
+          line: 9,
+          replacement: "if all(last[c] <= i for c in piece):",
+          expected: { kind: "prints", stdout: "['rgbgrb', 'w']\n" },
         },
       ],
     },
@@ -658,9 +665,10 @@ export default {
           check: { kind: "judged" },
         },
         {
-          question: "Why is `every_plan` a check and not a solution?",
+          question:
+            "Why would you use `every_plan` to test the greedy, but not to solve the problem itself?",
           answer:
-            "Its set can hold up to n posts each leg and each post spreads to up to n more, so it can cost O(n squared) per leg, where the greedy is one O(n) pass.",
+            "It follows every plan, so it cannot miss a better one, but it is slow: its set can hold up to n posts each leg and each spreads to up to n more, O(n squared) per leg, where the greedy is one O(n) pass.",
           check: { kind: "judged" },
         },
       ],
@@ -724,16 +732,15 @@ export default {
         },
         {
           question:
-            "For n posts, at most how many times does line 7 run, and how does that Big-O cost compare with a single linear scan?",
-          answer:
-            "n(n - 1) / 2, so O(n squared) time and O(n) space, against one O(n) pass. If a leg can cover at most k posts, j only needs the k posts before i, which gives O(n k).",
+            "For n posts, how many times does line 7 run, and how does that compare with a single scan in Big-O terms?",
+          answer: "n(n - 1) / 2 times, so O(n squared) time, against O(n) for a single scan.",
           check: { kind: "judged" },
         },
         {
           question:
-            "The route through posts 1 and 4 uses the fewest legs. What does it cost, and what does that tell you about the greedy rule?",
+            "A greedy rule always rides to the post in range that reaches furthest, the later one on a tie. It goes through posts 1 and 4. What does that route cost, and why can the rule not be trusted once posts charge tolls?",
           answer:
-            "9 + 8 + 1 = 18, against 4. The reach rule sees only how far a post reaches, not its toll, so it walks straight into the dear posts. With no safe greedy rule, try every earlier post: DP.",
+            "9 + 8 + 1 = 18, far more than the cheapest route. The rule looks only at how far a post reaches and never at its toll, so it can walk straight into the dear posts.",
           check: { kind: "judged" },
         },
       ],
