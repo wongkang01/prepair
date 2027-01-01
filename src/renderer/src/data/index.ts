@@ -4,9 +4,10 @@
 // (syncStatusChanged) and hooks subscribe to the slice they read, so partner activity or a sync
 // status flip does not re-render an open drill or subconcept view. The player's name and
 // character come from main too: the account's when signed in, this computer's when signed out.
-// Until the player is paired there is no partner (null), never a sample one. Lessons read, recall
-// matches passed and the rest of ./sample.ts are sample data. A subconcept's rows come from main
-// (getSubconceptPage), drills, exercises and questions from the drill engine (getDrills), and
+// Until the player is paired there is no partner (null), never a sample one. Which subconcepts the
+// player has worked on and mastered comes with the ladder, lessons read are kept on this computer,
+// and ./progress.ts works out from both what is done and what is next. A subconcept's rows come
+// from main (getSubconceptPage), drills, exercises and questions from the drill engine (getDrills), and
 // their completion from the synced ladder log (getDrillCompletion, completionsChanged). Content
 // files never reach the renderer. Ranked play (placement, promotion and defence games, due
 // reimplementations and reviews, weekly drops) comes from main's ranked status (getRanked,
@@ -33,8 +34,10 @@ import { playerStanding, START_RANK } from "../../../shared/ladder";
 import type {
   ActivityItem,
   LadderView,
+  NextStep,
   PairView,
   PlayerIdentity,
+  PlayerStanding,
   RecallOutcome,
   ShellView,
   SubconceptPlace,
@@ -43,16 +46,16 @@ import type {
   Track,
 } from "../../../shared/view-models";
 import { legacyIdentity } from "../profile";
-import * as sample from "./sample";
+import * as progress from "./progress";
 
-/** The content release the curriculum comes from. */
-export { contentVersion } from "./sample";
+export { contentVersion, nextItem } from "./progress";
 
 /** A subconcept's drill views, or why they could not load. */
 export type DrillsLoad = { drills: SubconceptDrills } | { error: string };
 
-interface Store extends sample.Pages {
-  sample: sample.SampleState;
+interface Store extends Pick<progress.Loaded, "pages" | "completions"> {
+  /** Lessons read and notes nudges, which are not in the attempt log. */
+  local: progress.LocalProgress;
   drills: Readonly<Record<string, DrillsLoad>>;
   /** Null until main first answers. */
   ladder: LadderData | null;
@@ -71,7 +74,7 @@ interface Store extends sample.Pages {
 }
 
 let store: Store = {
-  sample: sample.initialState,
+  local: progress.savedProgress(),
   pages: {},
   completions: {},
   drills: {},
@@ -147,7 +150,12 @@ async function refreshLoadedCompletions(subconceptIds: readonly string[] | null)
 }
 
 // Initial snapshot asked for once, then ladder data, sync status and completions update separately.
-window.prepair.on("ladderChanged", (ladder) => set({ ...store, ladder }));
+window.prepair.on("ladderChanged", (ladder) => {
+  // Unchanged work keeps its reference, so partner activity does not re-render what reads it.
+  const work = store.ladder?.work;
+  const same = work !== undefined && JSON.stringify(work) === JSON.stringify(ladder.work);
+  set({ ...store, ladder: same ? { ...ladder, work } : ladder });
+});
 window.prepair.on("syncStatusChanged", (sync) => set({ ...store, sync }));
 window.prepair.on("notesSyncStatusChanged", (notesSync) => set({ ...store, notesSync }));
 window.prepair.on("partnerLatestChanged", (partnerLatest) => set({ ...store, partnerLatest }));
@@ -215,17 +223,19 @@ function ensureCompletions(ids: readonly string[]): void {
   if (missing.length === 0) return;
   const versions = new Map(missing.map((id) => [id, nextCompletionVersion(id)]));
   for (const id of missing) loading.add(`completion:${id}`);
+  // A subconcept main gives no answer for counts as no attempts, so what waits on it still shows.
+  const none = Object.fromEntries(
+    missing.map((id) => [id, { subconceptId: id, total: 0, completed: 0, items: [] }]),
+  );
   void window.prepair
     .getDrillCompletions(missing)
     .catch((e: unknown) => {
       console.error(`The attempt log did not load: ${message(e)}`);
-      return Object.fromEntries(
-        missing.map((id) => [id, { subconceptId: id, total: 0, completed: 0, items: [] }]),
-      );
+      return {};
     })
     .then((loaded) => {
       for (const id of missing) loading.delete(`completion:${id}`);
-      applyCompletions(loaded, versions);
+      applyCompletions({ ...none, ...loaded }, versions);
     });
 }
 
@@ -459,42 +469,44 @@ export function useShell(): ShellView {
 export function useToday(): TodayView {
   const { me, partner, partnerActivity } = usePlayers();
   const due = useSelect((s) => s.ranked?.due ?? NO_DUE);
-  const sampleState = useSelect((s) => s.sample);
-  const hashPage = useSelect((s) => s.pages[sample.HASH_TRACKING_ID]);
-  const hashCompletion = useSelect((s) => s.completions[sample.HASH_TRACKING_ID]);
-  useEnsure([sample.HASH_TRACKING_ID]);
-  const next = useMemo(
-    () =>
-      sample.nextStep(sampleState, {
-        pages: hashPage !== undefined ? { [sample.HASH_TRACKING_ID]: hashPage } : {},
-        completions: hashCompletion ? { [sample.HASH_TRACKING_ID]: hashCompletion } : {},
-      }),
-    [sampleState, hashPage, hashCompletion],
+  return { me, partner, due, next: useNext(me), partnerActivity };
+}
+
+/** The player's next step, null when nothing is left at their rank, undefined while it loads. */
+function useNext(me: PlayerStanding): NextStep | null | undefined {
+  const work = useSelect((s) => s.ladder?.work);
+  const pages = useSelect((s) => s.pages);
+  const completions = useSelect((s) => s.completions);
+  const choice = useMemo(
+    () => (work ? progress.chooseNext(me, { pages, completions, work }) : { load: [] }),
+    [me, pages, completions, work],
   );
-  return {
-    me,
-    partner,
-    due,
-    next,
-    partnerActivity,
-  };
+  useEnsureCompletions("load" in choice ? choice.load : []);
+  const id = "id" in choice ? choice.id : undefined;
+  const view = useSubconcept(id ?? "");
+  return useMemo(() => {
+    if (id === null) return null;
+    return view ? progress.nextStep(view) : view;
+  }, [id, view]);
 }
 
 const NO_DUE: RankedStatus["due"] = [];
 
 export function useLadder(track: Track): LadderView {
   const { me, partner } = usePlayers();
-  const sampleState = useSelect((s) => s.sample);
-  const pages = useSelect((s) => s.pages);
+  const local = useSelect((s) => s.local);
+  const work = useSelect((s) => s.ladder?.work ?? NO_WORK);
   const completions = useSelect((s) => s.completions);
   const placedTier = useSelect((s) => s.ranked?.tracks[track].placedTier ?? START_RANK[track].tier);
   // Only non-mastered in-progress subconcepts need completion data to determine their current step.
-  useEnsureCompletions(sample.inProgressIds(sampleState));
+  useEnsureCompletions(progress.underWay(work));
   return useMemo(
-    () => sample.ladder(sampleState, { pages, completions }, me, partner, track, placedTier),
-    [sampleState, pages, completions, me, partner, track, placedTier],
+    () => progress.ladder(local, { completions, work }, me, partner, track, placedTier),
+    [local, completions, work, me, partner, track, placedTier],
   );
 }
+
+const NO_WORK: LadderData["work"] = {};
 
 /** Where a subconcept sits in the curriculum, or null for an id the curriculum does not list. */
 export function subconceptPlace(id: string): SubconceptPlace | null {
@@ -516,16 +528,17 @@ export function subconceptPlace(id: string): SubconceptPlace | null {
 export function useSubconcept(id: string): SubconceptView | null | undefined {
   const page = useSelect((s) => s.pages[id]);
   const completion = useSelect((s) => s.completions[id]);
-  const sampleState = useSelect((s) => s.sample);
+  const work = useSelect((s) => s.ladder?.work[id]);
+  const local = useSelect((s) => s.local);
   useEnsure([id]);
   return useMemo(() => {
     if (page === null) return null;
     if (!page || !completion) return undefined;
-    return sample.subconceptView(sampleState, page, {
-      pages: { [id]: page },
+    return progress.subconceptView(local, page, {
       completions: { [id]: completion },
+      work: work ? { [id]: work } : {},
     });
-  }, [id, page, completion, sampleState]);
+  }, [id, page, completion, work, local]);
 }
 
 /** A subconcept's drills, exercises and questions as the drill engine serves them. */
@@ -555,10 +568,10 @@ export function useDrills(id: string): DrillsLoad | undefined {
 export async function submitDrillAttempt(request: AttemptRequest): Promise<AttemptResult> {
   const id = request.subconceptId;
   // Snapshot before the submit so a completionsChanged push from main cannot mask the transition.
-  const before = sample.finishedSections(store.sample, id, store);
+  const before = progress.finishedSections(store.local, id, loaded());
   const result = await window.prepair.submitDrillAttempt(request);
   await refreshCompletion(id);
-  set({ ...store, sample: sample.nudgeFinished(store.sample, id, before, store) });
+  setLocal(progress.nudgeFinished(store.local, id, before, loaded()));
   return result;
 }
 
@@ -591,27 +604,33 @@ export function usePair(): PairView {
   };
 }
 
-function setSample(next: sample.SampleState): void {
-  if (next !== store.sample) set({ ...store, sample: next });
+function setLocal(next: progress.LocalProgress): void {
+  if (next !== store.local) set({ ...store, local: next });
+}
+
+/** What the store has loaded, as ./progress.ts reads it. */
+function loaded(): progress.Loaded {
+  const { pages, completions, ladder } = store;
+  return { pages, completions, work: ladder?.work ?? NO_WORK };
 }
 
 /**
  * What a graded recall match did to the player's rank; main recorded it in the ladder log when the
- * judge graded it. A pass opens the subconcept's next section. The match started from the
- * subconcept's page, so the page has loaded.
+ * judge graded it, and the mastery it earns arrives with ladderChanged. A pass asks the player to
+ * update their notes. The match started from the subconcept's page, so the page has loaded.
  */
 export async function recallOutcome(subconceptId: string): Promise<RecallOutcome> {
   const result = await window.prepair.getRecallResult(subconceptId);
-  if (result.passed) setSample(sample.passRecall(store.sample, subconceptId));
+  if (result.passed) setLocal(progress.nudge(store.local, subconceptId, "recall"));
   return { ...result, easyUnlocked: store.pages[subconceptId]?.easyProblems ?? 0 };
 }
 
 /** Marks a Learn row of a subconcept read. */
 export function markRead(subconceptId: string, key: string): void {
-  setSample(sample.markRead(store.sample, subconceptId, key, store));
+  setLocal(progress.markRead(store.local, subconceptId, key, loaded()));
 }
 
 /** Puts away a subconcept's notes nudge. */
 export function dismissNotesNudge(subconceptId: string): void {
-  setSample(sample.dismissNudge(store.sample, subconceptId));
+  setLocal(progress.dismissNudge(store.local, subconceptId));
 }

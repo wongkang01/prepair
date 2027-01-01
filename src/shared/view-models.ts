@@ -1,7 +1,6 @@
 // What each renderer screen needs, independent of where the data comes from.
 // The renderer fills these (src/renderer/src/data) from page content main serves, the drill
-// engine's attempt log, the ladder snapshot main derives and syncs (src/main/ladder.ts), and
-// sample data for what is not built yet.
+// engine's attempt log, and the ladder snapshot main derives and syncs (src/main/ladder.ts).
 // Pure types: no runtime imports.
 import type { LoopStepName } from "../ai-host/types";
 import type { Tier, Track } from "../content/schema";
@@ -116,12 +115,17 @@ export type DueItem =
   | { id: string; kind: "reimplement"; problem: string; rrUpTo: number }
   | { id: string; kind: "review"; fromTier: Tier; rrOnFail: number };
 
-/** The next step of the subconcept in progress. */
+/** The next thing to do in the subconcept Today points to. */
 export interface NextStep {
   subconceptId: string;
+  /** The row it opens. */
+  itemKey: string;
   subconcept: string;
   pattern: string;
   step: LoopStep;
+  /** What the step is called: "Subproblem drills", "Exercises". */
+  task: string;
+  /** What finishing the step pays; 0 for reading. */
   rrUpTo: number;
 }
 
@@ -137,7 +141,8 @@ export interface TodayView {
   /** Null until the player is paired. */
   partner: PlayerStanding | null;
   due: DueItem[];
-  next: NextStep | null;
+  /** Null when nothing is left to do, undefined while it loads. */
+  next: NextStep | null | undefined;
   /** The partner's recent activity, newest first. */
   partnerActivity: ActivityItem[];
 }

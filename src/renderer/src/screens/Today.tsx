@@ -14,7 +14,7 @@ import { Emblem, RrSegments } from "../components/Rank";
 import { TrackAction, useTrackOffer } from "../components/TrackAction";
 import { dismissDrops, useRanked, useToday } from "../data";
 import { openDue } from "../due";
-import { activityRr, activityText, ago, shortDate, stepLabel, stepNumber } from "../format";
+import { activityRr, activityText, ago, shortDate, stepNumber } from "../format";
 import { nextGoal, rankLabel, tierLabel, trackLabel } from "../rank";
 import { useAppShell } from "../shell";
 
@@ -126,7 +126,7 @@ function dueRr(item: DueItem): string {
 }
 
 function nextTitle(next: NextStep): string {
-  return `${next.subconcept}: ${stepLabel(next.step).toLowerCase()}`;
+  return `${next.subconcept}: ${next.task.toLowerCase()}`;
 }
 
 function nextDetail(next: NextStep): string {
@@ -173,7 +173,9 @@ export function Today() {
   const { go } = useAppShell();
   const { me, partner, due, next, partnerActivity } = useToday();
   const [featured, ...rest] = due;
-  const openNext = next ? () => go({ screen: "subconcept", id: next.subconceptId }) : undefined;
+  const openNext = next
+    ? () => go({ screen: "subconcept", id: next.subconceptId, item: next.itemKey })
+    : undefined;
 
   return (
     <section className="screen">
@@ -224,11 +226,11 @@ export function Today() {
                 <button type="button" className="btn primary big" onClick={openNext}>
                   Start
                 </button>
-                <span className="num muted">up to +{next.rrUpTo} RR</span>
+                {next.rrUpTo > 0 && <span className="num muted">up to +{next.rrUpTo} RR</span>}
               </div>
             </>
           ) : (
-            <span className="muted">Nothing due.</span>
+            next === null && <span className="muted">Nothing due.</span>
           )}
           {(rest.length > 0 || (featured && next)) && (
             <ul className="list">
@@ -253,7 +255,7 @@ export function Today() {
                       <b>{nextTitle(next)}</b>
                       <div className="sub">{nextDetail(next)}</div>
                     </div>
-                    <span className="num muted">up to +{next.rrUpTo}</span>
+                    <span className="num muted">{next.rrUpTo > 0 && `up to +${next.rrUpTo}`}</span>
                     <Icon name="right" className="ic muted" />
                   </button>
                 </li>

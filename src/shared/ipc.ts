@@ -155,12 +155,22 @@ export type SessionStatus =
       phase: "waiting" | "syncing";
     };
 
+/** What the attempt log says of a subconcept the player has touched. */
+export interface SubconceptWork {
+  /** A recall match on it was passed. */
+  mastered: boolean;
+  /** When a drill, exercise or question of it was last answered (epoch ms), or null for none. */
+  lastAt: number | null;
+}
+
 /** The ladder as main derives it (src/main/ladder.ts) and syncs it (src/main/sync.ts). */
 export interface LadderSnapshot {
   /** The local player, folded from the local attempt log, so it shows offline and unpaired. */
   me: Standing;
   /** The local player's activity, newest first. */
   myActivity: ActivityItem[];
+  /** The subconcepts the local player has worked on or mastered, by id. */
+  work: Record<string, SubconceptWork>;
   /** The signed-in account, or null when signed out. Its name and character are the account's. */
   account: (PlayerIdentity & { email: string }) | null;
   /**

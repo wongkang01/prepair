@@ -19,7 +19,7 @@ import { DrillPane } from "../components/Drill";
 import { History } from "../components/History";
 import { Icon } from "../components/Icon";
 import { Prose } from "../components/Prose";
-import { dismissNotesNudge, markRead, subconceptPlace, useSubconcept } from "../data";
+import { dismissNotesNudge, markRead, nextItem, subconceptPlace, useSubconcept } from "../data";
 import { tierLabel, trackLabel } from "../rank";
 import { useAppShell } from "../shell";
 import { openNote, pageKey, setOpen } from "../sidebar";
@@ -541,12 +541,8 @@ export function Subconcept({ id, item }: { id: string; item: string | undefined 
   const toggle = (section: SubconceptSection) =>
     setToggled({ ...toggled, [section.id]: !isOpen(section) });
   const all = tally(view.sections.flatMap((section) => section.items));
-  // The first row the player can work on next.
-  const next =
-    view.sections
-      .filter((section) => !section.locked)
-      .flatMap((section) => section.items)
-      .find((row) => !row.done)?.key ?? null;
+  // The row Today points to when this subconcept is next.
+  const next = nextItem(view.sections)?.item.key ?? null;
   const found = findItem(view, item);
 
   return (

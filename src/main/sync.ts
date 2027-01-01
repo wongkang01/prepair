@@ -318,6 +318,7 @@ export async function openSync(ladder: Ladder): Promise<Sync> {
     const data: LadderData = {
       me: mine.standing,
       myActivity: mine.activity,
+      work: mine.work,
       account: active && {
         email: active.user.email,
         name:

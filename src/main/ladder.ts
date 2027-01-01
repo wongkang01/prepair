@@ -19,7 +19,7 @@ import {
   ItemRefSchema,
   type SubconceptCompletion,
 } from "../drill-host/types";
-import type { RecallResult, Standing } from "../shared/ipc";
+import type { RecallResult, Standing, SubconceptWork } from "../shared/ipc";
 import {
   type Applied,
   type Attempt,
@@ -324,8 +324,12 @@ export interface Ladder {
   pending(): Promise<readonly Attempt[]>;
   /** Number of unsent local attempts. */
   pendingCount(): Promise<number>;
-  /** The local player's standing and activity, read from the incremental fold. */
-  mine(): Promise<{ standing: Standing; activity: ActivityItem[] }>;
+  /** The local player's standing, activity and worked subconcepts, from the incremental fold. */
+  mine(): Promise<{
+    standing: Standing;
+    activity: ActivityItem[];
+    work: Record<string, SubconceptWork>;
+  }>;
   /** Completion summary for one subconcept from confirmed + pending attempts. */
   completion(subconceptId: string, refs: readonly ItemRef[]): Promise<SubconceptCompletion>;
   /** True when the active log has any attempt (local or synced) for this item. */
@@ -606,7 +610,18 @@ export function openLadder(start: LadderTarget = { kind: "solo" }): Ladder {
       );
       // Newest first; a stable sort keeps an attempt's own events in their newest-first order.
       const activity = [...pending, ...[...fold.activity].reverse()].sort((a, b) => b.at - a.at);
-      return { standing, activity };
+      const work: Record<string, SubconceptWork> = {};
+      const worked = (id: string, at: number) => {
+        work[id] = { mastered: false, lastAt: Math.max(at, work[id]?.lastAt ?? 0) };
+      };
+      for (const [id, items] of state.confirmedCompletions) {
+        for (const item of items.values()) worked(id, item.lastAt);
+      }
+      for (const a of state.pending) if (a.kind === "item") worked(a.subconceptId, a.at);
+      for (const id of fold.state.mastered) {
+        work[id] = { mastered: true, lastAt: work[id]?.lastAt ?? null };
+      }
+      return { standing, activity, work };
     },
 
     async completion(subconceptId, refs) {

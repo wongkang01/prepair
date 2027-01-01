@@ -19,7 +19,7 @@ import type { AssistantContext } from "../../../shared/ipc";
 import type { PlayerIdentity } from "../../../shared/view-models";
 import { characterArt } from "../art";
 import { useAssistantContext, useThread } from "../assistant";
-import { sessionBlocked, useAccountState } from "../data";
+import { sessionBlocked, useAccountState, useSubconcept } from "../data";
 import { stepLabel } from "../format";
 import { baseName, dirOf, type NoteTarget, useNotesTree } from "../notes";
 import { IS_MAC, shortcutKey } from "../platform";
@@ -246,14 +246,17 @@ export function SidePanel({
     if (!paired) closePartnerTabs();
   }, [paired]);
 
-  // Opened on a page without tabs: its note and a thread on a subconcept, else one thread.
+  // Opened on a page without tabs: its note and a thread on a subconcept, else one thread. A
+  // subconcept gets its tabs once it has loaded, as only then its note and name are known.
+  const subconcept = useSubconcept(route.screen === "subconcept" ? route.id : "");
+  const loading = route.screen === "subconcept" && subconcept === undefined;
   useLayoutEffect(() => {
-    if (!shown || page) return;
+    if (!shown || page || loading) return;
     openPage(key, phase, () => [
       ...(context.note ? [noteTab(context.note)] : []),
       threadTab(phase, title),
     ]);
-  }, [shown, page, key, phase, title, context.note]);
+  }, [shown, page, loading, key, phase, title, context.note]);
 
   // A new phase on the page: its threads are replaced by one fresh thread.
   useLayoutEffect(() => {

@@ -457,7 +457,7 @@ MIT, see `LICENSE`.
 - `src/main`: Electron main process. `notes.ts` owns the notes folder; `notes-sync.ts` syncs notes and reads partner notes; `ladder.ts` the ladder log; `games.ts` ranked games and due work; `auth.ts` the WorkOS sign-in and session; `sync.ts` the signed-in account, upload and pair; `ai.ts` Claude Code and its profile folder (`claude-folder.ts`); `leetcode.ts` the LeetCode check; `updates.ts` and `update-install.sh` the updater.
 - `src/preload`: exposes the typed `window.prepair` bridge.
 - `src/shared/ipc.ts`: the IPC contract shared by main, preload and renderer.
-- `src/renderer`: React UI. Screens read view models (`src/shared/view-models.ts`) from `src/renderer/src/data`, which combines the page content main serves, the attempt log, the ladder snapshot, and sample data for what is not built yet.
+- `src/renderer`: React UI. Screens read view models (`src/shared/view-models.ts`) from `src/renderer/src/data`, which combines the page content main serves, the attempt log, the ladder snapshot, and the lessons marked read, which this computer keeps.
   Content files never reach the renderer: main loads each content file lazily on demand, validates it with the schema on first use, projects the subconcept's page (`src/main/page.ts`), and serves drills, exercises and questions through the drill engine.
 - `src/ai-host`: runs recall matches (examiner and judge) and the study assistant through the local Claude Code via the Agent SDK. No Electron imports.
 - `src/drill-host`: the drill engine (see above). No Electron imports.
