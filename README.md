@@ -64,7 +64,7 @@ Idle assistant sessions close on a change, and the next question restarts them o
 The AI host test writes transcripts and grades to `artifacts/e2e/<timestamp>/`.
 The app test uses a temporary notes folder and a fresh attempt log, plays an item of every drill kind (free-text parts go to the real judge), checks the sidebar notes and assistant, drives Settings (the LeetCode check against a stub, and the Claude Code profile folder switched to a temporary folder and back), and writes a screenshot of each distinct screen and state, the match transcript and the assistant transcript to `artifacts/e2e-app/<timestamp>/`.
 It runs under Node's test runner because Playwright's Electron launch hangs under Bun.
-Every test window opens with `PREPAIR_BACKGROUND=1`: behind the others, without taking the keyboard, so you can keep working while the tests run.
+Every test window opens with `PREPAIR_BACKGROUND=1`: invisible, and without taking the mouse or the keyboard, so you can keep working while the tests run.
 The pair and account tests share `e2e/cloud.mts`, which starts the open-source Convex backend binary on free ports with a temporary database (downloading it into the Convex CLI's cache the first time), pushes `convex/` to it, runs app instances with separate user data folders, and deletes the backend when done.
 It runs the WorkOS emulator (`@workos/emulate`) in its own process, with every player it signs in seeded, and sets the backend's `WORKOS_API_URL` to it.
 Each window signs in through its own main process: the test replaces `shell.openExternal` there with a browser stand-in that asks the emulator to sign in a player (`login_hint`) and follows the redirect into the app's loopback listener.

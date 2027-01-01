@@ -137,6 +137,9 @@ async function start(
   }
   execFileSync("open", [
     "-n",
+    "-g",
+    "--env",
+    "PREPAIR_BACKGROUND=1",
     "--env",
     "PREPAIR_NO_UPDATES=1",
     "--env",

@@ -158,6 +158,7 @@ function finderEnv(): Record<string, string> {
     SHELL: "/bin/zsh",
     TMPDIR: tmpdir(),
     PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+    PREPAIR_BACKGROUND: "1",
     PREPAIR_NOTES_DIR: notesDir,
   };
 }
@@ -670,6 +671,9 @@ test("the update button's Restart replaces A with B in place and relaunches it a
   rmSync(join(userData, "DevToolsActivePort"), { force: true });
   run("open", [
     "-n",
+    "-g",
+    "--env",
+    "PREPAIR_BACKGROUND=1",
     "--env",
     "PREPAIR_NO_UPDATES=1",
     "--env",

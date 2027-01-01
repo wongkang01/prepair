@@ -1,8 +1,9 @@
 import { app, type BrowserWindow } from "electron";
 
 /**
- * Set by the end-to-end tests: windows open behind the others and never take the keyboard, so
- * what someone types on this computer stays out of them. A covered window still draws.
+ * Set by the end-to-end tests: windows are transparent, let clicks through and never take the
+ * keyboard, so the tests stay out of the way of whoever is using this computer, and the other way
+ * round. Such a window still draws, and screenshots of it come out as usual.
  */
 const IN_BACKGROUND = process.env.PREPAIR_BACKGROUND === "1";
 
@@ -15,8 +16,13 @@ export function applyBackgroundMode(): void {
 }
 
 export function showWindow(window: BrowserWindow): void {
-  if (IN_BACKGROUND) window.showInactive();
-  else window.show();
+  if (!IN_BACKGROUND) {
+    window.show();
+    return;
+  }
+  window.setOpacity(0);
+  window.setIgnoreMouseEvents(true);
+  window.showInactive();
 }
 
 /** Brings the app to the front from another app, such as the browser. */
