@@ -1,6 +1,6 @@
 // The recall match, which covers the content pane, and its result as a page of the main pane.
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { MAX_PLAYER_ANSWERS } from "../../../ai-host/config";
+import { FULL_LEVEL, MAX_PLAYER_ANSWERS } from "../../../ai-host/config";
 import type { Grade } from "../../../ai-host/grade";
 import type { RecallOutcome } from "../../../shared/view-models";
 import { appIcon, characterArt } from "../art";
@@ -220,6 +220,8 @@ export function MatchView({
 export function MatchResult({ result }: { result: MatchResultView }) {
   const { go } = useAppShell();
   const { grade, outcome, name, subconceptId } = result;
+  // An answer the examiner gave away by itself cost the player nothing, so it is not shown.
+  const flags = grade.flags.filter((f) => grade.voided || f.kind !== "answer_leaked");
   const [reviewing, setReviewing] = useState(false);
   const subtierChanged = outcome.after.subtier !== outcome.before.subtier;
   if (reviewing) {
@@ -268,17 +270,19 @@ export function MatchResult({ result }: { result: MatchResultView }) {
           <div key={s.id} className="gr" data-testid="subskill-grade">
             <span className={s.assessed ? undefined : "muted"}>{s.title}</span>
             <div className="gbar">
-              {s.assessed && <i style={{ width: `${(s.score / 5) * 100}%` }} />}
+              {s.assessed && <i style={{ width: `${(s.score / FULL_LEVEL) * 100}%` }} />}
             </div>
             <span className={s.assessed ? "num" : "num muted"}>
-              {s.assessed ? `${s.score}/5` : "n/a"}
+              {s.assessed ? `${s.score}/${FULL_LEVEL}` : "n/a"}
             </span>
-            {s.assessed && s.score < 5 && s.evidence && <span className="ev">{s.evidence}</span>}
+            {s.assessed && s.score < FULL_LEVEL && s.evidence && (
+              <span className="ev">{s.evidence}</span>
+            )}
           </div>
         ))}
-        {grade.flags.length > 0 && (
+        {flags.length > 0 && (
           <div className="flags">
-            {grade.flags.map((f) => (
+            {flags.map((f) => (
               <span key={`${f.kind}-${f.quote}`}>
                 {f.kind.replace(/_/g, " ")}: {f.reason}
               </span>

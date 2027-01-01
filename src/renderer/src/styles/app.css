@@ -1268,6 +1268,13 @@ button.cl {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A drawn table or SQL in a prompt: its columns line up only unwrapped and unnumbered. */
+.drill .listing.plain div {
+  padding: 0 var(--s16);
+  text-indent: 0;
+  white-space: pre;
+  overflow-wrap: normal;
+}
 .drill .listing .ln {
   display: inline-block;
   width: 28px;
@@ -1322,12 +1329,16 @@ button.cl {
 .drill input.tin {
   height: var(--h-btn-xs);
 }
-/* A box that starts one row high and grows with its text, wrapped lines included. */
+/* A box that starts at its number of rows and grows with its text, wrapped lines included. */
 .drill textarea.tin.grow {
   field-sizing: content;
-  min-height: var(--h-btn-xs);
+  min-height: max(var(--h-btn-xs), calc(var(--rows, 1) * 1lh + 2 * var(--s6) + 2px));
   max-height: 14lh;
   resize: none;
+}
+/* A finished answer is there to be read, so it is never cut off. */
+.drill textarea.tin.grow:disabled {
+  max-height: none;
 }
 .drill .tin.num,
 .drill .editor textarea {
@@ -1415,7 +1426,6 @@ button.cl {
   color: var(--muted);
   max-width: 72ch;
 }
-.drill ul.why,
 .drill .why ul {
   margin: 0;
   padding-left: var(--s18);
@@ -1498,18 +1508,15 @@ button.cl {
   padding: var(--s10) 0;
   border-top: 1px solid var(--line);
 }
-/* Answer tables fit the pane: fixed columns that wrap their text, and when the pane is too
-   narrow to give each answer column room (160 + 150 * columns), CSS container rules stack each
-   row into a labelled block without a ResizeObserver. */
+/* Answer tables fit the pane: columns as wide as their kind of answer needs (Drill.tsx), which
+   wrap their text. When the pane is too narrow for them (160 + 150 * data-cols), CSS container
+   rules stack each row into a labelled block without a ResizeObserver. */
 .drill .atable {
   container-type: inline-size;
   overflow-x: visible;
 }
 .drill .atable table {
   table-layout: fixed;
-}
-.drill .atable th:first-child {
-  width: 26%;
 }
 .drill .atable td {
   height: auto;
@@ -1523,6 +1530,11 @@ button.cl {
   display: none;
   font-size: var(--t13);
   font-weight: 600;
+}
+.drill .atable .cfmt {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
 }
 @container (width < 310px) {
   .drill .atable[data-cols="1"] > .atable-body {
@@ -4337,11 +4349,14 @@ p.err {
 }
 .gb-table .r {
   display: grid;
-  grid-template-columns: 28px 140px 1fr 96px;
+  grid-template-columns: 28px minmax(140px, 240px) 1fr 96px;
   gap: var(--s4) var(--s12);
   padding: var(--s6) var(--s18);
   border-top: 1px solid var(--line);
   align-items: center;
+}
+.gb-table .topic {
+  display: block;
 }
 .gb-table .r:first-child {
   border-top: 0;

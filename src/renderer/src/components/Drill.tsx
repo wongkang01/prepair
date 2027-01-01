@@ -4,7 +4,14 @@
 // and recorded answer beside the part it marks, then what the content records (explanation,
 // reference solution). An item with a program (trace, predict) shows one question at a time
 // under it (Stepper). The attempt in progress lives in ../drill.ts.
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { forbiddenMessage } from "../../../content/forbidden";
 import { replaceLine } from "../../../drill-host/edit";
 import type {
@@ -43,7 +50,7 @@ import {
 import { useAppShell } from "../shell";
 import { claudeStatusText } from "./Claude";
 import { Icon } from "./Icon";
-import { Prose } from "./Prose";
+import { blocksOf, Prose } from "./Prose";
 
 type View<K extends ItemView["kind"]> = Extract<RankedItemView, { kind: K }>;
 type Draft<K extends Answer["kind"]> = Extract<Answer, { kind: K }>;
@@ -167,7 +174,7 @@ function PartMark({
   );
 }
 
-/** A text box: one line, or a text area that starts at `lines` rows and grows with the text. */
+/** A text box: one line, or a text area that starts at `lines` rows and grows with its text. */
 function TextIn({
   value,
   onChange,
@@ -178,6 +185,7 @@ function TextIn({
   multiline = false,
   code = false,
   placeholder,
+  description,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -191,13 +199,17 @@ function TextIn({
   /** Lines of code: the editor's keys (Tab indents), and long lines scroll instead of wrapping. */
   code?: boolean;
   placeholder?: string | undefined;
+  /** How to write the answer, for a screen reader, where the page shows it outside the box. */
+  description?: string | undefined;
 }) {
   const className = mono ? "tin num" : "tin";
-  if (lines === 1 && !multiline) {
+  // A finished answer is there to be read, so a long one wraps instead of running out of its box.
+  if (lines === 1 && !multiline && !(disabled && value.length > 24)) {
     return (
       <input
         className={className}
         aria-label={label}
+        aria-description={description}
         value={value}
         disabled={disabled}
         placeholder={placeholder}
@@ -208,9 +220,11 @@ function TextIn({
   }
   return (
     <textarea
-      // A one-row area sizes itself to its text, wrapped lines included (app.css .tin.grow).
-      className={lines === 1 ? `${className} grow` : className}
+      // It sizes itself to its text, wrapped lines included (app.css .tin.grow).
+      className={`${className} grow`}
+      style={{ "--rows": lines } as CSSProperties}
       aria-label={label}
+      aria-description={description}
       value={value}
       disabled={disabled}
       placeholder={placeholder}
@@ -258,6 +272,41 @@ function Listing({
       ))}
     </>
   );
+}
+
+/**
+ * A prompt or table row with its fenced blocks drawn as blocks: Python with line numbers, which
+ * questions refer to, and SQL or a drawn table without. `paragraph` draws the text between them
+ * as paragraphs, for a prompt.
+ */
+function Rich({ text, paragraph = false }: { text: string; paragraph?: boolean }) {
+  return blocksOf(text).map((block, i) => {
+    // Blocks never reorder, so the index is a stable key.
+    if ("text" in block) {
+      return paragraph ? (
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed content
+        <p key={i} className="prose">
+          <Prose text={block.text} />
+        </p>
+      ) : (
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed content
+        <Prose key={i} text={block.text} />
+      );
+    }
+    const numbered = block.language === "python";
+    return (
+      // biome-ignore lint/suspicious/noArrayIndexKey: fixed content
+      <pre key={i} className={numbered ? "listing num" : "listing plain num"}>
+        {block.lines.map((line, n) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed code listing
+          <div key={n}>
+            {numbered && <span className="ln">{n + 1}</span>}
+            {line === "" ? "\n" : line}
+          </div>
+        ))}
+      </pre>
+    );
+  });
 }
 
 /** The program with a follow-up's change applied, as the engine applies it (replaceLine). */
@@ -318,7 +367,7 @@ function Trace({ view, draft, set, locked, result, actions }: KindProps<"trace">
             disabled={locked}
             mono={input.mono}
             multiline={!input.short}
-            placeholder={input.placeholder}
+            placeholder={checkpoint.format ?? input.placeholder}
             onChange={(value) =>
               set({
                 ...draft,
@@ -869,6 +918,27 @@ function Code({
 // ---------------------------------------------------------------------------------------------
 // Table, multiple choice, form and written
 
+/** A column's name, and how to write its cells. A cell is too narrow to hold that as its hint. */
+function ColumnLabel({ column }: { column: KindProps<"table">["view"]["columns"][number] }) {
+  return (
+    <>
+      {column.label}
+      {column.marking === "exact" && column.format && <span className="cfmt">{column.format}</span>}
+    </>
+  );
+}
+
+/**
+ * How much room an answer column needs, in pixels: a number little, a choice its longest option,
+ * a sentence the most.
+ */
+function columnWidth(column: KindProps<"table">["view"]["columns"][number]): number {
+  if (column.marking === "judged") return 200;
+  if (column.marking === "exact") return 110;
+  return Math.min(Math.max(...column.options.map((option) => 8 * option.length + 60), 110), 220);
+}
+const PROMPT_WIDTH = 180;
+
 function Table({ view, draft, set, locked, result }: KindProps<"table">) {
   const reveal = result?.reveal.kind === "table" ? result.reveal : null;
   const put = (r: number, column: string, value: string) =>
@@ -876,16 +946,30 @@ function Table({ view, draft, set, locked, result }: KindProps<"table">) {
       ...draft,
       rows: draft.rows.map((row, j) => (j === r ? { ...row, [column]: value } : row)),
     });
+  const widths = [PROMPT_WIDTH, ...view.columns.map(columnWidth)];
+  const total = widths.reduce((sum, width) => sum + width, 0);
   return (
     <>
-      <div className="atable" data-cols={view.columns.length}>
+      {/* The steps of 150 pixels are the widths at which app.css stacks the rows. */}
+      <div
+        className="atable"
+        data-cols={Math.min(Math.max(Math.ceil((total - PROMPT_WIDTH - 50) / 150), 1), 6)}
+      >
         <div className="atable-body">
           <table>
+            <colgroup>
+              {widths.map((width, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed content
+                <col key={i} style={{ width: `${(100 * width) / total}%` }} />
+              ))}
+            </colgroup>
             <thead>
               <tr>
                 <th>{view.promptLabel}</th>
                 {view.columns.map((column) => (
-                  <th key={column.id}>{column.label}</th>
+                  <th key={column.id}>
+                    <ColumnLabel column={column} />
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -894,7 +978,7 @@ function Table({ view, draft, set, locked, result }: KindProps<"table">) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: fixed content
                 <tr key={r}>
                   <td>
-                    <Prose text={prompt} />
+                    <Rich text={prompt} />
                   </td>
                   {view.columns.map((column) => {
                     const id = `row-${r + 1}.${column.id}`;
@@ -903,7 +987,9 @@ function Table({ view, draft, set, locked, result }: KindProps<"table">) {
                     const label = `Row ${r + 1}: ${column.label}`;
                     return (
                       <td key={column.id} data-part={id} data-mark={part?.mark}>
-                        <span className="clabel">{column.label}</span>
+                        <span className="clabel">
+                          <ColumnLabel column={column} />
+                        </span>
                         {column.marking === "choice" ? (
                           <select
                             aria-label={label}
@@ -922,11 +1008,7 @@ function Table({ view, draft, set, locked, result }: KindProps<"table">) {
                             value={value}
                             disabled={locked}
                             lines={column.marking === "judged" ? 2 : 1}
-                            placeholder={
-                              column.marking === "exact"
-                                ? "Write none if there is no value"
-                                : undefined
-                            }
+                            description={column.marking === "exact" ? column.format : undefined}
                             onChange={(v) => put(r, column.id, v)}
                           />
                         )}
@@ -941,13 +1023,16 @@ function Table({ view, draft, set, locked, result }: KindProps<"table">) {
         </div>
       </div>
       {reveal && reveal.markingNotes.length > 0 && (
-        <ul className="why">
-          {reveal.markingNotes.map((note) => (
-            <li key={note}>
-              <Prose text={note} />
-            </li>
-          ))}
-        </ul>
+        <div className="why" data-testid="marking-notes">
+          <span className="muted">About the answers</span>
+          <ul>
+            {reveal.markingNotes.map((note) => (
+              <li key={note}>
+                <Prose text={note} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   );
@@ -991,7 +1076,7 @@ function MultipleChoice({ view, draft, set, locked, result }: KindProps<"multipl
           )}
           {reveal?.wrongIdea && (
             <span>
-              <span className="muted">Your pick assumes: </span>
+              <span className="muted">The mistake behind this option: </span>
               <Prose text={reveal.wrongIdea} />
             </span>
           )}
@@ -1123,9 +1208,7 @@ export function isStepped(view: RankedItemView): boolean {
 export function Prompt({ view }: { view: RankedItemView }) {
   return view.prompt.map((paragraph, i) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: fixed content
-    <p key={i} className="prose">
-      <Prose text={paragraph} />
-    </p>
+    <Rich key={i} text={paragraph} paragraph />
   ));
 }
 
@@ -1473,17 +1556,21 @@ const readFirstToggled = new Map<string, boolean>();
 
 /**
  * The Learn rows and links an item builds on, as a box that folds to one line. It starts folded
- * once every row in it is read, and open otherwise; the player's toggle wins after that.
+ * once every row in it is read, or when the item needs the height, and open otherwise; the
+ * player's toggle wins after that.
  */
 function ReadFirst({
   id,
   subconceptId,
   readFirst,
+  tall,
 }: {
   /** The item's key, under which the player's toggle is kept. */
   id: string;
   subconceptId: string;
   readFirst: SubconceptItem[];
+  /** True for an item that fills the pane (isStaged): an open box would squeeze its program. */
+  tall: boolean;
 }) {
   const { go } = useAppShell();
   const lessons = readFirst.filter((row) => row.kind !== "reading");
@@ -1492,7 +1579,7 @@ function ReadFirst({
   );
   const read = lessons.filter((row) => row.done).length;
   const [open, setOpen] = useState(
-    () => readFirstToggled.get(id) ?? (lessons.length === 0 || read < lessons.length),
+    () => readFirstToggled.get(id) ?? (!tall && (lessons.length === 0 || read < lessons.length)),
   );
   const toggle = () => {
     readFirstToggled.set(id, !open);
@@ -1555,11 +1642,12 @@ export function DrillPane({
       : undefined;
   return (
     <>
-      {readFirst.length > 0 && (
+      {readFirst.length > 0 && load && (
         <ReadFirst
           id={`${subconceptId}/${item.key}`}
           subconceptId={subconceptId}
           readFirst={readFirst}
+          tall={view !== undefined && isStaged(view)}
         />
       )}
       {!load ? (

@@ -48,6 +48,12 @@ function needsScratchMain(view: Extract<RankedItemView, { kind: "code" }>): bool
   return typeof view.starter !== "string" && !view.starter.some((f) => f.path === "main.py");
 }
 
+/** The file an edit starts on: the one its question names, or main.py where it names none. */
+function editFile(program: Program, question: string): { file?: string } {
+  const named = programFiles(program).filter((f) => question.includes(f.path));
+  return named.length === 1 && named[0] ? { file: named[0].path } : {};
+}
+
 /**
  * An unanswered draft of the item's answer shape. Edit lines start at 0, meaning unset; the
  * predict outcome starts unanswered like its follow-ups, so no choice is made for the player.
@@ -63,7 +69,9 @@ export function emptyDraft(view: RankedItemView): Answer {
         outcome: null,
         // An outcome follow-up stays null until the player answers it.
         followUps: view.followUps.map((f) =>
-          f.asks === "edit" ? { kind: "edit", line: 0, replacement: "" } : null,
+          f.asks === "edit"
+            ? { kind: "edit", ...editFile(view.program, f.question), line: 0, replacement: "" }
+            : null,
         ),
       };
     case "code":

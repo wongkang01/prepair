@@ -97,6 +97,14 @@ export const WHATS_NEW: readonly ReleaseNotes[] = [
         title: "Code in colour",
         body: "Code blocks in notes and chat have syntax colours and name their language.",
       },
+      {
+        title: "Refined questions and grading",
+        body: "Questions are clearer, and your answer is marked only on what was asked.",
+      },
+      {
+        title: "Bug fixes",
+        body: "Small faults across the app are fixed.",
+      },
     ],
   },
 ];

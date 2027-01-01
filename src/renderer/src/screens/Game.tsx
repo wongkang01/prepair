@@ -13,6 +13,7 @@ import {
   PROMOTION_COOLDOWN_MS,
   PROMOTION_MISS_RR,
   tierAbove,
+  topPlacementSubtier,
 } from "../../../shared/ladder";
 import type { Track, TrackRank } from "../../../shared/view-models";
 import { useClaudeStatus } from "../claude";
@@ -106,7 +107,9 @@ function stakesOf(
       return [
         [
           `Above ${pass}%`,
-          nextProbe ? `${tierLabel(nextProbe)} probe` : rankLabel({ tier: view.tier, subtier: 1 }),
+          nextProbe
+            ? `${tierLabel(nextProbe)} probe`
+            : rankLabel({ tier: view.tier, subtier: topPlacementSubtier(view.startedAt) }),
         ],
         [`${pass}% or below`, rankLabel({ tier: view.tier, subtier: 1 })],
       ];
@@ -512,7 +515,10 @@ export function GameResultScreen({ result }: { result: GameResult }) {
             // Parts are fixed and titled uniquely ("Trace 1", "Problem").
             <div key={p.title} className="r" data-testid="game-result-part">
               <span className="num muted">{i + 1}</span>
-              <span>{p.title}</span>
+              <span>
+                {p.title}
+                {p.topic && <span className="sub topic">{p.topic}</span>}
+              </span>
               <div className="gbar">{pct !== null && <i style={{ width: `${pct}%` }} />}</div>
               <span className={`num score ${creditTone(pct)}`}>
                 {pct === null ? "not marked" : `${pct}%`}

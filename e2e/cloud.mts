@@ -193,8 +193,12 @@ export async function backendBinary(): Promise<string> {
   const zip = join(work, "backend.zip");
   writeFileSync(zip, Buffer.from(await response.arrayBuffer()));
   mkdirSync(join(cache, version), { recursive: true });
-  // bsdtar reads zip files, and ships with macOS and Windows 10 and later.
-  execFileSync("tar", ["-xf", zip, "-C", join(cache, version)]);
+  // bsdtar reads zip files, and ships with macOS and Windows 10 and later. Windows needs its path:
+  // Git Bash puts GNU tar first, which cannot read zip files or a drive letter.
+  const tar = windows
+    ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe")
+    : "tar";
+  execFileSync(tar, ["-xf", zip, "-C", join(cache, version)]);
   if (!windows) chmodSync(binary(version), 0o755);
   return binary(version);
 }
@@ -468,7 +472,10 @@ export async function crashApp(player: Player): Promise<void> {
   });
   if (proc.pid) {
     try {
-      process.kill(proc.pid, "SIGKILL");
+      // On Windows the process is a shell around Electron, so its whole tree has to go.
+      if (process.platform === "win32") {
+        execFileSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { stdio: "ignore" });
+      } else process.kill(proc.pid, "SIGKILL");
     } catch {
       // Already exited.
     }
@@ -604,8 +611,14 @@ export async function startCloud(): Promise<void> {
 export async function stopCloud(): Promise<void> {
   await Promise.all([...launched].map((app) => app.close().catch(() => undefined)));
   await Promise.all([...proxies].map((p) => p.down().catch(() => undefined)));
-  backend?.kill();
+  const server = backend;
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const gone = new Promise((resolve) => server.once("exit", resolve));
+    server.kill();
+    await gone;
+  }
   await emulator?.close();
   await leetcode?.close();
-  rmSync(work, { recursive: true, force: true });
+  // Windows lets go of a closed program's files a moment later.
+  rmSync(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }

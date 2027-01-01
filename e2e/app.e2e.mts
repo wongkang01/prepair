@@ -201,7 +201,8 @@ function seedNotes(): void {
   writeFileSync(join(notesDir, "index.md"), seededIndex);
   mkdirSync(outsideDir);
   writeFileSync(join(outsideDir, "secret.md"), "secret\n");
-  symlinkSync(outsideDir, join(notesDir, "escape"));
+  // A junction on Windows, where a symlink needs developer mode; elsewhere the type is ignored.
+  symlinkSync(outsideDir, join(notesDir, "escape"), "junction");
 }
 
 const HASH_TRACKING = "dsa.arrays.hash-tracking";
@@ -893,7 +894,10 @@ test("one question at a time under the program, and Read first folds", async () 
   await openRef("drills/assign-and-branch");
   const readFirst = page.getByTestId("read-first");
   const toggle = readFirst.getByRole("button", { name: /^Read first/ });
-  // Nothing in it is read yet, so Read first starts open; folded, it is one line with its count.
+  // Nothing in it is read yet, but the program needs the height, so Read first starts folded: one
+  // line with its count.
+  assert.equal(await readFirst.getAttribute("data-open"), "false");
+  await toggle.click();
   assert.equal(await readFirst.getAttribute("data-open"), "true");
   await capture("drill-read-first-open");
   await toggle.click();
@@ -1506,7 +1510,7 @@ test("system design drills and questions play: a table, multiple choice and a fo
   await openRef(firstChoice);
   await playOpen(REQUEST_LIFECYCLE, true, "question-choice", undefined, async () => {
     // A wrong pick says what it assumes and names the right option in words.
-    await drill().getByText("Your pick assumes:").waitFor();
+    await drill().getByText("The mistake behind this option:").waitFor();
     await drill().getByText("Right answer").waitFor();
     await drill().locator(".pmark .rec").getByText("Answer").waitFor();
   });
@@ -1577,7 +1581,8 @@ function rightOf<K extends Answer["kind"]>(
 }
 
 test("answers typed as players type them are marked right, and results say why", async () => {
-  // A non-judged trace answered in words: named value, bare word for string, and tuple in words.
+  // A non-judged trace answered in words: named value, bare word for string, and a tuple in words
+  // and with a list's brackets, which the question does not ask about.
   // A wrong value first shows the recorded value as Python prints it beside the prose answer.
   await openSubconcept("Values, Operators and Conditionals");
   await openRef("drills/assign-and-branch");
@@ -1587,16 +1592,19 @@ test("answers typed as players type them are marked right, and results say why",
   assert.equal(await valueBox.getAttribute("placeholder"), "As Python prints it");
   const typed = (third: string) =>
     trace.checkpoints.map((c, i) => (i === 0 ? "b = 3" : i === 2 ? third : i === 3 ? "float" : c));
-  await fillAnswer({ kind: "trace", checkpoints: typed("[1, 10]") });
+  await fillAnswer({ kind: "trace", checkpoints: typed("(1.0, 10)") });
   assert.equal((await submitAttempt()).correct, false);
   const third = drill().locator('[data-part="checkpoint-3"] .pmark');
-  await third.getByText("a list and a tuple").waitFor();
+  await third.getByText("a number has another type").waitFor();
   assert.equal(await third.locator("code", { hasText: "(1, 10)" }).count(), 1);
   // The result opened the third question; the others' marks are on their numbers.
   for (const id of ["checkpoint-1", "checkpoint-4"]) {
     assert.equal(await drill().locator(`[data-step="${id}"]`).getAttribute("data-mark"), "right");
   }
   await capture("drill-trace-value-reason");
+  await drill().getByRole("button", { name: "Try again" }).click();
+  await fillAnswer({ kind: "trace", checkpoints: typed("[1, 10]") });
+  assert.equal((await submitAttempt()).correct, true);
   await drill().getByRole("button", { name: "Try again" }).click();
   await fillAnswer({ kind: "trace", checkpoints: typed("1 and 10") });
   assert.equal((await submitAttempt()).correct, true);
@@ -1881,7 +1889,7 @@ test("note edits save, survive a tab switch and an edit made in another editor",
 
   // Cmd T inside the editor opens the menu and types nothing; Escape closes it.
   await editor.focus();
-  await page.keyboard.press("Meta+t");
+  await page.keyboard.press("ControlOrMeta+t");
   await sidebar().getByRole("menu", { name: "New tab" }).waitFor();
   await page.keyboard.press("Escape");
   assert.equal(await sidebar().getByRole("menu").count(), 0);
@@ -1915,7 +1923,7 @@ test("a note is edited while it is formatted, and the file is the Markdown as ty
 
   // Typed a key at a time: each line is formatted at once, with its symbols only while the
   // cursor is on it.
-  await editor.press("Meta+a");
+  await editor.press("ControlOrMeta+a");
   await keys.press("Backspace");
   await keys.type("# Typed");
   await shows("# Typed");
@@ -1943,10 +1951,10 @@ test("a note is edited while it is formatted, and the file is the Markdown as ty
   await boxes.nth(1).click();
   const ticked = typed.replace("- [ ] second", "- [x] second");
   await saved("the box ticked on disk", ticked);
-  await editor.press("Meta+z");
+  await editor.press("ControlOrMeta+z");
   await saved("the tick undone", typed);
   assert.equal(await boxes.nth(1).isChecked(), false);
-  await editor.press("Meta+Shift+z");
+  await editor.press("ControlOrMeta+Shift+z");
   await saved("the tick redone", ticked);
 
   // A link opens on Cmd click only.
@@ -1955,7 +1963,7 @@ test("a note is edited while it is formatted, and the file is the Markdown as ty
   const link = editor.getByText("site", { exact: true });
   await link.click();
   await shows("[site](https://example.com/)");
-  await link.click({ modifiers: ["Meta"] });
+  await link.click({ modifiers: ["ControlOrMeta"] });
   await until("the link to open", async () => (await opened()).length === before + 1);
 
   // An edit made outside arrives with the cursor where it was, and undo does not take it back.
@@ -1965,7 +1973,7 @@ test("a note is edited while it is formatted, and the file is the Markdown as ty
   writeFileSync(join(notesDir, notePath), seededFrontmatter + outside);
   await shows("Outside line.");
   assert.equal(await cursorLine(), "Some **bold** and `code`.");
-  await editor.press("Meta+z");
+  await editor.press("ControlOrMeta+z");
   await saved("only the tick undone", `Outside line.\n\n${typed}`);
 
   // Windows line breaks stay as they are.
@@ -2017,7 +2025,7 @@ test("Cmd T and the new-tab menu open notes and threads; tabs close and stay per
   assert.equal(await sidebar().getByRole("menu").count(), 0);
 
   // Cmd T reaches the app from inside the textarea, and types nothing there.
-  await composer.press("Meta+t");
+  await composer.press("ControlOrMeta+t");
   const menu = sidebar().getByRole("menu", { name: "New tab" });
   await menu.waitFor();
   await capture("sidebar-new-tab");
@@ -2032,7 +2040,7 @@ test("Cmd T and the new-tab menu open notes and threads; tabs close and stay per
   await sideTabs().nth(2).click();
 
   // N: a folder view at the current note's folder with a name field. The note it creates opens.
-  await page.keyboard.press("Meta+t");
+  await page.keyboard.press("ControlOrMeta+t");
   await menu.waitFor();
   await page.keyboard.press("n");
   await sidebar().getByLabel("New note name").fill("My Scratch Note");
@@ -2239,7 +2247,7 @@ test("a reply is stopped, copied and rewound, and the model forgets what was rew
   const essay = "Explain how a hash table works, in plain prose of about 900 words.";
 
   await box.fill(essay);
-  await box.press("Meta+Enter");
+  await box.press("ControlOrMeta+Enter");
   const streaming = side.locator(".reply:not([data-role])");
   await until(
     "the reply to stream",
@@ -2380,13 +2388,13 @@ test("one real recall match in the content pane, closed book, to a graded result
     assert.equal(await mainNav.getByRole("button", { name }).isDisabled(), true, name);
   }
   assert.equal(await page.getByRole("button", { name: "Previous page" }).count(), 0);
-  await page.keyboard.press("Meta+BracketLeft");
+  await page.keyboard.press("ControlOrMeta+BracketLeft");
   await match.waitFor();
   // The right sidebar is a locked strip: no tabs, and Cmd T opens nothing.
   assert.equal(await side.getByRole("button", { name: "Open sidebar" }).isDisabled(), true);
   assert.equal(await side.getByRole("tab").count(), 0);
   assert.equal(await side.locator("[data-role]").count(), 0, "earlier chat is hidden");
-  await page.keyboard.press("Meta+t");
+  await page.keyboard.press("ControlOrMeta+t");
   assert.equal(await page.getByRole("menu").count(), 0);
 
   // Abort asks first; keeping on playing leaves the match running.
@@ -2481,7 +2489,9 @@ test("one real recall match in the content pane, closed book, to a graded result
     await questions.nth(i).click();
     const shown = page.getByTestId("review-answer");
     const text = plain((await shown.innerText()) ?? "");
-    assert.ok(text.includes(plain(question)), `question ${i + 1}: ${text}`);
+    // The review leaves out the examiner's "Correct." to the answer before.
+    const own = plain(question).replace(/^(?:Correct|Right|Yes)\. /, "");
+    assert.ok(text.includes(own), `question ${i + 1}: ${text}`);
     assert.ok(text.includes(plain(answer)), `answer ${i + 1}: ${text}`);
     const correct = (await page.getByTestId("review-correct").textContent()) ?? "";
     assert.ok(correct.length > 10, `a correct answer to question ${i + 1}`);
@@ -2668,7 +2678,7 @@ test("notes and chat show together in a split sidebar, at any width, and after a
   assert.equal(await composer().inputValue(), draft);
   const props = notes().getByRole("button", { name: /Properties/ });
   await props.click();
-  await page.keyboard.press("Meta+t");
+  await page.keyboard.press("ControlOrMeta+t");
   await sidebar().getByRole("menu", { name: "New tab" }).waitFor();
   await page.keyboard.press("t");
   await until("the new thread", async () => (await composer().inputValue()) === "");
@@ -2681,7 +2691,7 @@ test("notes and chat show together in a split sidebar, at any width, and after a
   assert.equal(await divider().count(), 0);
   near((await box(notes())).width, wide, "one pane, full width");
   assert.deepEqual(await activeTabs(), ["big-o-from-code-structure.md"]);
-  await page.keyboard.press("Meta+t");
+  await page.keyboard.press("ControlOrMeta+t");
   await sidebar().getByRole("menu", { name: "New tab" }).waitFor();
   await page.keyboard.press("t");
   await composer().waitFor();
@@ -2730,7 +2740,11 @@ test("without Claude Code, a judged item cannot be submitted and gives nothing a
   await app.close();
   // No `claude` on PATH or in the usual places under an empty home.
   const home = mkdtempSync(join(tmpdir(), "prepair-e2e-home-"));
-  page = await launch({ HOME: home, PATH: "/usr/bin:/bin" });
+  page = await launch(
+    process.platform === "win32"
+      ? { USERPROFILE: home, PATH: join(process.env.SystemRoot ?? "C:\\Windows", "System32") }
+      : { HOME: home, PATH: "/usr/bin:/bin" },
+  );
   try {
     await heading("Today");
     await openSubconcept("Big-O from Code Structure");
