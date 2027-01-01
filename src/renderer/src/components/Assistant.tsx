@@ -22,19 +22,22 @@ function AssistantComposer({
   context,
   locked,
   readyToSend,
+  takesFocus,
 }: {
   threadId: string;
   context: AssistantContext;
   locked: boolean;
   readyToSend: boolean;
+  takesFocus: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const canSend = readyToSend && draft.trim() !== "";
 
-  // A thread that opens takes focus, unless the player is working in the page.
+  // A thread the player opens takes focus, unless they are working in the page.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only as it opens
   useEffect(() => {
-    if (!document.activeElement?.closest("main")) box.current?.focus();
+    if (takesFocus && !document.activeElement?.closest("main")) box.current?.focus();
   }, []);
 
   function send(event?: FormEvent) {
@@ -73,12 +76,15 @@ function AssistantComposer({
 
 export function ThreadView({
   tab,
+  takesFocus,
   context,
   phase,
   page,
   onOpenNote,
 }: {
   tab: ThreadTab;
+  /** Whether it takes focus as it opens: not when it only appears beside the tab in use. */
+  takesFocus: boolean;
   context: AssistantContext;
   /** The page's phase now. A thread from another phase shows nothing. */
   phase: AssistantPhase;
@@ -161,6 +167,7 @@ export function ThreadView({
         context={context}
         locked={locked}
         readyToSend={readyToSend}
+        takesFocus={takesFocus}
       />
     </>
   );
