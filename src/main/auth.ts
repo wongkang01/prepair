@@ -16,6 +16,7 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { app, BrowserWindow, safeStorage, shell } from "electron";
 import { z } from "zod";
+import { bringToFront } from "./background";
 
 /** Where WorkOS is and which client this app is. Only the public client id; never an API key. */
 export interface WorkosConfig {
@@ -24,8 +25,8 @@ export interface WorkosConfig {
 }
 
 /**
- * VITE_WORKOS_CLIENT_ID from the build's env (.env.local in development, the production client in
- * a release build). PREPAIR_WORKOS_API and PREPAIR_WORKOS_CLIENT_ID override both at run time;
+ * VITE_WORKOS_CLIENT_ID from the build's env (.env.local in development, the release's
+ * repository variable in a release build). PREPAIR_WORKOS_API and PREPAIR_WORKOS_CLIENT_ID override both at run time;
  * the pair test points them at the WorkOS emulator. Null when the build has no client id.
  */
 export function workosConfig(): WorkosConfig | null {
@@ -124,15 +125,6 @@ function expiresAt(jwt: string): number {
 /** What the browser tab shows after the hand-off. Plain, since it is the system browser's page. */
 function page(text: string): string {
   return `<!doctype html><meta charset="utf-8"><title>prepair</title><body style="font:16px system-ui;margin:4rem auto;max-width:32rem">${text}</body>`;
-}
-
-/** Brings the app back after the browser hand-off. */
-function bringToFront(): void {
-  const window = BrowserWindow.getAllWindows()[0];
-  if (!window) return;
-  if (window.isMinimized()) window.restore();
-  window.show();
-  app.focus({ steal: true });
 }
 
 export async function openAuth(config: WorkosConfig | null): Promise<Auth> {
@@ -313,7 +305,8 @@ export async function openAuth(config: WorkosConfig | null): Promise<Auth> {
             if (settled) return;
             await keep(tokens.data);
             await reply(200, "Signed in. You can close this tab and go back to prepair.");
-            bringToFront();
+            const window = BrowserWindow.getAllWindows()[0];
+            if (window) bringToFront(window);
             const signedIn = user;
             if (signedIn) finish(signedIn);
           } catch (error) {

@@ -97,6 +97,22 @@ Main sets its phase from the page: Learn answers fully, Practice gives hints onl
 - A session is the model's memory of a thread.
   Stopping a reply or rewinding ("Edit from here") ends it, and the next question starts a fresh one with exactly the turns still shown, up to the last 60.
 
+## Notes in the sidebar
+
+A note tab (`components/Note.tsx`) opens to read; the eye and the pencil in its header switch between reading and editing, and a new note opens to edit.
+An edit is saved 500 ms after the last key, and when the tab, the page or the window closes.
+
+The read view (`components/Markdown.tsx`) also shows assistant replies and the partner's notes.
+Its code blocks (`components/CodeBlock.tsx`) have their language, a copy button and syntax colours.
+
+The editor (`components/NoteEditor.tsx`, loaded with the first edit) is CodeMirror with the Markdown itself as its document, so the file is always exactly what was typed, and a file with Windows line breaks keeps them.
+`live-markdown.ts` makes it look like the read view with decorations: it hides the Markdown symbols except on the lines the cursor or selection is on, and draws bullets, task boxes, code block headers and tables in place of their Markdown.
+It decorates only the lines on screen, and a key renders no React component and does not read the text, so typing takes about as long in a 500 KB note as in a small one.
+Keep it that way: no work per key that grows with the note.
+
+`highlight.ts` colours code in both, from the same CodeMirror grammars (`languages.ts`) with the `--hl-*` colours of `tokens.css`.
+A grammar loads when a fence first names its language; until then, and for a language it does not know, the code shows plain.
+
 ## Drill engine
 
 `src/drill-host` makes every drill, exercise and question of a content file playable.

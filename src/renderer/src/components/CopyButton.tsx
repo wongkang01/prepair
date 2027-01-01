@@ -1,23 +1,24 @@
-import { useEffect, useState } from "react";
+// An icon button that copies text and shows a check for a moment once it has.
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 
-/** Copies text to the clipboard, and shows a check for a moment once it has. */
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1200);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  async function copy() {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 1200);
+  }
   return (
     <button
       type="button"
       className="iact"
-      aria-label={label}
+      aria-label={copied ? "Copied" : label}
       title={label}
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => setCopied(true));
-      }}
+      onClick={copy}
     >
       <Icon name={copied ? "check" : "copy"} />
     </button>

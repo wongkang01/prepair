@@ -2,6 +2,7 @@ import type { FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, shell } from "electron";
 import { aiHandlers } from "./ai";
+import { applyBackgroundMode, showWindow } from "./background";
 import { openDrills } from "./drills";
 import { type Games, openGames } from "./games";
 import { registerIpcHandlers } from "./ipc";
@@ -13,16 +14,7 @@ import { openSessionManager, type SessionManager } from "./session";
 import { openSync } from "./sync";
 import { startUpdates, updateHandlers, updateMenuItems } from "./updates";
 
-/**
- * Set by the end-to-end tests: windows open behind the others and never take the keyboard, so
- * what someone types on this computer stays out of them. A covered window still draws.
- */
-const IN_BACKGROUND = process.env.PREPAIR_BACKGROUND === "1";
-if (IN_BACKGROUND) {
-  app.setActivationPolicy?.("accessory");
-  app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
-  app.commandLine.appendSwitch("disable-renderer-backgrounding");
-}
+applyBackgroundMode();
 
 /**
  * Replaces Electron's default menu, which binds Cmd+R to reload: a reload would wipe a running
@@ -84,7 +76,7 @@ function createWindow(notesSync: NotesSync, sessionManager: SessionManager): voi
     },
   });
 
-  window.once("ready-to-show", () => (IN_BACKGROUND ? window.showInactive() : window.show()));
+  window.once("ready-to-show", () => showWindow(window));
   // Flush debounced note edits when switching away while this computer holds the active session.
   window.on("blur", () => {
     if (sessionManager.canWrite()) void notesSync.flushNow();

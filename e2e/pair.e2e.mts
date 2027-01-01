@@ -1633,7 +1633,7 @@ test("stale-base guard preserves a newer revision when taking over with an open 
   const shared = "custom/shared.md";
   const staleBase = readFileSync(join(notesFolderOf(M2), shared), "utf8");
 
-  // Open custom/shared.md in M2's Source mode (M2 takes over to use its window, then hands back to
+  // Open custom/shared.md in M2's editor (M2 takes over to use its window, then hands back to
   // M1, keeping the note open under the cover), then cut M2's network while active M1 updates it.
   await takeOver(M2);
   const sidebarM2 = pageOf(M2).getByRole("complementary", { name: "Sidebar" });
@@ -1641,12 +1641,12 @@ test("stale-base guard preserves a newer revision when taking over with an open 
   await crumbs.getByRole("button").first().click();
   await sidebarM2.getByRole("button", { name: /custom/ }).click();
   await sidebarM2.getByRole("button", { name: /shared\.md/ }).click();
-  const modeBtn = sidebarM2.getByRole("button", { name: "Source" });
+  const modeBtn = sidebarM2.getByRole("button", { name: "Edit", exact: true });
   if ((await modeBtn.getAttribute("aria-pressed")) !== "true") await modeBtn.click();
-  const sourceM2 = sidebarM2.getByLabel("Note source");
+  const editorM2 = sidebarM2.getByLabel("Note editor");
   await untilCondition(
-    async () => (await sourceM2.inputValue()).includes("M1 offline version"),
-    "M2 opened shared.md in source mode",
+    async () => ((await editorM2.textContent()) ?? "").includes("M1 offline version"),
+    "M2 opened shared.md in the editor",
   );
   await takeOver(M1);
   await untilSession(M2, (s) => s.state === "inactive", "M2 inactive with shared.md open");
@@ -1668,8 +1668,8 @@ test("stale-base guard preserves a newer revision when taking over with an open 
   );
   await takeOver(M2);
   await untilCondition(
-    async () => (await sourceM2.inputValue()).includes("M1 newer active edit rev 3"),
-    "M2 open source editor updated to rev 3 on takeover",
+    async () => ((await editorM2.textContent()) ?? "").includes("M1 newer active edit rev 3"),
+    "M2 open editor updated to rev 3 on takeover",
   );
 
   // Even if a stale tab flushes a draft based on the old version, expectedBase protects rev 3.
@@ -2045,10 +2045,10 @@ test("active session: sole computer, write blocking, graceful handoff, switch ba
     const openBtn = sidebarK1.getByRole("button", { name: "Open sidebar" });
     if (await openBtn.count()) await openBtn.click();
     await sidebarK1.getByRole("tab", { name: "hash-tracking.md" }).click();
-    const modeBtn = sidebarK1.getByRole("button", { name: "Source" });
+    const modeBtn = sidebarK1.getByRole("button", { name: "Edit", exact: true });
     if ((await modeBtn.getAttribute("aria-pressed")) !== "true") await modeBtn.click();
-    const sourceK1 = sidebarK1.getByLabel("Note source");
-    await sourceK1.waitFor();
+    const editorK1 = sidebarK1.getByLabel("Note editor");
+    await editorK1.waitFor();
 
     // Record every sessionStatusChanged transition on both windows during handoff.
     const installRecorder = (player: Player) =>
@@ -2062,11 +2062,14 @@ test("active session: sole computer, write blocking, graceful handoff, switch ba
     await Promise.all([installRecorder(K1), installRecorder(K2)]);
 
     const debouncedLine = "Typed inside Note.tsx right before handoff!";
-    const prevNote = await sourceK1.inputValue();
+    const prevNote = readFileSync(join(notesFolderOf(K1), HASH_NOTE), "utf8").replace(
+      /^---\n[\s\S]*?\n---\n/,
+      "",
+    );
     // Play a drill and type into the debounced editor, then trigger K2 takeover IMMEDIATELY (inside
     // Note.tsx's 500 ms debounce window) so the handoff grace window + flush must carry it over.
     await playDrill(K1, "drills/first-repeat");
-    await sourceK1.fill(`${prevNote}\n${debouncedLine}\n`);
+    await editorK1.fill(`${prevNote}\n${debouncedLine}\n`);
     await pageOf(K2).evaluate(() => window.prepair.takeOverSession());
 
     await Promise.all([

@@ -1,16 +1,19 @@
-// A note tab of the sidebar: the note's path as a breadcrumb, its properties, and its body
-// rendered or as editable source. A folder crumb turns the same tab into a folder view, which
+// A note tab of the sidebar: the note's path as a breadcrumb, its properties, and its body, to
+// read or to edit (NoteEditor.tsx, loaded with the first edit). A folder crumb turns the same tab into a folder view, which
 // searches and browses the bundle and creates new notes. Conflict copies and notes too large to
 // sync are marked in the tree and say so at the top of the note.
 import {
   type FormEvent,
   Fragment,
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   isConflictCopy,
   type NoteEntry,
@@ -34,6 +37,9 @@ import { type NoteTab, showNoteIn, updateNoteTab } from "../sidebar";
 import { Icon } from "./Icon";
 import { Markdown } from "./Markdown";
 
+const loadEditor = () => import("./NoteEditor");
+const NoteEditor = lazy(() => loadEditor().then((m) => ({ default: m.NoteEditor })));
+
 const SAVE_DELAY_MS = 500;
 
 type FileState =
@@ -42,10 +48,11 @@ type FileState =
   | {
       status: "ready";
       frontmatter: string;
+      /** The body last read from the disk. A new object each time, which the editor then shows. */
+      loaded: { text: string };
       /** The body as it is on disk, as far as this tab knows. */
       saved: string;
-      /** The body as the player has it. Unsaved while it differs from saved. */
-      draft: string;
+      unsaved: boolean;
       error: string | null;
     };
 
@@ -56,42 +63,62 @@ function message(e: unknown): string {
 /**
  * One note's file: loaded, re-read when it changes on disk unless it has unsaved edits, and
  * saved 500 ms after the last edit with its frontmatter untouched. Pending edits are saved
- * when the tab unmounts, and by notes.ts if the page unloads first.
+ * when the tab unmounts, and by notes.ts if the page unloads first. An edit is kept as a way to
+ * read the text, so a key renders nothing (but the first after a save, which shows "Unsaved")
+ * and copies nothing.
  */
 function useNoteFile(path: string) {
   const [file, setFile] = useState<FileState>({ status: "loading" });
+  /** The state last set, which is ahead of the one rendered until React renders it. */
   const latest = useRef(file);
-  latest.current = file;
+  /** Reads the player's text while it is not saved. */
+  const draft = useRef<(() => string) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const liveRef = useRef(true);
 
-  const load = useCallback(
-    async (force = false) => {
-      const text = await loadNote(path).catch(() => null);
-      if (!liveRef.current) return;
-      setFile((current) => {
-        // Unsaved edits win over local disk edits unless a remote conflict copy already saved them.
-        if (!force && current.status === "ready" && current.draft !== current.saved) return current;
-        if (text === null) return { status: "missing" };
-        const { frontmatter, body } = splitFrontmatter(text);
-        if (!force && current.status === "ready" && current.frontmatter === frontmatter) {
-          // The echo of this tab's own save: nothing changed.
-          if (current.saved === body) return current;
-        }
-        return { status: "ready", frontmatter, saved: body, draft: body, error: null };
-      });
-    },
-    [path],
-  );
+  const update = useCallback((next: FileState) => {
+    latest.current = next;
+    setFile(next);
+  }, []);
+
+  const load = useCallback(async () => {
+    const text = await loadNote(path).catch(() => null);
+    // Unsaved edits win over what is on the disk.
+    if (!liveRef.current || draft.current) return;
+    const current = latest.current;
+    if (text === null) {
+      update({ status: "missing" });
+      return;
+    }
+    const { frontmatter, body } = splitFrontmatter(text);
+    if (
+      current.status === "ready" &&
+      !current.unsaved &&
+      current.frontmatter === frontmatter &&
+      current.saved === body
+    ) {
+      // The echo of this tab's own save: nothing changed.
+      return;
+    }
+    // At once, so no key can land between this and the editor showing the new text.
+    flushSync(() =>
+      update({
+        status: "ready",
+        frontmatter,
+        loaded: { text: body },
+        saved: body,
+        unsaved: false,
+        error: null,
+      }),
+    );
+  }, [path, update]);
 
   useEffect(() => {
     liveRef.current = true;
     void load();
     const off = window.prepair.on("notesChanged", ({ paths }) => {
       if (paths !== null && !paths.includes(path)) return;
-      const current = latest.current;
-      if (current.status === "ready" && current.draft !== current.saved) return;
-      void load();
+      if (!draft.current) void load();
     });
     return () => {
       liveRef.current = false;
@@ -102,40 +129,61 @@ function useNoteFile(path: string) {
   const flush = useCallback(() => {
     clearTimeout(timer.current);
     const current = latest.current;
-    if (current.status !== "ready" || current.draft === current.saved) return;
-    const body = current.draft;
+    const read = draft.current;
+    if (current.status !== "ready" || !read) return;
+    const body = read();
+    if (body === current.saved) {
+      // Edited and then undone.
+      draft.current = null;
+      markUnsaved(path, null);
+      update({ ...current, unsaved: false, error: null });
+      return;
+    }
     const expectedBase = current.frontmatter + current.saved;
     saveNote(path, current.frontmatter + body, expectedBase).then(
       (result) => {
-        if (result.conflictPath) {
+        const now = latest.current;
+        if (now.status !== "ready") return;
+        // Edits made during the save are still unsaved, and have their own save coming.
+        const settled = draft.current === read;
+        if (settled) draft.current = null;
+        if (!result.conflictPath) {
+          update({ ...now, saved: body, unsaved: !settled, error: null });
+        } else if (settled) {
           // A newer remote revision won the canonical path; reload it (draft is in conflictPath).
-          void load(true);
-        } else {
-          setFile((s) => (s.status === "ready" ? { ...s, saved: body, error: null } : s));
+          void load();
         }
       },
-      (e: unknown) => setFile((s) => (s.status === "ready" ? { ...s, error: message(e) } : s)),
+      (e: unknown) => {
+        const now = latest.current;
+        if (now.status === "ready") update({ ...now, error: message(e) });
+      },
     );
-  }, [path, load]);
+  }, [path, load, update]);
 
   // Leaving the tab saves what is pending.
   useEffect(() => flush, [flush]);
 
   const edit = useCallback(
-    (draft: string) => {
+    (read: () => string) => {
       const current = latest.current;
       if (current.status !== "ready") return;
-      const next = { ...current, draft };
-      latest.current = next;
-      setFile(next);
-      markUnsaved(path, current.frontmatter + draft);
+      draft.current = read;
+      markUnsaved(path, () => current.frontmatter + read());
+      if (!current.unsaved) update({ ...current, unsaved: true });
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, SAVE_DELAY_MS);
     },
-    [path, flush],
+    [path, flush, update],
   );
 
-  return { file, edit };
+  /** The body as the player has it, saved or not. */
+  const text = useCallback(() => {
+    const current = latest.current;
+    return draft.current?.() ?? (current.status === "ready" ? current.saved : "");
+  }, []);
+
+  return { file, text, edit };
 }
 
 /** The lines a frontmatter block takes, so body line 1 is file line count + 1. */
@@ -219,16 +267,24 @@ export function Properties({ frontmatter }: { frontmatter: string }) {
   );
 }
 
+/** The note just created from the folder view, whose editor opens with the focus. */
+let created: string | null = null;
+
 /** The note itself: crumbs, saved state and mode in the header row, then the body. */
 function NoteView({ pageKey, tab, path, bundle }: NoteViewProps & { path: string }) {
-  const { file, edit } = useNoteFile(path);
+  const { file, text, edit } = useNoteFile(path);
+  // The editor takes the focus when the player asked to edit, not when its tab is shown again.
+  const [focus, setFocus] = useState<"start" | "end" | null>(created === path ? "end" : null);
+  useEffect(() => {
+    created = null;
+  }, []);
   const body = useRef<HTMLDivElement>(null);
   const folder = dirOf(path);
   const showFolder = (to: string) =>
     updateNoteTab(pageKey, tab.id, { folder: { path: to, naming: false } });
   const openLink = useCallback(
     (target: NoteTarget) =>
-      showNoteIn(pageKey, tab.id, target.path, { line: target.line, mode: "rendered" }),
+      showNoteIn(pageKey, tab.id, target.path, { line: target.line, mode: "read" }),
     [pageKey, tab.id],
   );
   const ready = file.status === "ready";
@@ -239,7 +295,7 @@ function NoteView({ pageKey, tab, path, bundle }: NoteViewProps & { path: string
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs for each reveal of a line
   useEffect(() => {
     const root = body.current;
-    if (!root || !ready || tab.mode !== "rendered") return;
+    if (!root || !ready || tab.mode !== "read") return;
     for (const old of root.querySelectorAll("[data-cited]")) old.removeAttribute("data-cited");
     if (!tab.line) return;
     let best: Element | null = null;
@@ -251,13 +307,13 @@ function NoteView({ pageKey, tab, path, bundle }: NoteViewProps & { path: string
   }, [tab.line, tab.reveal, tab.mode, ready]);
 
   const saved =
-    file.status !== "ready"
-      ? ""
-      : file.error
-        ? "Not saved"
-        : file.draft === file.saved
-          ? "Saved"
-          : "Unsaved";
+    file.status !== "ready" ? "" : file.error ? "Not saved" : file.unsaved ? "Unsaved" : "Saved";
+
+  function setMode(mode: NoteTab["mode"]) {
+    if (mode === tab.mode) return;
+    setFocus("start");
+    updateNoteTab(pageKey, tab.id, { mode, line: null });
+  }
 
   return (
     <>
@@ -276,20 +332,30 @@ function NoteView({ pageKey, tab, path, bundle }: NoteViewProps & { path: string
           >
             {saved}
           </span>
-          <button
-            type="button"
-            className="mode"
-            aria-pressed={tab.mode === "source"}
-            disabled={!ready}
-            onClick={() =>
-              updateNoteTab(pageKey, tab.id, {
-                mode: tab.mode === "source" ? "rendered" : "source",
-                line: null,
-              })
-            }
-          >
-            Source
-          </button>
+          <span className="modes">
+            <button
+              type="button"
+              aria-label="Read"
+              title="Read"
+              aria-pressed={tab.mode === "read"}
+              disabled={!ready}
+              onClick={() => setMode("read")}
+            >
+              <Icon name="eye" />
+            </button>
+            <button
+              type="button"
+              aria-label="Edit"
+              title="Edit"
+              aria-pressed={tab.mode === "edit"}
+              disabled={!ready}
+              onPointerEnter={() => void loadEditor()}
+              onFocus={() => void loadEditor()}
+              onClick={() => setMode("edit")}
+            >
+              <Icon name="pencil" />
+            </button>
+          </span>
         </span>
       </div>
       {conflict && (
@@ -298,7 +364,7 @@ function NoteView({ pageKey, tab, path, bundle }: NoteViewProps & { path: string
           <button
             type="button"
             className="btn xs"
-            onClick={() => showNoteIn(pageKey, tab.id, originalOf(path))}
+            onClick={() => showNoteIn(pageKey, tab.id, originalOf(path), { mode: "read" })}
           >
             Open original
           </button>
@@ -316,18 +382,21 @@ function NoteView({ pageKey, tab, path, bundle }: NoteViewProps & { path: string
         {file.status === "ready" && (
           <>
             <Properties frontmatter={file.frontmatter} />
-            {tab.mode === "source" ? (
-              <textarea
-                className="source"
-                aria-label="Note source"
-                spellCheck={false}
-                value={file.draft}
-                onChange={(e) => edit(e.target.value)}
-              />
+            {tab.mode === "edit" ? (
+              <Suspense fallback={null}>
+                <NoteEditor
+                  text={text}
+                  loaded={file.loaded}
+                  base={folder}
+                  focus={focus}
+                  onEdit={edit}
+                  onOpenNote={openLink}
+                />
+              </Suspense>
             ) : (
               <div className="md" data-testid="note-rendered">
                 <Markdown
-                  text={file.draft}
+                  text={text()}
                   base={folder}
                   lineOffset={lineCount(file.frontmatter)}
                   onOpenNote={openLink}
@@ -385,7 +454,8 @@ function FolderView({ pageKey, tab, bundle, tree }: NoteViewProps & { tree: Note
     event.preventDefault();
     try {
       const { path } = await window.prepair.createNote(folder, name);
-      showNoteIn(pageKey, tab.id, path, { mode: "source" });
+      created = path;
+      showNoteIn(pageKey, tab.id, path, { mode: "edit" });
     } catch (e) {
       setError(message(e));
     }
@@ -455,7 +525,7 @@ function FolderView({ pageKey, tab, bundle, tree }: NoteViewProps & { tree: Note
             folder={folder}
             current={tab.path}
             onFolder={toggle}
-            onNote={(path) => showNoteIn(pageKey, tab.id, path)}
+            onNote={(path) => showNoteIn(pageKey, tab.id, path, { mode: "read" })}
             meta={meta}
           />
           {searching && shown.length === 0 && <p className="muted">No note matches.</p>}
