@@ -318,6 +318,16 @@ async function selectedTab(): Promise<string> {
   ).trim();
 }
 
+/** Records what the window copies from here on, and leaves this computer's clipboard alone. */
+async function recordCopies(): Promise<() => Promise<string[]>> {
+  const copies = await page.evaluateHandle(() => {
+    const copied: string[] = [];
+    navigator.clipboard.writeText = async (text) => void copied.push(text);
+    return copied;
+  });
+  return () => copies.jsonValue();
+}
+
 /** Polls until check passes, so the test waits on the disk and on debounced saves. */
 async function until(
   what: string,
@@ -1984,12 +1994,8 @@ test("a note is edited while it is formatted, and the file is the Markdown as ty
   await savedState("Saved");
   await capture("sidebar-note-edit-table");
 
-  // Code is coloured and copied in both views. The copy is recorded, to leave the clipboard be.
-  await page.evaluate(() => {
-    const copied: string[] = [];
-    Reflect.set(window, "copied", copied);
-    navigator.clipboard.writeText = async (text) => void copied.push(text);
-  });
+  // Code is coloured and copied in both views.
+  const copied = await recordCopies();
   await editor.getByRole("button", { name: "Copy code" }).click();
   await noteMode("Read");
   const rendered = sidebar().getByTestId("note-rendered");
@@ -1997,10 +2003,7 @@ test("a note is edited while it is formatted, and the file is the Markdown as ty
   await rendered.getByRole("button", { name: "Copy code" }).click();
   await rendered.getByRole("button", { name: "Copied" }).waitFor();
   await rendered.getByRole("button", { name: "Copy code" }).waitFor();
-  assert.deepEqual(await page.evaluate(() => Reflect.get(window, "copied")), [
-    "seen = set()",
-    "seen = set()",
-  ]);
+  assert.deepEqual(await copied(), ["seen = set()", "seen = set()"]);
   assert.equal(body(), seededBody);
 });
 
@@ -2254,23 +2257,18 @@ test("a reply is stopped, copied and rewound, and the model forgets what was rew
   assert.ok(partial.split(/\s+/).length < 500, "the reply was cut off");
   assert.match(await ask("How many words did I ask you for? Just the number."), /900/);
 
-  // Copies are the messages' own text, Markdown included. The clipboard is put back after.
+  // Copies are the messages' own text, Markdown included.
   const bold = "Reply with exactly this Markdown and nothing else: **bold** and `code`";
   await ask(bold);
-  const clipboardBefore = await app.evaluate(({ clipboard }) => clipboard.readText());
-  try {
-    const copied = () => app.evaluate(({ clipboard }) => clipboard.readText());
-    await side.getByRole("button", { name: "Copy reply" }).last().click();
-    await until("the reply on the clipboard", async () =>
-      (await copied()).includes("**bold** and `code`"),
-    );
-    await side.getByRole("button", { name: "Copy message" }).last().focus();
-    await capture("assistant-copy");
-    await page.keyboard.press("Enter");
-    await until("the message on the clipboard", async () => (await copied()) === bold);
-  } finally {
-    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), clipboardBefore);
-  }
+  const copied = await recordCopies();
+  await side.getByRole("button", { name: "Copy reply" }).last().click();
+  await until("the reply copied", async () =>
+    Boolean((await copied())[0]?.includes("**bold** and `code`")),
+  );
+  await side.getByRole("button", { name: "Copy message" }).last().focus();
+  await capture("assistant-copy");
+  await page.keyboard.press("Enter");
+  await until("the message copied", async () => (await copied())[1] === bold);
 
   // Rewinding: cancelled, then done from the keyboard.
   const secret = "My secret fruit is the tamarind. Reply with just OK.";
