@@ -1,6 +1,6 @@
 {
   "name": "prepair",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "description": "Ranked interview prep ladder for a pair of players",
