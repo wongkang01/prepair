@@ -45,6 +45,8 @@
   --rail: 64px;
   /* The right sidebar when closed. Its open width is the player's, kept by sidebar.ts. */
   --side-strip: 48px;
+  /* What the page between the sidebars keeps, however wide the right one is set. */
+  --page-min: 400px;
   --content-max: 1140px;
 
   color-scheme: light;

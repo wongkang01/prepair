@@ -274,6 +274,14 @@ Signed in, it shows the account and the sync of attempts and notes, lists confli
 Today shows no partner card and Pair an empty partner slot until there is a real partner: nothing shown is sample people or activity.
 Once paired, the partner's standing opens their notes, read only, in the right sidebar.
 
+### Right sidebar
+
+The right sidebar (`components/SidePanel.tsx`, its state in `sidebar.ts`) keeps one row of tabs per page: notes, chats with the study assistant, and the partner's notes.
+The split button in that row shows a note and a chat together: each pane shows the tab last used of its kind, and a note cited in the chat opens beside it.
+Notes sit above the chat, or left of it once the sidebar is wide enough to give each 320 px.
+The line between them drags, moves with the arrow keys and goes back to half on a double-click.
+The sidebar's width, the split and its share are kept on this computer, and a small window narrows the sidebar without changing the kept width.
+
 ### Sync
 
 `src/main/sync.ts` owns the Convex connection: one `ConvexClient` authenticated with `setAuth`, so the renderer never sees a token and its CSP stays `'self'`.

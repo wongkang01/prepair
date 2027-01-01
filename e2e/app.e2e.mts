@@ -28,6 +28,17 @@
 // - Cmd T inside a textarea types a "t" or is lost, or N and T act without the menu:
 //   "Cmd T and the new-tab menu ...".
 //
+// Ways the split sidebar can fail, all in "notes and chat show together ...":
+// - A pane is missing, too small or on the wrong side at a narrow or a wide sidebar, or the
+//   sidebar squeezes the page out of a small window, or forgets its width there.
+// - Turning it on, moving the divider, a flip of the arrangement or a tab change in one pane loses
+//   the other's draft, scroll or focus.
+// - A tab opens in the wrong pane, or a note cited in the chat hides the chat.
+// - Closing the last tab of a kind leaves an empty pane, or a new one does not bring it back.
+// - The divider ignores the keyboard, its minimum or a double-click, or names the wrong
+//   orientation.
+// - The split or its share is forgotten on restart.
+//
 // Ways Settings can fail, and the test that covers each ("Settings: ..." unless named):
 // - It does not open from the sidebar, or Esc or the close button leave it open.
 // - A name or character edited there does not reach this computer's identity.json or the sidebar.
@@ -2142,6 +2153,192 @@ test("setup and the sidebar's width are remembered across launches", async () =>
   const width = Number(await page.evaluate(() => localStorage.getItem("prepair.sidebar.width")));
   assert.ok(width > 440, `kept width ${width}`);
   assert.ok(Math.abs(((await sidebar().boundingBox())?.width ?? 0) - width) <= 2);
+});
+
+test("notes and chat show together in a split sidebar, at any width, and after a restart", async () => {
+  const notes = () => sidebar().getByRole("group", { name: "Notes", exact: true });
+  const chat = () => sidebar().getByRole("group", { name: "Chat", exact: true });
+  const toggle = () => sidebar().getByRole("button", { name: "Show notes and chat together" });
+  const divider = () => sidebar().getByRole("separator", { name: "Resize notes and chat" });
+  const edge = () => sidebar().getByRole("separator", { name: "Resize sidebar" });
+  const composer = () => chat().getByLabel("Ask the assistant");
+  const box = async (of: ReturnType<typeof notes>) => {
+    const found = await of.boundingBox();
+    assert.ok(found, "it is on screen");
+    return found;
+  };
+  const drag = async (of: ReturnType<typeof notes>, dx: number, dy: number) => {
+    const { x, y, width, height } = await box(of);
+    const [fromX, fromY] = [x + width / 2, y + height / 2];
+    await page.mouse.move(fromX, fromY);
+    await page.mouse.down();
+    await page.mouse.move(fromX + dx, fromY + dy, { steps: 5 });
+    await page.mouse.up();
+  };
+  const resize = (width: number) =>
+    app.evaluate(
+      ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]?.setContentSize(w, 800),
+      width,
+    );
+  const near = (a: number, b: number, what: string) =>
+    assert.ok(Math.abs(a - b) <= 3, `${what}: ${a}, ${b}`);
+  const activeTabs = async () =>
+    (await sidebar().locator('[role="tab"][aria-selected="true"]').allTextContents()).map((t) =>
+      t.trim(),
+    );
+
+  // On a page without a note, the split adds the notes folder beside the thread.
+  await nav("Today");
+  await resetSidebar();
+  assert.deepEqual(await tabNames(), ["Today"]);
+  await composer().fill("Half a question");
+  await toggle().click();
+  await notes().getByLabel("Search notes").waitFor();
+  assert.deepEqual(await tabNames(), ["Today", "prepair"]);
+  assert.equal(await composer().inputValue(), "Half a question");
+  assert.equal(await composer().evaluate((el) => el === document.activeElement), true);
+  await toggle().click();
+  await notes().waitFor({ state: "detached" });
+
+  // On a subconcept with only its note open, a thread is added, and typing goes on in the note.
+  await nav("Ladder");
+  await page.getByRole("button", { name: /Hash Tracking/ }).click();
+  await heading("Hash Tracking");
+  await resetSidebar();
+  await sidebar().getByRole("button", { name: "Close thread tab" }).click();
+  await notes().getByRole("button", { name: "Source" }).click();
+  const source = notes().getByLabel("Note source");
+  await source.focus();
+  await toggle().click();
+  await composer().waitFor();
+  assert.equal(await toggle().getAttribute("aria-pressed"), "true");
+  assert.equal(await source.evaluate((el) => el === document.activeElement), true);
+  assert.deepEqual(await activeTabs(), ["hash-tracking.md", "Hash Tracking"]);
+  await notes().getByRole("button", { name: "Source" }).click();
+
+  // Narrow, down to the minimum: notes above chat, each the full width.
+  await drag(edge(), 250, 0);
+  near((await box(sidebar())).width, 320, "the minimum width");
+  let [n, c] = [await box(notes()), await box(chat())];
+  near(n.width, c.width, "stacked widths");
+  near(n.height, c.height, "stacked halves");
+  near(n.y + n.height, c.y, "chat is under notes");
+  assert.equal(await divider().getAttribute("aria-orientation"), "horizontal");
+  await capture("sidebar-split-narrow");
+
+  // The divider: dragged, held at each pane's minimum, moved by key, and halved again.
+  const draft = "A draft that must survive";
+  await composer().fill(draft);
+  const scroller = notes().locator(".sbody");
+  const scrollTop = () => scroller.evaluate((el) => el.scrollTop);
+  await drag(divider(), 0, -70);
+  near((await box(notes())).height, n.height - 70, "dragged up");
+  await drag(divider(), 0, -400);
+  near((await box(notes())).height, 160, "the notes minimum");
+  await drag(divider(), 0, 700);
+  assert.ok((await box(chat())).height >= 160, "the chat minimum");
+  assert.equal(await chat().getByRole("button", { name: "Send" }).isVisible(), true);
+  await divider().dblclick();
+  near((await box(notes())).height, n.height, "halved");
+  await scroller.evaluate((el) => el.scrollTo(0, 60));
+  await divider().focus();
+  await page.keyboard.press("ArrowUp");
+  near((await box(notes())).height, n.height - 16, "one key press");
+  assert.equal(await scrollTop(), 60);
+
+  // Wide: notes left of chat. In this window the page keeps its 400 px.
+  await drag(edge(), -900, 0);
+  near((await box(page.getByRole("main"))).width, 400, "the page's width");
+  [n, c] = [await box(notes()), await box(chat())];
+  near(n.y, c.y, "side by side");
+  near(n.height, c.height, "side by side heights");
+  near(n.x + n.width, c.x, "chat is right of notes");
+  assert.ok(n.width >= 320 && c.width >= 320, `${n.width} and ${c.width}`);
+  assert.equal(await divider().getAttribute("aria-orientation"), "vertical");
+  assert.equal(await composer().inputValue(), draft);
+  await capture("sidebar-split-wide-small-window");
+
+  // A larger window allows more, and shrinking it holds the width back only while it is small.
+  await resize(1600);
+  await until("the larger window", () => page.evaluate(() => window.innerWidth === 1600));
+  await drag(edge(), -250, 0);
+  const wide = (await box(sidebar())).width;
+  assert.ok(wide > 850, `${wide}`);
+  await divider().focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await capture("sidebar-split-wide");
+  await resize(1100);
+  await until("the page to keep its width in a small window", async () => {
+    const main = await box(page.getByRole("main"));
+    return Math.abs(main.width - 400) <= 2;
+  });
+  near((await box(notes())).width, (await box(chat())).width, "halves in the small window");
+  await resize(1600);
+  await until(
+    "the remembered width",
+    async () => Math.abs((await box(sidebar())).width - wide) <= 2,
+  );
+  assert.equal(await composer().inputValue(), draft);
+
+  // Each pane follows its own kind of tab. A note opened from the chat leaves the chat in view.
+  await notes().getByRole("link", { name: "Big-O" }).click();
+  await notes().getByRole("heading", { name: "Big-O from Code Structure" }).waitFor();
+  await chat().getByRole("button", { name: "hash-tracking.md", exact: true }).click();
+  await notes()
+    .getByText(/lantern ledger/)
+    .waitFor();
+  assert.equal(await composer().inputValue(), draft);
+  assert.deepEqual(await activeTabs(), ["Hash Tracking", "hash-tracking.md"]);
+  await sidebar().getByRole("tab", { name: "big-o-from-code-structure.md" }).click();
+  await notes().getByRole("heading", { name: "Big-O from Code Structure" }).waitFor();
+  assert.equal(await composer().inputValue(), draft);
+  const props = notes().getByRole("button", { name: /Properties/ });
+  await props.click();
+  await page.keyboard.press("Meta+t");
+  await sidebar().getByRole("menu", { name: "New tab" }).waitFor();
+  await page.keyboard.press("t");
+  await until("the new thread", async () => (await composer().inputValue()) === "");
+  assert.equal(await props.getAttribute("aria-expanded"), "true");
+
+  // With the last thread closed the notes take the whole sidebar; a new thread splits it again.
+  await sidebar().getByRole("button", { name: "Close thread tab" }).first().click();
+  await sidebar().getByRole("button", { name: "Close thread tab" }).click();
+  await chat().waitFor({ state: "detached" });
+  assert.equal(await divider().count(), 0);
+  near((await box(notes())).width, wide, "one pane, full width");
+  assert.deepEqual(await activeTabs(), ["big-o-from-code-structure.md"]);
+  await page.keyboard.press("Meta+t");
+  await sidebar().getByRole("menu", { name: "New tab" }).waitFor();
+  await page.keyboard.press("t");
+  await composer().waitFor();
+  const share = (await box(notes())).width / wide;
+
+  // The split and its share come back with the app.
+  await app.close();
+  page = await launch();
+  await heading("Today");
+  await resize(1600);
+  await composer().waitFor();
+  await notes().getByLabel("Search notes").waitFor();
+  await until(
+    "the remembered width after a restart",
+    async () => Math.abs((await box(sidebar())).width - wide) <= 2,
+  );
+  assert.ok(Math.abs((await box(notes())).width / wide - share) < 0.01, "the remembered share");
+  assert.equal(await toggle().getAttribute("aria-pressed"), "true");
+  // Today fits what is left of the window.
+  assert.equal(
+    await page.getByRole("main").evaluate((el) => el.scrollWidth <= el.clientWidth),
+    true,
+  );
+  await capture("sidebar-split-restarted");
+
+  // Off again, one tab shows, as before.
+  await toggle().click();
+  await notes().waitFor({ state: "detached" });
+  assert.deepEqual(await activeTabs(), ["Today"]);
+  await resize(1280);
 });
 
 test("drill completion survives a restart: it comes from the attempt log", async () => {

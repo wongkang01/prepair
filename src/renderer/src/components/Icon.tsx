@@ -81,6 +81,12 @@ const paths = {
       <path d="M14.5 4.5v15" />
     </>
   ),
+  split: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M3.5 12h17" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof paths;
