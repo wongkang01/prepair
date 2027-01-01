@@ -22,8 +22,11 @@ const api = {
   submitAnswer: (matchId, text) => invoke("submitAnswer", matchId, text),
   abortMatch: (matchId) => invoke("abortMatch", matchId),
   startAssistant: (context, earlier) => invoke("startAssistant", context, earlier),
-  askAssistant: (sessionId, text, context) => invoke("askAssistant", sessionId, text, context),
+  askAssistant: (sessionId, question, context) =>
+    invoke("askAssistant", sessionId, question, context),
   closeAssistant: (sessionId) => invoke("closeAssistant", sessionId),
+  getAssistantModels: () => invoke("getAssistantModels"),
+  setAssistantChoice: (choice) => invoke("setAssistantChoice", choice),
   listNotes: () => invoke("listNotes"),
   readNote: (path) => invoke("readNote", path),
   writeNote: (path, content, expectedBase) => invoke("writeNote", path, content, expectedBase),

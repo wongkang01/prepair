@@ -2,11 +2,22 @@
 // survives switching tabs, and the page context every question is sent with.
 // A thread belongs to one phase. The sidebar replaces a page's threads when its phase changes
 // (see sidebar.ts), and a thread never sends or shows under another phase.
+// A session is the model's memory of a thread. Stopping a reply or rewinding ends it, and the next
+// question starts a fresh one that is given exactly the turns the thread still shows.
 import { useMemo, useSyncExternalStore } from "react";
 import { assistantPhase } from "../../ai-host/phase";
-import type { AssistantContext, AssistantPhase, AssistantTurn } from "../../shared/ipc";
+import type {
+  AssistantChoice,
+  AssistantContext,
+  AssistantModels,
+  AssistantPhase,
+  AssistantQuestion,
+  AssistantTurn,
+  ItemView,
+} from "../../shared/ipc";
 import { notePathFor } from "../../shared/notes";
 import { useDrills, useSubconcept } from "./data";
+import { questionText } from "./question";
 import type { Route } from "./routes";
 import { assistantStep, findItem } from "./steps";
 
@@ -22,6 +33,18 @@ export interface Thread {
   streaming: string;
   state: AssistantState;
   error: string | null;
+}
+
+/** An item as the page shows it before an answer: its prompt, its program and what it asks. */
+function itemText(item: ItemView): string {
+  const program = "program" in item ? item.program : "starter" in item ? item.starter : "";
+  const files =
+    typeof program === "string" ? [program] : program.map((f) => `# ${f.path}\n${f.code}`);
+  return [
+    `${item.title}: ${item.prompt.join(" ")}`,
+    ...files.filter(Boolean).map((code) => `\`\`\`python\n${code}\n\`\`\``),
+    ...("checkpoints" in item ? item.checkpoints.map((c) => `Asked: ${c.question}`) : []),
+  ].join("\n");
 }
 
 /**
@@ -62,8 +85,7 @@ export function useAssistantContext(route: Route): AssistantContext {
             .join("\n\n")
             .replaceAll("`", ""),
           problems: items.flatMap((item) => (item.kind === "problem" ? [item.problem.title] : [])),
-          // The open item's own prompt, never its answers.
-          drills: task ? [`${task.title}: ${task.prompt.join(" ")}`] : [],
+          drills: task ? [itemText(task)] : [],
         },
       };
     }
@@ -77,11 +99,13 @@ const threads = new Map<string, Thread>();
 const sessions = new Map<string, { id: string; phase: AssistantPhase }>();
 /** In-flight startAssistant calls, so prepareThread and ask share one startup. */
 const starting = new Map<string, Promise<{ id: string; phase: AssistantPhase } | null>>();
+/** What is typed in each thread's box and not sent. */
+const drafts = new Map<string, string>();
+/** Streamed text not shown yet, by thread: it is added to the thread once a frame. */
+const incoming = new Map<string, string>();
 const listeners = new Set<() => void>();
 let nextId = 0;
 let listening = false;
-/** Bumped by clearThreads so a pre-start in flight during a match start is dropped. */
-let generation = 0;
 
 function emit(): void {
   for (const listener of listeners) listener();
@@ -98,6 +122,12 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** Shows the streamed text that has arrived since the last frame. */
+function showIncoming(): void {
+  for (const [id, text] of incoming) update(id, (t) => ({ streaming: t.streaming + text }));
+  incoming.clear();
+}
+
 function listen(): void {
   if (listening) return;
   listening = true;
@@ -106,9 +136,11 @@ function listen(): void {
     if (!id) return;
     switch (event.type) {
       case "assistant_delta":
-        update(id, (t) => ({ streaming: t.streaming + event.text }));
+        if (incoming.size === 0) requestAnimationFrame(showIncoming);
+        incoming.set(id, (incoming.get(id) ?? "") + event.text);
         break;
       case "assistant_message":
+        incoming.delete(id);
         update(id, (t) => ({
           streaming: "",
           turns: [...t.turns, { role: "assistant", text: event.text }],
@@ -120,9 +152,10 @@ function listen(): void {
       case "assistant_failed": {
         const thread = threads.get(id);
         sessions.delete(id);
+        incoming.delete(id);
         // Ignore a silent failure from a pre-started session before the player has asked anything.
         if (thread?.state === "thinking") {
-          update(id, () => ({ state: "failed", error: event.message }));
+          update(id, () => ({ streaming: "", state: "failed", error: event.message }));
         }
         break;
       }
@@ -140,9 +173,12 @@ export function createThread(phase: AssistantPhase, title: string): string {
   return id;
 }
 
+/** Ends a thread's session, or the one it is starting, with any reply in progress. */
 function endSession(id: string): void {
   const session = sessions.get(id);
   sessions.delete(id);
+  starting.delete(id);
+  incoming.delete(id);
   if (session) void window.prepair.closeAssistant(session.id).catch(() => undefined);
 }
 
@@ -150,6 +186,7 @@ function endSession(id: string): void {
 export function closeThread(id: string): void {
   endSession(id);
   threads.delete(id);
+  drafts.delete(id);
   emit();
 }
 
@@ -158,7 +195,9 @@ export function closeThread(id: string): void {
  * and the book stays closed: nothing said before the match is shown after it.
  */
 export function clearThreads(): void {
-  generation += 1;
+  drafts.clear();
+  starting.clear();
+  incoming.clear();
   for (const id of threads.keys()) {
     sessions.delete(id);
     update(id, () => ({ turns: [], streaming: "", state: "idle", error: null }));
@@ -173,15 +212,16 @@ function ensureSession(
   if (existing) return Promise.resolve(existing);
   const pending = starting.get(id);
   if (pending) return pending;
-  const gen = generation;
-  // A thread that already has turns is getting a session to replace one main closed for being
-  // idle. The new session is given the conversation so far, without the question being asked.
-  const turns = threads.get(id)?.turns ?? [];
-  const earlier = turns.at(-1)?.role === "you" ? turns.slice(0, -1) : turns;
+  // A thread that already has turns is getting a session to replace one that was closed. The new
+  // session is given the conversation so far, without the question being asked.
+  const thread = threads.get(id);
+  const turns = thread?.turns ?? [];
+  const earlier = thread?.state === "thinking" ? turns.slice(0, -1) : turns;
   const run = window.prepair.startAssistant(context, earlier).then((started) => {
     const current = threads.get(id);
-    // The tab closed, changed phase, or a recall match began while starting: drop the session.
-    if (gen !== generation || !current || current.phase !== started.phase) {
+    // The tab closed, the reply was stopped, the thread rewound or a recall match began while it
+    // was starting: drop the session.
+    if (starting.get(id) !== run || !current || current.phase !== started.phase) {
       void window.prepair.closeAssistant(started.sessionId).catch(() => undefined);
       return null;
     }
@@ -221,19 +261,24 @@ function titleFrom(question: string): string {
  * Asks a question in a thread with the page the player is on. Ignored when the page is now in
  * another phase than the thread, or in Testing.
  */
-export function ask(id: string, text: string, context: AssistantContext): void {
+export function ask(id: string, question: AssistantQuestion, context: AssistantContext): void {
   const thread = threads.get(id);
-  const question = text.trim();
   const phase = assistantPhase(context);
-  if (!thread || !question || phase === "testing" || phase !== thread.phase) return;
+  if (!thread || phase === "testing" || phase !== thread.phase) return;
+  const asked: AssistantTurn = { role: "you", ...question };
   update(id, (t) => ({
-    title: t.turns.length === 0 ? titleFrom(question) : t.title,
-    turns: [...t.turns, { role: "you", text: question }],
+    title: t.turns.length === 0 ? titleFrom(questionText(question)) : t.title,
+    turns: [...t.turns, asked],
     state: "thinking",
     error: null,
   }));
+  // False once the player has stopped the reply, or the thread is cleared or closed.
+  const waiting = () => threads.get(id)?.turns.at(-1) === asked;
   void (async () => {
     try {
+      // A model picked just before asking applies to this question.
+      await choosing;
+      if (!waiting()) return;
       const session = await ensureSession(id, context);
       if (!session) return;
       try {
@@ -241,16 +286,90 @@ export function ask(id: string, text: string, context: AssistantContext): void {
       } catch (e) {
         // Main closes idle assistant sessions after a timeout or past its cap. Start a new one,
         // which is given the conversation so far.
-        if (!message(e).includes("No assistant session")) throw e;
+        if (!message(e).includes("No assistant session") || !waiting()) throw e;
         sessions.delete(id);
         const fresh = await ensureSession(id, context);
         if (!fresh) return;
         await window.prepair.askAssistant(fresh.id, question, context);
       }
     } catch (e) {
-      update(id, () => ({ state: "failed", error: message(e) }));
+      if (waiting()) update(id, () => ({ state: "failed", error: message(e) }));
     }
   })();
+}
+
+/** Stops the reply in progress. What was said so far stays, and the thread can go on. */
+export function stop(id: string): void {
+  if (threads.get(id)?.state !== "thinking") return;
+  showIncoming();
+  endSession(id);
+  update(id, (t) => ({
+    turns: [...t.turns, { role: "assistant", text: t.streaming.trim(), stopped: true }],
+    streaming: "",
+    state: "ready",
+  }));
+}
+
+/**
+ * Drops one of the player's messages and everything after it, and puts the message back in the
+ * box. The model forgets them too: its session ends, and the next is given only the turns kept.
+ */
+export function rewind(id: string, index: number): void {
+  const thread = threads.get(id);
+  const turn = thread?.turns[index];
+  if (!thread || turn?.role !== "you" || thread.state === "thinking") return;
+  endSession(id);
+  drafts.set(id, questionText(turn));
+  const state = index === 0 ? "idle" : "ready";
+  update(id, (t) => ({ turns: t.turns.slice(0, index), state, error: null }));
+}
+
+export function setDraft(id: string, text: string): void {
+  drafts.set(id, text);
+  emit();
+}
+
+export function useDraft(id: string): string {
+  return useSyncExternalStore(subscribe, () => drafts.get(id) ?? "");
+}
+
+let models: AssistantModels | null = null;
+/** The save of the latest pick, which the next question waits for. */
+let choosing: Promise<void> = Promise.resolve();
+
+/** Loads what the assistant can run on. Called again when Claude Code may have changed. */
+export function loadModels(): void {
+  window.prepair.getAssistantModels().then(
+    (loaded) => {
+      models = loaded;
+      emit();
+    },
+    () => undefined,
+  );
+}
+
+/** Picks the model and effort of every thread's next question. */
+export function chooseModel(choice: AssistantChoice): void {
+  if (!models) return;
+  models = { ...models, choice };
+  emit();
+  const save = choosing
+    .then(() => window.prepair.setAssistantChoice(choice))
+    .then(
+      (saved) => {
+        if (choosing !== save) return;
+        models = saved;
+        emit();
+      },
+      // Refused: show what it really runs on.
+      loadModels,
+    );
+  choosing = save;
+}
+
+/** The assistant's models and choice, or null until loaded. */
+export function useModels(): AssistantModels | null {
+  return useSyncExternalStore(subscribe, () => models);
 }
 
 function subscribe(listener: () => void): () => void {

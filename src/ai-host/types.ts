@@ -2,6 +2,7 @@
 import type { PlayerNotes, Subconcept } from "../content/schema";
 import type { JudgeRequest, JudgeVerdict } from "../drill-host/types";
 import type { Grade } from "./grade";
+import type { SkillName } from "./skills";
 
 /** Result of looking for the local Claude Code install. */
 /**
@@ -108,7 +109,10 @@ export interface AssistantContext {
     primer: string;
     /** Titles of the subconcept's linked problems. */
     problems: string[];
-    /** Prompts of the drills on the page, without answers. Empty off the drills step. */
+    /**
+     * The open drill, exercise or question: its prompt and any program it shows, without
+     * answers. Empty when none is open.
+     */
     drills: string[];
   };
 }
@@ -132,20 +136,50 @@ export interface NotesReader {
   read(path: string): Promise<string | null>;
 }
 
-/** One thing said in an assistant conversation. */
-export interface AssistantTurn {
-  role: "you" | "assistant";
-  text: string;
+/** How hard a model thinks, as Claude Code names it. */
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
+/** A model the player's Claude Code offers. */
+export interface AssistantModel {
+  /** The full model id, such as claude-opus-5-5. */
+  id: string;
+  name: string;
+  /** The effort levels the model has, lowest first. Empty for a model without them. */
+  efforts: Effort[];
 }
+
+/** What the assistant answers with. `effort` is null for a model without effort levels. */
+export interface AssistantChoice {
+  model: string;
+  effort: Effort | null;
+}
+
+/** A question to the assistant, as the player composed it. */
+export interface AssistantQuestion {
+  /** What they typed, without the skill. Mentions stay in it as @path. Can be empty with a skill. */
+  text: string;
+  skill: SkillName | null;
+  /** The paths of the notes they mentioned. */
+  notes: string[];
+}
+
+/** One thing said in an assistant conversation. */
+export type AssistantTurn =
+  | ({ role: "you" } & AssistantQuestion)
+  /** `stopped`: the player cut the reply off here, maybe before its first word. */
+  | { role: "assistant"; text: string; stopped?: boolean };
 
 export interface AssistantInput {
   /** Fixed for the session. A new phase needs a new session. */
   phase: AssistantPhase;
   /**
    * What was said in this conversation before, oldest first, when the session replaces one
-   * that was closed. Sent to the model with the first question, so it keeps its memory.
+   * that was closed: for being idle, by a stopped reply or by a rewind. Sent to the model with
+   * the first question, so it knows exactly these turns.
    */
   earlier?: readonly AssistantTurn[];
+  /** The model and effort to start on. Each question can change them. */
+  choice: AssistantChoice;
   notes: NotesReader;
   onEvent: (event: AssistantEvent) => void;
 }
@@ -154,10 +188,11 @@ export interface AssistantSession {
   readonly id: string;
   readonly phase: Exclude<AssistantPhase, "testing">;
   /**
-   * Sends a question with the page the player is on. Throws when that page belongs to another
-   * phase, or while the previous reply is still streaming.
+   * Sends a question with the page the player is on, answered by the given model and effort.
+   * Throws when that page belongs to another phase, or while the previous reply is still
+   * streaming. The question's notes must exist: the caller checks them.
    */
-  ask(text: string, context: AssistantContext): void;
+  ask(question: AssistantQuestion, context: AssistantContext, choice: AssistantChoice): void;
   close(): void;
   /** What the session reported about itself at startup. Resolves after the first question. */
   readonly info: Promise<SessionInfo>;
@@ -169,6 +204,8 @@ export interface AiHost {
   detect(configDir: string | null): Promise<ClaudeStatus>;
   /** Runs one recall match through the given install. */
   startMatch(claude: ReadyClaude, input: MatchInput): MatchSession;
+  /** The models the given install offers for the assistant. */
+  assistantModels(claude: ReadyClaude): Promise<AssistantModel[]>;
   /** Starts an assistant conversation for one phase. Throws for the Testing phase. */
   startAssistant(claude: ReadyClaude, input: AssistantInput): AssistantSession;
   /** Marks drill answers against the content's recorded answers, for the drill engine. */

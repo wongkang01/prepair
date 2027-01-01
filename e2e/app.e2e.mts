@@ -7,11 +7,12 @@
 // system design table, multiple-choice and form question right and wrong, and a written
 // exercise right, checks that completion survives a restart, checks navigation (history, restored
 // scroll and track, the rail, the app menu), drives the right sidebar's notes and threads over
-// a notes folder in a temp directory (PREPAIR_NOTES_DIR), asks the assistant a question in
+// a notes folder in a temp directory (PREPAIR_NOTES_DIR), works the assistant's input box, picks
+// its model, stops, copies and rewinds its replies, asks it a question in
 // Learn answered from a seeded note (which it must cite) and verifies switching to Practice
 // resets the thread under hints-only rules, then plays one real recall match in the content pane,
-// closed book, to a graded result. Real sessions spend subscription quota: one match, one
-// assistant reply and the judge's marking of free-text drill answers per run.
+// closed book, to a graded result. Real sessions spend subscription quota: one match, ten short
+// assistant replies and the judge's marking of free-text drill answers per run.
 // Screenshots, the match transcript and the assistant transcript go to
 // artifacts/e2e-app/<timestamp>/.
 //
@@ -25,6 +26,13 @@
 //   test.
 // - A thread leaks across a phase change: the assistant test.
 // - The sidebar is reachable during a match: the match test.
+// - The assistant's input box does not grow, grows without end, loses its draft on a tab switch, or
+//   Enter sends while an input method composes: "Cmd T ..." and "the input box ...".
+// - A picked model or effort is not used, kept or refused when Claude Code does not offer it; "@"
+//   or "/" cannot be used by keyboard, or the model does not learn what was picked: "the input
+//   box ...".
+// - Stop loses what was said or ends the thread; a copy is not the message's own text; a rewound
+//   message is still known to the model: "a reply is stopped ...".
 // - Cmd T inside a textarea types a "t" or is lost, or N and T act without the menu:
 //   "Cmd T and the new-tab menu ...".
 //
@@ -1857,6 +1865,10 @@ test("Cmd T and the new-tab menu open notes and threads; tabs close and stay per
   assert.equal(await menu.count(), 0);
   assert.deepEqual(await tabNames(), ["hash-tracking.md", "Hash Tracking", "Hash Tracking"]);
   assert.equal(await sidebar().getByLabel("Ask the assistant").inputValue(), "");
+  // The other thread's draft is still in its box.
+  await sideTabs().nth(1).click();
+  assert.equal(await composer.inputValue(), "abct");
+  await sideTabs().nth(2).click();
 
   // N: a folder view at the current note's folder with a name field. The note it creates opens.
   await page.keyboard.press("Meta+t");
@@ -1916,15 +1928,230 @@ test("Cmd T and the new-tab menu open notes and threads; tabs close and stay per
   assert.ok(Math.abs(stored - width) <= 2, `stored ${stored}, shown ${width}`);
 });
 
-test("the assistant reads and cites notes in Learn, and resets threads in Practice", async () => {
+/** Opens a Learn lesson of Hash Tracking with a fresh thread, and returns its input box. */
+async function freshThread() {
   await nav("Ladder");
   await page.getByRole("button", { name: /Hash Tracking/ }).click();
-  // A lesson is in Learn.
   await expand("Learn");
   await overviewRow("A set stores values").click();
-  const assistant = sidebar();
   await resetSidebar();
-  await assistant.getByRole("tab", { name: "Hash Tracking", exact: true }).click();
+  await sidebar().getByRole("tab", { name: "Hash Tracking", exact: true }).click();
+  return sidebar().getByLabel("Ask the assistant");
+}
+
+test("the input box: grows, and picks a model, an effort, notes and skills by keyboard", async () => {
+  // A note whose name holds a space, which only its mention points at.
+  const owlNote = "dsa/arrays/owl rule.md";
+  writeFileSync(
+    join(notesDir, owlNote),
+    "# Owl rule\n\nThe owl rule is: count the feathers twice.\n",
+  );
+  const box = await freshThread();
+  const side = sidebar();
+  const asked = side.locator('[data-role="you"]');
+
+  // Two lines, then it grows, then it scrolls.
+  const height = async () => (await box.boundingBox())?.height ?? 0;
+  const empty = await height();
+  await box.fill("one\ntwo\nthree\nfour");
+  const four = await height();
+  await box.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n"));
+  const full = await height();
+  assert.ok(empty < 70 && four > empty && full > four && full < 220, `${empty} ${four} ${full}`);
+  await box.fill("one");
+  await box.press("Shift+Enter");
+  assert.equal(await box.inputValue(), "one\n");
+  // The Enter that ends a composition is the input method's.
+  await box.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  assert.equal(await asked.count(), 0);
+  await box.fill("");
+
+  // The model and the effort, from what this Claude Code offers.
+  const { models, choice } = await page.evaluate(() => window.prepair.getAssistantModels());
+  const from = models.findIndex((m) => m.id === choice.model);
+  assert.deepEqual(choice, { model: "claude-opus-5-5", effort: "low" });
+  const to = models.findIndex((m, i) => i !== from && m.efforts.includes("medium"));
+  const target = models[to];
+  assert.ok(from >= 0 && target, "the default and another model are offered");
+  assert.equal(new Set(models.map((m) => m.id)).size, models.length);
+  const kept = await ask("The word of the day is quartzite. Reply with just OK.");
+  assert.match(kept, /ok/i);
+  const picker = side.getByRole("button", { name: /^Model and effort/ });
+  assert.match((await picker.getAttribute("aria-label")) ?? "", /: .*, Low$/);
+  const popup = side.getByRole("dialog", { name: "Model and effort" });
+  await picker.click();
+  await popup.waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await popup.count(), 0);
+  await page.keyboard.press("Enter");
+  await popup.waitFor();
+  await side.getByText("Context", { exact: true }).click();
+  assert.equal(await popup.count(), 0);
+  await picker.click();
+  for (let i = from; i !== to; i += Math.sign(to - from)) {
+    await page.keyboard.press(to > from ? "ArrowDown" : "ArrowUp");
+  }
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await capture("assistant-model-and-effort");
+  await page.keyboard.press("Enter");
+  assert.equal(await popup.count(), 0);
+  assert.equal(await picker.getAttribute("aria-label"), `Model and effort: ${target.name}, Medium`);
+  const choiceFile = join(userDataDir, "assistant-choice.json");
+  await until("the choice on disk", () => existsSync(choiceFile));
+  await until(
+    "the picked model on disk",
+    () =>
+      readFileSync(choiceFile, "utf8") === JSON.stringify({ model: target.id, effort: "medium" }),
+  );
+  await assert.rejects(
+    page.evaluate(() =>
+      window.prepair.setAssistantChoice({ model: "no-such-model", effort: null }),
+    ),
+    /does not offer/,
+  );
+  // The thread goes on under the new model with its conversation.
+  assert.match(await ask("What is the word of the day? Reply with just the word."), /quartzite/i);
+
+  // "@": the best match first, and Escape closes the menu without touching the text.
+  const notesMenu = side.getByRole("listbox", { name: "Notes" });
+  await until("the new note in the tree", async () => {
+    await box.fill("");
+    await box.pressSequentially("What is the rule in @rule");
+    return (await notesMenu.getByRole("option", { name: /owl rule\.md/ }).count()) > 0;
+  });
+  await page.keyboard.press("Escape");
+  assert.equal(await notesMenu.count(), 0);
+  await box.fill("");
+  await box.pressSequentially("What is the rule in @arrays");
+  await notesMenu.waitFor();
+  await page.keyboard.press("ArrowDown");
+  await capture("assistant-mention-menu");
+  for (let i = 0; i < "arrays".length; i += 1) await page.keyboard.press("Backspace");
+  await box.pressSequentially("owl");
+  await page.keyboard.press("Enter");
+  assert.equal(await box.inputValue(), `What is the rule in @${owlNote} `);
+  assert.deepEqual(await side.locator(".askbox mark").allTextContents(), [`@${owlNote}`]);
+  await box.pressSequentially("? Quote it.");
+  await page.keyboard.press("Enter");
+  const replies = side.locator('[data-role="assistant"]');
+  await until("the reply about the note", async () => (await replies.count()) === 3, 180_000);
+  assert.match((await replies.last().textContent()) ?? "", /feathers twice/i);
+  await capture("assistant-mention-sent");
+  await asked.last().getByRole("button", { name: "owl rule.md" }).click();
+  assert.equal(await selectedTab(), "owl rule.md");
+  await side.getByRole("tab", { name: /The word of the day/ }).click();
+
+  // "/" at the start: three skills, one chosen with Tab, and a skill alone can be sent.
+  const skillsMenu = side.getByRole("listbox", { name: "Skills" });
+  await box.pressSequentially("/");
+  await skillsMenu.waitFor();
+  assert.equal(await skillsMenu.getByRole("option").count(), 3);
+  await capture("assistant-skills-menu");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  assert.equal(await box.inputValue(), "/trace ");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  assert.equal(await box.inputValue(), "", "a token is deleted as a whole");
+  const quiz = await ask("/quiz-me");
+  assert.equal(await asked.last().locator(".tok").textContent(), "quiz-me");
+  assert.match(quiz, /\?/);
+  await capture("assistant-skill-sent");
+  assistantLog.push(
+    "## A skill alone",
+    "",
+    "**player:** /quiz-me",
+    "",
+    `**assistant:** ${quiz}`,
+    "",
+  );
+});
+
+test("a reply is stopped, copied and rewound, and the model forgets what was rewound", async () => {
+  const box = await freshThread();
+  const side = sidebar();
+  const asked = side.locator('[data-role="you"]');
+  const essay = "Explain how a hash table works, in plain prose of about 900 words.";
+
+  await box.fill(essay);
+  await box.press("Meta+Enter");
+  const streaming = side.locator(".reply:not([data-role])");
+  await until(
+    "the reply to stream",
+    async () =>
+      ((await streaming.count()) ? ((await streaming.textContent()) ?? "") : "").length > 80,
+    120_000,
+  );
+  assert.equal(await side.getByRole("button", { name: "Edit from here" }).isDisabled(), true);
+  await capture("assistant-streaming");
+  const streamed = ((await streaming.textContent()) ?? "").slice(0, 40);
+  await side.getByRole("button", { name: "Stop" }).click();
+  await side.getByText("Stopped", { exact: true }).waitFor();
+  const partial = (await side.locator('[data-role="assistant"]').textContent()) ?? "";
+  assert.ok(partial.startsWith(streamed), `kept "${partial}", streamed "${streamed}"`);
+  assert.ok(partial.split(/\s+/).length < 500, "the reply was cut off");
+  assert.match(await ask("How many words did I ask you for? Just the number."), /900/);
+
+  // Copies are the messages' own text, Markdown included. The clipboard is put back after.
+  const bold = "Reply with exactly this Markdown and nothing else: **bold** and `code`";
+  await ask(bold);
+  const clipboardBefore = await app.evaluate(({ clipboard }) => clipboard.readText());
+  try {
+    const copied = () => app.evaluate(({ clipboard }) => clipboard.readText());
+    await side.getByRole("button", { name: "Copy reply" }).last().click();
+    await until("the reply on the clipboard", async () =>
+      (await copied()).includes("**bold** and `code`"),
+    );
+    await side.getByRole("button", { name: "Copy message" }).last().focus();
+    await capture("assistant-copy");
+    await page.keyboard.press("Enter");
+    await until("the message on the clipboard", async () => (await copied()) === bold);
+  } finally {
+    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), clipboardBefore);
+  }
+
+  // Rewinding: cancelled, then done from the keyboard.
+  const secret = "My secret fruit is the tamarind. Reply with just OK.";
+  await ask(secret);
+  const edit = side.getByRole("button", { name: "Edit from here" }).last();
+  const dialog = page.getByRole("dialog", { name: "Edit from here?" });
+  await edit.click();
+  await dialog.waitFor();
+  await capture("assistant-rewind");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(await asked.count(), 4);
+  await edit.focus();
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: "Rewind" }).press("Enter");
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(await asked.count(), 3);
+  assert.equal(await box.inputValue(), secret);
+  await until("the box to have focus", () => box.evaluate((el) => el === document.activeElement));
+  const probe =
+    "Have I told you a secret fruit, and how many words did I ask you for? Answer as: fruit or none, number.";
+  const forgot = await ask(probe);
+  assistantLog.push(
+    "## After a rewind",
+    "",
+    `**player:** ${probe}`,
+    "",
+    `**assistant:** ${forgot}`,
+    "",
+  );
+  assert.doesNotMatch(forgot, /tamarind/i);
+  assert.match(forgot, /none/i);
+  // The turns before it are still known.
+  assert.match(forgot, /900/);
+});
+
+test("the assistant reads and cites notes in Learn, and resets threads in Practice", async () => {
+  // A lesson is in Learn.
+  await freshThread();
+  const assistant = sidebar();
   await assistant.getByText("Learn: answers allowed").waitFor();
   // The thread says what it knows: the page and step, and the page's note.
   await assistant.getByText("Hash Tracking, Primer", { exact: true }).waitFor();

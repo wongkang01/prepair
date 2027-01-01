@@ -21,7 +21,7 @@ bun run typecheck
 bun run lint       # Biome lint and format check; `bun run format` fixes
 bun run test:e2e   # runs drills and host in parallel, then app, pair, account and games; spends subscription quota
 bun run test:e2e:drills # the drill engine over every content item, plus its failure modes (about 1.5 to 2 min)
-bun run test:e2e:host   # two recall matches and one assistant question straight through the AI host
+bun run test:e2e:host   # two recall matches and two assistant questions straight through the AI host
 bun run test:e2e:app    # builds, then drives the app window: setup, every screen, the sidebar, drills, one match
 bun run test:e2e:pair   # builds, then app windows sign in, pair and sync over a local Convex backend and the WorkOS emulator
 bun run test:e2e:account # builds, then drives the account screens and the active-computer cover against the same
@@ -75,6 +75,26 @@ It answers from the content files (`e2e/answers.ts`), has Claude Code write the 
 Solo players also play through the screens by clicking: Setup's placement offer, the probes, promotion and defence games and their results, Today's and the Ladder's offers, the weekly drop notice and the due queue.
 Answers too long to type are saved through IPC and the screen is reloaded, then each part is locked in by clicking.
 It writes a numbered screenshot of each state, named after the mock state it matches (`design/mocks/games/screenshots/b-*.png`), to the same folder.
+
+## Study assistant
+
+A thread tab of the right sidebar is a chat with the study assistant (`components/Assistant.tsx`, its state in `assistant.ts`).
+Main sets its phase from the page: Learn answers fully, Practice gives hints only, and Testing has no assistant.
+
+- The input box (`components/AskBox.tsx`) sends with Enter; Shift+Enter starts a new line.
+  Drafts are kept per thread.
+- The model and effort button lists what the player's Claude Code offers (`supportedModels()`), never a fixed list.
+  A pick applies from the next question on, in every thread, and is kept on this computer in `assistant-choice.json` in the user data folder.
+  Until then, and when the picked model is no longer offered, it is `CLAUDE_MODEL` at low effort.
+  The examiner and the judges never use the pick.
+- "@" mentions a note.
+  Main checks each path against the notes folder and names the notes in the app's part of the question, and the assistant reads them with its `read_note` tool.
+- "/" at the start picks a study skill: `quiz-me`, `check-my-note` or `trace`.
+  They are defined in `src/ai-host/skills.ts` and are part of the system prompt; a question only names the one picked, outside what the player typed.
+  The phase rules come first: in Practice, `trace` makes the player do the tracing.
+  The player's own Claude Code skills stay off.
+- A session is the model's memory of a thread.
+  Stopping a reply or rewinding ("Edit from here") ends it, and the next question starts a fresh one with exactly the turns still shown, up to the last 60.
 
 ## Drill engine
 

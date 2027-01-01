@@ -5,10 +5,11 @@ import { judgeAnswers } from "./answer-judge";
 import { startAssistant } from "./assistant";
 import { detectClaude } from "./detect";
 import { startMatch } from "./match";
+import { assistantModels } from "./models";
 import type { AiHost } from "./types";
 
 export function createAiHost(): AiHost {
-  return { detect: detectClaude, startMatch, startAssistant, judgeAnswers };
+  return { detect: detectClaude, startMatch, assistantModels, startAssistant, judgeAnswers };
 }
 
 export type * from "./types";

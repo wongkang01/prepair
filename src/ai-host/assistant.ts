@@ -4,14 +4,15 @@
 // settings. Its only tools read the player's notes; it has no way to write one.
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { CLAUDE_MODEL } from "./config";
 import { claudeEnv, sessionCwd } from "./env";
 import { assistantPhase } from "./phase";
 import { assistantMessage, assistantSystemPrompt } from "./prompts";
 import { MessageQueue, sessionInfo, textOf } from "./session";
 import type {
+  AssistantChoice,
   AssistantContext,
   AssistantInput,
+  AssistantQuestion,
   AssistantSession,
   NotesReader,
   ReadyClaude,
@@ -81,6 +82,7 @@ export function startAssistant(claude: ReadyClaude, input: AssistantInput): Assi
   let closed = false;
   let lastPrimer: string | null = null;
   let earlier = input.earlier ?? [];
+  let choice = input.choice;
   let resolveInfo: (info: SessionInfo) => void = () => {};
   let rejectInfo: (error: Error) => void = () => {};
   const info = new Promise<SessionInfo>((resolve, reject) => {
@@ -90,14 +92,14 @@ export function startAssistant(claude: ReadyClaude, input: AssistantInput): Assi
   // Callers that never read info must not see an unhandled rejection.
   info.catch(() => {});
 
-  async function run(): Promise<void> {
+  async function start() {
     const sdk = await import("@anthropic-ai/claude-agent-sdk");
-    const session = sdk.query({
+    return sdk.query({
       prompt: queue,
       options: {
         pathToClaudeCodeExecutable: claude.path,
-        model: CLAUDE_MODEL,
-        effort: "low",
+        model: choice.model,
+        ...(choice.effort ? { effort: choice.effort } : {}),
         systemPrompt: assistantSystemPrompt(phase === "learn" ? "learn" : "practice"),
         // No built-in tools: no files, shell, web, subagents or skills. Only the notes tools.
         tools: [],
@@ -116,9 +118,22 @@ export function startAssistant(claude: ReadyClaude, input: AssistantInput): Assi
         abortController,
       },
     });
+  }
+  const live = start();
 
+  /** Moves the running session to another model or effort. The conversation stays. */
+  async function use(next: AssistantChoice): Promise<void> {
+    const session = await live;
+    if (next.model !== choice.model) await session.setModel(next.model);
+    if (next.effort !== choice.effort) {
+      await session.applyFlagSettings({ effortLevel: next.effort });
+    }
+    choice = next;
+  }
+
+  async function run(): Promise<void> {
     let turnText: string[] = [];
-    for await (const message of session) {
+    for await (const message of await live) {
       if (abortController.signal.aborted) return;
       switch (message.type) {
         case "system":
@@ -126,7 +141,14 @@ export function startAssistant(claude: ReadyClaude, input: AssistantInput): Assi
           break;
         case "stream_event": {
           const { event } = message;
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+          // Text after a tool call is a new paragraph, as in the finished message.
+          if (
+            event.type === "content_block_start" &&
+            event.content_block.type === "text" &&
+            turnText.length > 0
+          ) {
+            onEvent({ type: "assistant_delta", text: "\n\n" });
+          } else if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
             onEvent({ type: "assistant_delta", text: event.delta.text });
           }
           break;
@@ -152,31 +174,32 @@ export function startAssistant(claude: ReadyClaude, input: AssistantInput): Assi
     }
   }
 
-  run().catch((error: unknown) => {
+  function fail(error: unknown): void {
     queue.close();
     const message = error instanceof Error ? error.message : String(error);
     rejectInfo(new Error(message));
     if (!abortController.signal.aborted) onEvent({ type: "assistant_failed", message });
-  });
+  }
+  run().catch(fail);
 
   return {
     id,
     phase,
     info,
-    ask(text: string, context: AssistantContext) {
+    ask(question: AssistantQuestion, context: AssistantContext, next: AssistantChoice) {
       if (closed) throw new Error("The assistant session is closed");
       if (busy) throw new Error("The assistant is still answering");
       if (assistantPhase(context) !== phase) {
         throw new Error(`This page is in another phase than the session (${phase})`);
       }
-      const question = text.trim();
-      if (!question) throw new Error("The question is empty");
+      if (!question.text.trim() && !question.skill) throw new Error("The question is empty");
       busy = true;
       const primer = context.subconcept?.primer ?? null;
       const includePrimer = primer !== null && primer !== lastPrimer;
       if (primer !== null) lastPrimer = primer;
-      queue.push(assistantMessage(question, context, includePrimer, earlier), true);
+      const message = assistantMessage(question, context, includePrimer, earlier);
       earlier = [];
+      use(next).then(() => queue.push(message, true), fail);
     },
     close() {
       closed = true;
