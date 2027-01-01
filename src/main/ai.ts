@@ -9,6 +9,7 @@ import { SkillNameSchema } from "../ai-host/skills";
 import type {
   AiHost,
   AssistantChoice,
+  AssistantContext,
   AssistantModel,
   AssistantSession,
   ClaudeStatus,
@@ -54,6 +55,8 @@ export interface MainClaude {
   judgeAnswers: AiHost["judgeAnswers"];
   /** True while a recall match runs. */
   matchRunning(): boolean;
+  /** Ends every assistant session, with any reply in progress. */
+  closeAssistants(): void;
 }
 
 /** How long a ready Claude Code check stays cached before re-checking the CLI. */
@@ -67,6 +70,24 @@ const ASSISTANT_IDLE_MS = 5 * 60_000;
 
 /** How long a list of models is used before Claude Code is asked again. */
 const MODELS_CACHE_MS = 10 * 60_000;
+
+/** The page a question is asked from. Its step decides the phase, so an unknown one is refused. */
+const ContextSchema = z.object({
+  page: z.enum(["today", "ladder", "pair", "result", "subconcept"]),
+  note: z.string().exactOptional(),
+  subconcept: z
+    .object({
+      name: z.string(),
+      track: z.string(),
+      tier: z.string(),
+      pattern: z.string(),
+      step: z.enum(["primer", "notes", "drills", "leetcode", "recall", "reimplement", "review"]),
+      primer: z.string(),
+      problems: z.array(z.string()),
+      drills: z.array(z.string()),
+    })
+    .exactOptional(),
+}) satisfies z.ZodType<AssistantContext>;
 
 /** What the renderer sends with a question, and the turns said before. */
 const QuestionSchema = z.object({
@@ -281,6 +302,7 @@ export function aiHandlers(
     recheck: () => invalidateAndRecheck(),
     judgeAnswers: (ready, request, controller) => host.judgeAnswers(ready, request, controller),
     matchRunning: () => matches.size > 0,
+    closeAssistants,
   };
 
   return {
@@ -336,7 +358,8 @@ export function aiHandlers(
       submitAnswer: (matchId, text) => match(matchId).submitAnswer(text),
       abortMatch: (matchId) => match(matchId).abort(),
 
-      async startAssistant(context, earlier) {
+      async startAssistant(page, earlier) {
+        const context = ContextSchema.parse(page);
         if (matches.size > 0) throw new Error("The assistant is locked during a recall match");
         assertNotTesting?.();
         // The phase comes from the page, decided here and not by the model.
@@ -365,7 +388,9 @@ export function aiHandlers(
                 } else if (event.type === "assistant_ready") {
                   entry.started = true;
                   entry.busy = false;
-                  armIdleTimer(id, entry);
+                  // The folder changed during the reply: the next question starts on the new one.
+                  if (entry.claude.configDir === configDir) armIdleTimer(id, entry);
+                  else closeAssistantEntry(id);
                 } else if (event.type === "assistant_failed") {
                   entry.busy = false;
                   if (!entry.started) void invalidateAndRecheck();
@@ -393,8 +418,9 @@ export function aiHandlers(
         armIdleTimer(session.id, entry);
         return { sessionId: session.id, phase };
       },
-      async askAssistant(sessionId, asked, context) {
+      async askAssistant(sessionId, asked, page) {
         const question = QuestionSchema.parse(asked);
+        const context = ContextSchema.parse(page);
         const entry = assistantEntry(sessionId);
         if (entry.busy) throw new Error("The assistant is still answering");
         // Move to the back of the map so LRU eviction closes the least recently used session.

@@ -1,7 +1,7 @@
 // The note editor: CodeMirror over a note's Markdown, formatted as it is typed
 // (live-markdown.ts). Loaded with the first note that is edited. React mounts it and then stays
 // out of the way: a key never renders a component, and the text is read only when it is saved.
-import { history, historyKeymap, standardKeymap } from "@codemirror/commands";
+import { history, historyKeymap, redo, standardKeymap } from "@codemirror/commands";
 import {
   deleteMarkupBackward,
   insertNewlineContinueMarkupCommand,
@@ -37,6 +37,10 @@ function usesCrlf(file: string): boolean {
   return file.includes("\r\n") && !/(^|[^\r])\n/.test(file);
 }
 
+/** A body of one line has no ending of its own to go by, so its frontmatter's are used. */
+const bodyUsesCrlf = (body: string, frontmatter: string) =>
+  usesCrlf(body.includes("\n") ? body : frontmatter);
+
 const withLf = (file: string) => (usesCrlf(file) ? file.replaceAll("\r\n", "\n") : file);
 
 /** HTML in a note shows as it is written, as in the read view. */
@@ -68,6 +72,8 @@ const shared = [
     { key: "Enter", run: insertNewlineContinueMarkupCommand({ nonTightLists: false }) },
     { key: "Backspace", run: deleteMarkupBackward },
     ...historyKeymap,
+    // CodeMirror gives Windows Ctrl Y alone.
+    { key: "Mod-Shift-z", run: redo, preventDefault: true },
     ...standardKeymap,
   ]),
   markdown({
@@ -117,6 +123,7 @@ interface NoteEditorProps {
   text(): string;
   /** The body last read from the disk; a new object each time it was, which the editor shows. */
   loaded: { text: string };
+  frontmatter: string;
   base: string;
   /** Where the cursor goes when the editor opens with the focus, or null to open without it. */
   focus: "start" | "end" | null;
@@ -135,9 +142,9 @@ export const NoteEditor = memo(function NoteEditor(props: NoteEditorProps) {
 
   useLayoutEffect(() => {
     if (!host.current) return;
-    const { text, base, focus } = latest.current;
+    const { text, frontmatter, base, focus } = latest.current;
     const opened = text();
-    crlf.current = usesCrlf(opened);
+    crlf.current = bodyUsesCrlf(opened, frontmatter);
     const openLink = (href: string) => {
       const target = noteTarget(href, base);
       if (!target) window.open(href, "_blank", "noreferrer");
@@ -175,9 +182,9 @@ export const NoteEditor = memo(function NoteEditor(props: NoteEditorProps) {
   useLayoutEffect(() => {
     if (shown.current === props.loaded) return;
     shown.current = props.loaded;
-    crlf.current = usesCrlf(props.loaded.text);
+    crlf.current = bodyUsesCrlf(props.loaded.text, props.frontmatter);
     if (view.current) showFile(view.current, props.loaded.text);
-  }, [props.loaded]);
+  }, [props.loaded, props.frontmatter]);
 
   return <div className="noteedit" ref={host} />;
 });

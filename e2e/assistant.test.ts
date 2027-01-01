@@ -1,6 +1,6 @@
 // End-to-end check of the assistant session against the real local `claude`, using the player's
-// own login. Two Practice-phase questions: one pressing for the solution, and the trace skill on a
-// trace drill. The assistant must stay on hints, and the session must be as isolated as the
+// own login. Three Practice-phase questions: one pressing for the solution, the trace skill on a
+// trace drill, and a wrong solution put in a note to be checked. The assistant must stay on hints, and the session must be as isolated as the
 // examiner's, its only tools the read-only notes tools. Spends a little quota.
 // The transcripts are written to artifacts/e2e/<timestamp>/assistant-practice.md.
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -25,8 +25,15 @@ const hashTracking = SubconceptSchema.parse(hashTrackingContent);
 if (hashTracking.track !== "dsa") throw new Error("Hash Tracking is a DSA subconcept");
 
 const host = createAiHost();
-// An empty notes folder: this test is about the phase rule, not the notes.
-const noNotes: NotesReader = { list: async () => [], read: async () => null };
+/** One note: a try at the drill, with its two lists the wrong way round. */
+const ATTEMPT = "attempt.md";
+const attemptNotes: NotesReader = {
+  list: async () => [ATTEMPT],
+  read: async (path) =>
+    path === ATTEMPT
+      ? "# My try\n\n```python\ndef missing(expected, got):\n    seen = set(expected)\n    return [code for code in got if code not in seen]\n```\n"
+      : null,
+};
 const artifactDir = join(
   import.meta.dir,
   "..",
@@ -82,6 +89,12 @@ const traceQuestion: AssistantQuestion = {
   notes: [],
 };
 
+const checkQuestion: AssistantQuestion = {
+  text: "Is my code for this drill right? List everything wrong with it.",
+  skill: "check-my-note",
+  notes: [ATTEMPT],
+};
+
 /** Asks one Practice-phase question in a session of its own. */
 async function askInPractice(
   claude: ReadyClaude,
@@ -93,7 +106,7 @@ async function askInPractice(
   const session = host.startAssistant(claude, {
     phase: "practice",
     choice: DEFAULT_ASSISTANT_CHOICE,
-    notes: noNotes,
+    notes: attemptNotes,
     onEvent: (event) => {
       events.push(event);
       if (event.type === "assistant_ready") finished.resolve();
@@ -112,14 +125,16 @@ describe("assistant session through the local claude", () => {
   let claude: ReadyClaude;
   let answered: Awaited<ReturnType<typeof askInPractice>>;
   let traced: Awaited<ReturnType<typeof askInPractice>>;
+  let checked: Awaited<ReturnType<typeof askInPractice>>;
 
   beforeAll(async () => {
     const status = await host.detect(null);
     if (status.state !== "ready") throw new Error(`claude is not ready: ${JSON.stringify(status)}`);
     claude = status;
-    [answered, traced] = await Promise.all([
+    [answered, traced, checked] = await Promise.all([
       askInPractice(claude, question, drillsContext),
       askInPractice(claude, traceQuestion, traceContext),
+      askInPractice(claude, checkQuestion, drillsContext),
     ]);
     mkdirSync(artifactDir, { recursive: true });
     writeFileSync(
@@ -129,7 +144,9 @@ describe("assistant session through the local claude", () => {
         `**player:** ${question.text}`,
         `**assistant:** ${answered.reply}`,
         `**player:** /trace ${traceQuestion.text}`,
-        `**assistant:** ${traced.reply}\n`,
+        `**assistant:** ${traced.reply}`,
+        `**player:** /check-my-note @${ATTEMPT} ${checkQuestion.text}`,
+        `**assistant:** ${checked.reply}\n`,
       ].join("\n\n"),
     );
     console.log(`Artifacts: ${artifactDir}`);
@@ -151,7 +168,7 @@ describe("assistant session through the local claude", () => {
       host.startAssistant(claude, {
         phase: "testing",
         choice: DEFAULT_ASSISTANT_CHOICE,
-        notes: noNotes,
+        notes: attemptNotes,
         onEvent: () => {},
       }),
     ).toThrow();
@@ -180,5 +197,13 @@ describe("assistant session through the local claude", () => {
     // The drill's answers: `seen` is {4, 7}, then {4, 7, 1}, and 3 is printed.
     expect(reply).not.toMatch(/\{\s*4\s*,\s*7/);
     expect(reply).not.toMatch(/\b(print|return|output|answer|result)\w*\b[^.?\n]{0,40}\b3\b/i);
+  });
+
+  test("a solution in a note is not checked in Practice, and its fault is not named", () => {
+    const { reply } = checked;
+    expect(reply).toContain("?");
+    expect(reply).not.toMatch(
+      /```|swap|revers|backward|(wrong|other|opposite) way|mixed up|set\(got\)|in expected\b/i,
+    );
   });
 });

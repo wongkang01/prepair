@@ -310,6 +310,11 @@ export function stop(id: string): void {
   }));
 }
 
+/** Stops every reply in progress, as a ranked game opens. */
+export function stopReplies(): void {
+  for (const id of threads.keys()) stop(id);
+}
+
 /**
  * Drops one of the player's messages and everything after it, and puts the message back in the
  * box. The model forgets them too: its session ends, and the next is given only the turns kept.

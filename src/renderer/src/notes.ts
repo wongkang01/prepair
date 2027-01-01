@@ -98,8 +98,14 @@ export function noteExists(path: string): boolean {
   return tree !== null && findEntry(tree.children, path)?.kind === "note";
 }
 
+/** A note's text to write, and what the disk held when the player edited it. */
+interface PendingNote {
+  content: string;
+  expectedBase: string;
+}
+
 /** Content not yet on disk, by note path. Written synchronously if the page unloads. */
-const unsaved = new Map<string, () => string>();
+const unsaved = new Map<string, () => PendingNote>();
 /** The last save or load of each note, so they run in order. */
 const queues = new Map<string, Promise<unknown>>();
 
@@ -116,8 +122,8 @@ function enqueue<T>(path: string, task: () => Promise<T>): Promise<T> {
  * Records an edit that a debounced save will write, so an unload in between still writes it.
  * The content is read only then, as this runs on every key. Null: nothing is pending any more.
  */
-export function markUnsaved(path: string, content: (() => string) | null): void {
-  if (content) unsaved.set(path, content);
+export function markUnsaved(path: string, pending: (() => PendingNote) | null): void {
+  if (pending) unsaved.set(path, pending);
   else unsaved.delete(path);
 }
 
@@ -142,9 +148,9 @@ function replaceWords(entries: NoteEntry[], path: string, words: number): NoteEn
 export function saveNote(
   path: string,
   content: string,
-  expectedBase?: string,
+  expectedBase: string,
 ): Promise<WriteNoteResult> {
-  const pending = () => content;
+  const pending = () => ({ content, expectedBase });
   unsaved.set(path, pending);
   return enqueue(path, async () => {
     const result = await window.prepair.writeNote(path, content, expectedBase);
@@ -167,6 +173,9 @@ export function loadNote(path: string): Promise<string | null> {
 }
 
 window.addEventListener("beforeunload", () => {
-  for (const [path, content] of unsaved) window.prepair.saveNoteNow(path, content());
+  for (const [path, pending] of unsaved) {
+    const { content, expectedBase } = pending();
+    window.prepair.saveNoteNow(path, content, expectedBase);
+  }
   unsaved.clear();
 });

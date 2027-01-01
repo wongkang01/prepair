@@ -661,9 +661,9 @@ export interface PrepairApi extends PrepairInvoke {
   on<E extends EventChannel>(channel: E, listener: (payload: PrepairEvents[E]) => void): () => void;
   /**
    * Writes a note before the page unloads. Synchronous, so it lands before the window closes;
-   * use writeNote everywhere else.
+   * use writeNote everywhere else. `expectedBase` is as in writeNote.
    */
-  saveNoteNow(path: string, content: string): void;
+  saveNoteNow(path: string, content: string, expectedBase?: string): void;
 }
 
 /** The synchronous channel behind saveNoteNow. */

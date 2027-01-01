@@ -911,16 +911,18 @@ export function notesHandlers(
   bundle: NotesBundle,
   guard?: NotesWriteGuard,
 ): Pick<IpcHandlers, "listNotes" | "readNote" | "writeNote" | "createNote"> {
-  // A save sent while the page unloads: synchronous, so it lands before the window goes.
-  ipcMain.on(SAVE_NOTE_NOW, (event, path: unknown, content: unknown) => {
-    try {
-      guard?.assertCanWriteNote();
-    } catch (error) {
-      console.error("Refused note save on unload (session not active):", error);
-      event.returnValue = false;
-      return;
-    }
-    bundle.write(NotePath.parse(path), NoteContent.parse(content)).then(
+  const write = async (path: unknown, content: unknown, expectedBase: unknown) => {
+    guard?.assertCanWriteNote();
+    return bundle.write(
+      NotePath.parse(path),
+      NoteContent.parse(content),
+      expectedBase === undefined ? undefined : NoteContent.parse(expectedBase),
+    );
+  };
+  // A save sent while the page unloads: synchronous, so it lands before the window goes. It always
+  // answers, as the page waits for it.
+  ipcMain.on(SAVE_NOTE_NOW, (event, path: unknown, content: unknown, expectedBase: unknown) => {
+    write(path, content, expectedBase).then(
       () => {
         event.returnValue = true;
       },
@@ -933,14 +935,7 @@ export function notesHandlers(
   return {
     listNotes: () => bundle.list(),
     readNote: (path) => bundle.read(NotePath.parse(path)),
-    writeNote: (path, content, expectedBase) => {
-      guard?.assertCanWriteNote();
-      return bundle.write(
-        NotePath.parse(path),
-        NoteContent.parse(content),
-        expectedBase === undefined ? undefined : NoteContent.parse(expectedBase),
-      );
-    },
+    writeNote: write,
     createNote: (folder, name) => {
       guard?.assertCanWrite();
       return bundle.create(FolderPath.parse(folder), NoteName.parse(name));

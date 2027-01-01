@@ -1019,6 +1019,7 @@ export function openGames(deps: GamesDeps): Games {
           const open = recorded.steps.at(-1)?.state.games[track].open;
           if (open?.id !== gameId) throw new Error("The game could not start");
           openId = gameId;
+          claude.closeAssistants();
           if (track === "dsa") engine().warm();
           changed();
           return gameView(track, open);

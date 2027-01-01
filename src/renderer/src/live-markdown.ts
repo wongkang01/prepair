@@ -166,7 +166,9 @@ class FenceHead extends WidgetType {
     return head;
   }
   override destroy() {
-    this.root?.unmount();
+    // Not at once: React may be the one closing the editor, and cannot unmount a root meanwhile.
+    const { root } = this;
+    queueMicrotask(() => root?.unmount());
   }
 }
 

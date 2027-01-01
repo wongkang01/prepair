@@ -74,6 +74,8 @@ function useNoteFile(path: string) {
   /** Reads the player's text while it is not saved. */
   const draft = useRef<(() => string) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Saves sent and not finished. Until they are, the disk may hold another text than `saved`. */
+  const saving = useRef(0);
   const liveRef = useRef(true);
 
   const update = useCallback((next: FileState) => {
@@ -132,7 +134,7 @@ function useNoteFile(path: string) {
     const read = draft.current;
     if (current.status !== "ready" || !read) return;
     const body = read();
-    if (body === current.saved) {
+    if (body === current.saved && saving.current === 0) {
       // Edited and then undone.
       draft.current = null;
       markUnsaved(path, null);
@@ -140,8 +142,10 @@ function useNoteFile(path: string) {
       return;
     }
     const expectedBase = current.frontmatter + current.saved;
+    saving.current += 1;
     saveNote(path, current.frontmatter + body, expectedBase).then(
       (result) => {
+        saving.current -= 1;
         const now = latest.current;
         if (now.status !== "ready") return;
         // Edits made during the save are still unsaved, and have their own save coming.
@@ -155,6 +159,7 @@ function useNoteFile(path: string) {
         }
       },
       (e: unknown) => {
+        saving.current -= 1;
         const now = latest.current;
         if (now.status === "ready") update({ ...now, error: message(e) });
       },
@@ -169,7 +174,14 @@ function useNoteFile(path: string) {
       const current = latest.current;
       if (current.status !== "ready") return;
       draft.current = read;
-      markUnsaved(path, () => current.frontmatter + read());
+      markUnsaved(path, () => {
+        const now = latest.current;
+        const saved = now.status === "ready" ? now.saved : current.saved;
+        return {
+          content: current.frontmatter + read(),
+          expectedBase: current.frontmatter + saved,
+        };
+      });
       if (!current.unsaved) update({ ...current, unsaved: true });
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, SAVE_DELAY_MS);
@@ -387,6 +399,7 @@ function NoteView({ pageKey, tab, path, bundle }: NoteViewProps & { path: string
                 <NoteEditor
                   text={text}
                   loaded={file.loaded}
+                  frontmatter={file.frontmatter}
                   base={folder}
                   focus={focus}
                   onEdit={edit}

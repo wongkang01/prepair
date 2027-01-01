@@ -138,6 +138,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type {
   Answer,
+  AssistantEvent,
   GameKind,
   GameResult,
   GameReview,
@@ -1002,8 +1003,29 @@ test("promotion pass", async () => {
   await page.getByRole("button", { name: "Ladder" }).click();
   await page.locator(".tier.target").getByText("next tier").waitFor();
   await shot(p, "ladder-ready");
+  // A reply still coming in as the game starts is cut off.
+  await page.evaluate(async () => {
+    const events: string[] = [];
+    Reflect.set(window, "assistantEvents", events);
+    window.prepair.on("assistantEvent", ({ event }) => events.push(event.type));
+    const { sessionId } = await window.prepair.startAssistant({ page: "ladder" });
+    const text = "Explain how a hash table works, in plain prose of about 900 words.";
+    const asked = { text, skill: null, notes: [] };
+    await window.prepair.askAssistant(sessionId, asked, { page: "ladder" });
+  });
+  const replied = () =>
+    page.evaluate(() => Reflect.get(window, "assistantEvents") as AssistantEvent["type"][]);
+  await untilCondition(
+    async () => (await replied()).includes("assistant_delta"),
+    "the reply to stream",
+    120_000,
+  );
   await page.getByTestId("offer-dsa").getByRole("button", { name: "Play" }).click();
   await page.getByTestId("game").waitFor();
+  const before = await replied();
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await replied(), before);
+  assert.ok(!before.includes("assistant_ready"), "the reply was not finished");
   // The sidebar, Settings and the assistant are locked while the game runs.
   for (const name of ["Today", "Ladder", "Settings", "Open sidebar"]) {
     assert.equal(await page.getByRole("button", { name, exact: true }).isDisabled(), true, name);

@@ -178,7 +178,10 @@ export function startAssistant(claude: ReadyClaude, input: AssistantInput): Assi
     queue.close();
     const message = error instanceof Error ? error.message : String(error);
     rejectInfo(new Error(message));
-    if (!abortController.signal.aborted) onEvent({ type: "assistant_failed", message });
+    if (abortController.signal.aborted) return;
+    // Claude Code may still run when only a change of model failed.
+    abortController.abort();
+    onEvent({ type: "assistant_failed", message });
   }
   run().catch(fail);
 

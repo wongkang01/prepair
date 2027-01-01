@@ -56,6 +56,9 @@ import { Icon } from "./Icon";
 // Load Markdown and the note and assistant views only when the sidebar is opened.
 const NEW_TAB_KEYS = IS_MAC ? "Cmd T" : "Ctrl T";
 
+const isNewTabKey = (event: globalThis.KeyboardEvent) =>
+  shortcutKey(event) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "t";
+
 const loadAssistant = () => import("./Assistant");
 const loadNote = () => import("./Note");
 const ThreadView = lazy(() => loadAssistant().then((m) => ({ default: m.ThreadView })));
@@ -122,7 +125,10 @@ function tabTitle(tab: SidebarTab): string {
   return tab.path && !tab.folder ? baseName(tab.path) : "folder";
 }
 
-/** The new-tab menu. N and T choose while it is open and no modifier is held. */
+/**
+ * The new-tab menu. N and T choose while it is open and no modifier is held. Closed by a key
+ * without a choice, it gives the focus back to where it was.
+ */
 function NewTabMenu({
   onNote,
   onThread,
@@ -133,6 +139,7 @@ function NewTabMenu({
   onClose(): void;
 }) {
   const menu = useRef<HTMLDivElement>(null);
+  const before = useRef(document.activeElement);
   // Focus moves into the menu, so N and T never type into a text field behind it.
   useEffect(() => {
     menu.current?.querySelector("button")?.focus();
@@ -142,8 +149,10 @@ function NewTabMenu({
       if (sessionBlocked()) return;
       const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
       const key = event.key.toLowerCase();
-      if (event.key === "Escape") onClose();
-      else if (plain && key === "n") onNote();
+      if (event.key === "Escape" || isNewTabKey(event)) {
+        if (before.current instanceof HTMLElement) before.current.focus();
+        onClose();
+      } else if (plain && key === "n") onNote();
       else if (plain && key === "t") onThread();
       else return;
       event.preventDefault();
@@ -415,16 +424,17 @@ export function SidePanel({
       setMenu(false);
       return;
     }
+    // While the menu is open the key is the menu's.
+    if (menu) return;
     function onKey(event: globalThis.KeyboardEvent) {
-      if (sessionBlocked() || !shortcutKey(event) || event.altKey || event.shiftKey) return;
-      if (event.key.toLowerCase() !== "t") return;
+      if (sessionBlocked() || !isNewTabKey(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      setMenu((open) => !open);
+      setMenu(true);
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [shown]);
+  }, [shown, menu]);
 
   const openTarget = useCallback(
     (target: NoteTarget) => openNote(key, target.path, target.line),

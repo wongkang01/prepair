@@ -169,7 +169,9 @@ export function ModelPicker({ onPicked }: { onPicked(): void }) {
   const { models, choice } = offered;
   const model = models.find((m) => m.id === choice.model);
   const name = model?.name ?? choice.model;
-  const effort = choice.effort && EFFORT_LABEL[choice.effort];
+  // A model without effort levels keeps the level picked before, for the next model.
+  const level = model?.efforts.length ? choice.effort : null;
+  const effort = level && EFFORT_LABEL[level];
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes from the button and the popup
     <div
@@ -197,7 +199,7 @@ export function ModelPicker({ onPicked }: { onPicked(): void }) {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {model && choice.effort && <EffortBars efforts={model.efforts} effort={choice.effort} />}
+        {model && level && <EffortBars efforts={model.efforts} effort={level} />}
         <span className="name">{name}</span>
         {effort && <span className="muted">{effort}</span>}
       </button>

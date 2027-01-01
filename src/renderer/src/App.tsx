@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import type { Grade } from "../../ai-host/grade";
-import { clearThreads } from "./assistant";
+import { clearThreads, stopReplies } from "./assistant";
 import { recheckClaude } from "./claude";
 import { AccountSheet } from "./components/AccountSheet";
 import { SessionCover } from "./components/SessionCover";
@@ -97,6 +97,10 @@ export function App() {
         : null;
 
   useEffect(recheckClaude, []);
+  const playing = game !== null;
+  useEffect(() => {
+    if (playing) stopReplies();
+  }, [playing]);
   useEffect(() => {
     window.prepair.getAppInfo().then(
       (info) => loadWhatsNew(info.version),

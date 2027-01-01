@@ -84,8 +84,16 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { ConvexClient, ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
@@ -1679,6 +1687,15 @@ test("stale-base guard preserves a newer revision when taking over with an open 
     [shared, staleDraft, staleBase] as const,
   );
   assert.ok(writeRes.conflictPath, "stale expectedBase diverted draft to a conflict copy");
+  // So is a save made as the page unloads, and one that cannot be made still answers.
+  const closingDraft = "# Shared\n\nStale draft as the app closed.\n";
+  await pageOf(M2).evaluate(
+    ([p, body, base]) => {
+      window.prepair.saveNoteNow(p, body, base);
+      window.prepair.saveNoteNow("../outside.md", body, base);
+    },
+    [shared, closingDraft, staleBase] as const,
+  );
   await untilNotesSync(
     M1,
     (s) => s.state === "synced" && s.pending === 0,
@@ -1692,6 +1709,14 @@ test("stale-base guard preserves a newer revision when taking over with an open 
   assert.equal(readFileSync(join(notesFolderOf(M1), shared), "utf8"), newer);
   assert.equal(readFileSync(join(notesFolderOf(M2), shared), "utf8"), newer);
   assert.equal(readFileSync(join(notesFolderOf(M2), writeRes.conflictPath), "utf8"), staleDraft);
+  const beside = dirname(join(notesFolderOf(M2), shared));
+  assert.ok(
+    readdirSync(beside).some(
+      (name) =>
+        name.includes(".conflict-") && readFileSync(join(beside, name), "utf8") === closingDraft,
+    ),
+    "the draft saved as the app closed is in a conflict copy",
+  );
   await takeOver(M1);
   passed(
     "notes-stale-guard",

@@ -398,7 +398,7 @@ h2 {
 /* Rank cards and RR */
 .ranks {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 0.8fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.8fr);
   gap: var(--s16);
 }
 .rcard {
@@ -433,8 +433,9 @@ h2 {
 }
 .rrl {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--s6);
+  gap: var(--s6) var(--s10);
   font: 500 var(--t13) / 1 var(--mono);
   color: var(--muted);
   white-space: nowrap;
@@ -445,7 +446,6 @@ h2 {
   font-weight: 500;
 }
 .rrl .today {
-  margin-left: var(--s10);
   color: var(--good);
 }
 .rrl .today.minus {
@@ -2874,6 +2874,12 @@ pre.cmd {
 .askbox .mbtn[aria-expanded="true"] {
   background: var(--panel-2);
 }
+.askbox .mbtn .name,
+.askbox .picker .opt .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .askbox .mbtn .name {
   font-weight: 500;
 }
@@ -2896,6 +2902,7 @@ pre.cmd {
   left: 0;
   max-height: 284px;
   overflow-y: auto;
+  scrollbar-width: thin;
   padding: var(--s6);
 }
 .askbox .picker {
@@ -2907,6 +2914,7 @@ pre.cmd {
   min-width: 0;
   max-height: 284px;
   overflow-y: auto;
+  scrollbar-width: thin;
   padding: var(--s6);
 }
 .askbox .picker > div + div {

@@ -34,6 +34,11 @@ export const SKILLS: Record<SkillName, Skill> = {
 - Say what is wrong first, then what is missing, most important first, each in one or two sentences, citing the line for anything wrong.
 - Do not rewrite the note or give wording to paste into it.
 - If nothing is wrong or missing, say so. If the note is missing or has nothing of the player's own in it, say that and name what it should cover.`,
+    practice: `Read the notes the player pointed at, or this page's note when they pointed at none, and check what they say about the idea behind this page.
+- Say what is wrong first, then what is missing, most important first, each in one or two sentences, citing the line for anything wrong.
+- A solution or an answer to an exercise or a problem is not checked, in a note or anywhere else: never say what is wrong in it, what it lacks or what it gives. Say that you do not check solutions in Practice, and give at most one small hint, as a question.
+- Do not rewrite the note or give wording to paste into it.
+- If nothing is wrong or missing, say so. If the note is missing or has nothing of the player's own in it, say that and name what it should cover.`,
   },
   trace: {
     description: "Walk through code line by line",

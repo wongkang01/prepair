@@ -79,8 +79,8 @@ const api = {
   // Updates (src/main/updates.ts).
   getUpdateStatus: () => invoke("getUpdateStatus"),
   installUpdate: () => invoke("installUpdate"),
-  saveNoteNow(path, content) {
-    ipcRenderer.sendSync(SAVE_NOTE_NOW, path, content);
+  saveNoteNow(path, content, expectedBase) {
+    ipcRenderer.sendSync(SAVE_NOTE_NOW, path, content, expectedBase);
   },
   on<E extends EventChannel>(channel: E, listener: (payload: PrepairEvents[E]) => void) {
     // Payloads come from main and are trusted to match the contract.

@@ -1871,6 +1871,35 @@ test("note edits save, survive a tab switch and an edit made in another editor",
   assert.match(await editorText(), /Appended before a tab switch/);
   await savedState("Saved");
 
+  // Undone while its save is under way, then left: the undone text is what stays.
+  await app.evaluate(({ ipcMain }) => {
+    // Electron's own map of handlers, to make one save slow.
+    const handlers = Reflect.get(ipcMain, "_invokeHandlers") as Map<
+      string,
+      (...args: unknown[]) => unknown
+    >;
+    const write = handlers.get("writeNote");
+    if (!write) throw new Error("writeNote has no handler");
+    handlers.set("writeNote", async (...args) => {
+      handlers.set("writeNote", write);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const result = await write(...args);
+      Reflect.set(globalThis, "slowSaved", true);
+      return result;
+    });
+  });
+  await editor.press("ControlOrMeta+End");
+  await page.keyboard.type("x");
+  await page.waitForTimeout(700);
+  await page.keyboard.press("ControlOrMeta+z");
+  await sidebar().getByRole("tab", { name: "Hash Tracking", exact: true }).click();
+  await until("the slow save", () =>
+    app.evaluate(() => Reflect.get(globalThis, "slowSaved") === true),
+  );
+  await until("the undo on disk", () => disk(notePath) === seededFrontmatter + edited);
+  await sidebar().getByRole("tab", { name: "hash-tracking.md" }).click();
+  await savedState("Saved");
+
   // Another editor changes the file while there are no unsaved edits: the tab shows it.
   const external = `${seededBody}\nWritten in another editor.\n`;
   writeFileSync(join(notesDir, notePath), seededFrontmatter + external);
@@ -1887,12 +1916,16 @@ test("note edits save, survive a tab switch and an edit made in another editor",
   await savedState("Saved");
   assert.match(await editorText(), /The player's unsaved draft/);
 
-  // Cmd T inside the editor opens the menu and types nothing; Escape closes it.
+  // Cmd T inside the editor opens the menu and types nothing; Escape or Cmd T closes it, and the
+  // cursor is back in the note.
   await editor.focus();
-  await page.keyboard.press("ControlOrMeta+t");
-  await sidebar().getByRole("menu", { name: "New tab" }).waitFor();
-  await page.keyboard.press("Escape");
-  assert.equal(await sidebar().getByRole("menu").count(), 0);
+  for (const closing of ["Escape", "ControlOrMeta+t"]) {
+    await page.keyboard.press("ControlOrMeta+t");
+    await sidebar().getByRole("menu", { name: "New tab" }).waitFor();
+    await page.keyboard.press(closing);
+    assert.equal(await sidebar().getByRole("menu").count(), 0);
+    assert.ok(await editor.evaluate((el) => el === document.activeElement), closing);
+  }
   await page.waitForTimeout(600);
   assert.equal(disk(notePath), seededFrontmatter + draft);
 });
@@ -1954,7 +1987,7 @@ test("a note is edited while it is formatted, and the file is the Markdown as ty
   await editor.press("ControlOrMeta+z");
   await saved("the tick undone", typed);
   assert.equal(await boxes.nth(1).isChecked(), false);
-  await editor.press("ControlOrMeta+Shift+z");
+  await editor.press("ControlOrMeta+Shift+Z");
   await saved("the tick redone", ticked);
 
   // A link opens on Cmd click only.
@@ -2283,16 +2316,18 @@ test("a reply is stopped, copied and rewound, and the model forgets what was rew
   await ask(secret);
   const edit = side.getByRole("button", { name: "Edit from here" }).last();
   const dialog = page.getByRole("dialog", { name: "Edit from here?" });
+  // Closed, it has no role at once, but the app hears of it a moment later.
+  const gone = () => page.locator("dialog").waitFor({ state: "detached" });
   await edit.click();
   await dialog.waitFor();
   await capture("assistant-rewind");
   await page.keyboard.press("Escape");
-  await dialog.waitFor({ state: "detached" });
+  await gone();
   assert.equal(await asked.count(), 4);
   await edit.focus();
   await page.keyboard.press("Enter");
   await dialog.getByRole("button", { name: "Rewind" }).press("Enter");
-  await dialog.waitFor({ state: "detached" });
+  await gone();
   assert.equal(await asked.count(), 3);
   assert.equal(await box.inputValue(), secret);
   await until("the box to have focus", () => box.evaluate((el) => el === document.activeElement));
